@@ -6,12 +6,18 @@ const FB_COLORS = {Pendiente: '#E5484D', 'En revisión': '#FFB547', Resuelta: '#
 const fbColor = state => FB_COLORS[state] || FB_COLORS.Pendiente;
 const fbOpen = note => note.estado === 'Pendiente' || note.estado === 'En revisión';
 const fb = {notes: [], playlist: '', state: 'abiertas', song: '', sel: null, works: new Map(), peaks: new Map(),
-    side: 'oido', zoom: false, audio: new Audio(), raf: 0, loaded: ''};
-fb.audio.preload = 'metadata';
+    side: 'oido', zoom: false, ab: new ABSync('devoluciones'), raf: 0, loaded: ''};
+// fb.audio es siempre la versión que se escucha; la otra suena en paralelo, silenciada (A/B sin hueco).
+Object.defineProperty(fb, 'audio', {get: () => fb.ab.audio});
+const fbUrl = id => id ? '/api/produccion/archivo/' + id : '';
+function fbOtherFile(note) { return fb.side === 'cambio' ? note.archivo_id : note.resuelve_archivo || ''; }
 
 async function openFeedbackPane(scope = {}) {
-    if (scope.playlist_id) fb.playlist = scope.playlist_id;
-    if (scope.cancion_id) fb.song = scope.cancion_id;
+    // Cada entrada define sus filtros: desde una canción se ve su historial completo (también lo resuelto);
+    // desde el menú, todas. Antes quedaban los filtros y la devolución elegida de la visita anterior.
+    fb.playlist = scope.playlist_id || '';
+    fb.song = scope.cancion_id || '';
+    if (scope.cancion_id) fb.state = 'todas';
     go('feedbackPane');
     await loadFeedbackPane();
 }
@@ -21,7 +27,7 @@ async function feedbackDialog(scope = {}) { return openFeedbackPane(scope); }
 async function loadFeedbackPane(selectId) {
     fb.notes = await api('/api/portal/devoluciones');
     if (selectId) fb.sel = selectId;
-    if (!fb.notes.some(note => note.id === fb.sel)) fb.sel = visibleFeedback()[0]?.id || null;
+    if (!visibleFeedback().some(note => note.id === fb.sel)) fb.sel = visibleFeedback()[0]?.id || null;
     updateFeedbackBadge();
     renderFeedbackPane();
 }
@@ -46,6 +52,8 @@ function fbLoop(note) {
 }
 
 function renderFeedbackPane() {
+    // La devolución del panel siempre es una de las que muestran los filtros (antes podía ser de otra canción).
+    if (!visibleFeedback().some(note => note.id === fb.sel)) fb.sel = visibleFeedback()[0]?.id || null;
     const root = $('feedbackPane');
     if (!root || root.hidden) return;
     const playlists = [...new Map(fb.notes.map(note => [note.playlist_id, note.playlist])).entries()];
@@ -126,7 +134,7 @@ async function fbPeaks(id) {
 async function bindFeedbackWave(note) {
     const canvas = $('fbWave');
     const id = fbSideFile(note);
-    if (fb.loaded !== id) { fb.loaded = id; fb.audio.src = '/api/produccion/archivo/' + id; }
+    fb.loaded = id; fb.ab.set(fbUrl(id), fbUrl(fbOtherFile(note)));
     const data = await fbPeaks(note.archivo_id);
     if (!$('fbWave') || fbNote()?.id !== note.id) return;
     const duration = data?.duration || fb.audio.duration || Math.max(60, note.segundo + 30);
@@ -173,8 +181,10 @@ function fbTick() {
         fb.raf = requestAnimationFrame(fbTick);
     }
 }
-fb.audio.addEventListener('play', () => { cancelAnimationFrame(fb.raf); fbTick(); });
-fb.audio.addEventListener('pause', () => cancelAnimationFrame(fb.raf));
+fb.ab.els.forEach(el => {
+    el.addEventListener('play', () => { if (el === fb.audio) { cancelAnimationFrame(fb.raf); fbTick(); } });
+    el.addEventListener('pause', () => { if (el === fb.audio) cancelAnimationFrame(fb.raf); });
+});
 function fbToggle() {
     const note = fbNote(); if (!note) return;
     if (fb.audio.paused) {
@@ -186,11 +196,16 @@ function fbToggle() {
 }
 function fbSwitch(side) {
     const note = fbNote(); if (!note) return;
+    if (side === fb.side) return;
     const time = fb.audio.currentTime, playing = !fb.audio.paused;
     fb.side = side;
     const id = fbSideFile(note);
-    fb.loaded = id; fb.audio.src = '/api/produccion/archivo/' + id;
-    fb.audio.addEventListener('loadedmetadata', () => { fb.audio.currentTime = time; if (playing) fb.audio.play().catch(() => {}); }, {once: true});
+    // Las dos versiones ya suenan juntas: se cambia cuál se escucha, sin recargar ni moverse de lugar.
+    if (!fb.ab.swap()) {
+        fb.ab.set(fbUrl(id), fbUrl(fbOtherFile(note)));
+        fb.audio.addEventListener('loadedmetadata', () => { fb.audio.currentTime = time; if (playing) fb.audio.play().catch(() => {}); }, {once: true});
+    }
+    fb.loaded = id;
     renderFeedbackPane();
 }
 async function fbNudge(field, delta) {

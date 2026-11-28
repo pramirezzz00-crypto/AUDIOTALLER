@@ -94,3 +94,7 @@ select{width:100%;font:16px var(--font);color:var(--text);background:var(--deep)
 .f-photo{width:120px;height:120px;object-fit:cover;border-radius:12px;border:1px solid var(--line2)}
 .f-done{padding-top:10vh}
 @media (max-width:640px){.f-grid{grid-template-columns:minmax(0,1fr)}.f-card{padding:14px}}
+/* Bucle para comparar A/B en una sección */
+.loop{display:flex;gap:6px;align-items:center}.loop .on{border-color:var(--accent);color:var(--accent)}
+.wave .loopzone{position:absolute;top:0;bottom:0;background:rgba(255,255,255,.06);border-left:2px solid var(--text3);border-right:2px solid var(--text3);pointer-events:none}
+.wave .loopzone.on{background:color-mix(in srgb,var(--accent) 16%,transparent);border-color:var(--accent)}

@@ -544,7 +544,9 @@ function isMultitrackPlayer(media) {   // las pistas del multipista viejo de Arr
     return typeof arr !== 'undefined' && arr.players instanceof Map && [...arr.players.values()].includes(media);
 }
 function pauseOtherMedia(except) {
-    for (const media of audioInUse) if (media !== except && !media.paused && !(isMultitrackPlayer(media) && isMultitrackPlayer(except))) media.pause();
+    const together = media => (isMultitrackPlayer(media) && isMultitrackPlayer(except))
+        || (media.dataset?.abGroup && media.dataset.abGroup === except?.dataset?.abGroup);   // las dos versiones de un A/B suenan juntas
+    for (const media of audioInUse) if (media !== except && !media.paused && !together(media)) media.pause();
 }
 const nativeMediaPlay = HTMLMediaElement.prototype.play;
 HTMLMediaElement.prototype.play = function (...args) {

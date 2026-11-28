@@ -11,8 +11,11 @@ let studioSel = null;
 let songFeedback = [];
 const peaksCache = new Map();
 const ab = {a: null, b: null, side: 'b'};
-const transport = {audio: new Audio(), fileId: null, peaks: null, raf: 0};
-transport.audio.preload = 'metadata';
+const transport = {ab: new ABSync('cancion'), fileId: null, peaks: null, raf: 0};
+// transport.audio es la versión que se escucha; la otra de la comparación A/B suena en paralelo, silenciada.
+Object.defineProperty(transport, 'audio', {get: () => transport.ab.audio});
+const transportUrl = id => id ? '/api/produccion/archivo/' + id : '';
+const transportOther = id => [ab.a, ab.b].find(x => x && x !== id) || '';
 
 let pendingSeek = null;
 async function openSong(id, selectFile, seekAt) {
@@ -486,23 +489,28 @@ function playFile(id) {
 async function loadTransport(id, keepTime = false, autoplay = false) {
     const file = fileById(id);
     if (!file) return;
-    const audio = transport.audio;
-    const time = keepTime ? audio.currentTime : 0;
-    const playing = keepTime ? !audio.paused : autoplay;
+    const time = keepTime ? transport.audio.currentTime : 0;
+    const playing = keepTime ? !transport.audio.paused : autoplay;
     if (transport.fileId !== id) {
         transport.fileId = id;
-        audio.src = '/api/produccion/archivo/' + id;
         transport.peaks = null;
         loadPeaks(file).then(data => { if (transport.fileId === id) { transport.peaks = data?.peaks || null; drawTransport(); } });
-        await new Promise(resolve => { audio.onloadedmetadata = resolve; audio.onerror = resolve; });
-        if (time) audio.currentTime = Math.min(time, audio.duration || time);
+        // Si es la otra versión del A/B, ya está sonando en paralelo: el cambio es instantáneo y en el mismo punto.
+        const swapped = keepTime && transport.ab.shadow.dataset.url === transportUrl(id) && transport.ab.swap();
+        const changed = !swapped && transport.ab.set(transportUrl(id), transportUrl(transportOther(id)));
+        if (changed) {
+            const audio = transport.audio;
+            await new Promise(resolve => { audio.onloadedmetadata = resolve; audio.onerror = resolve; });
+            if (time) audio.currentTime = Math.min(time, audio.duration || time);
+        }
     }
-    if (playing) audio.play().catch(() => {});
+    transport.ab.set(transportUrl(id), transportUrl(transportOther(id)));   // deja lista la otra versión del A/B
+    if (playing && transport.audio.paused) transport.audio.play().catch(() => {});
     renderTransport();
 }
 function stopTransport(reset = false) {
-    transport.audio.pause();
-    if (reset) { transport.fileId = null; transport.audio.removeAttribute('src'); transport.audio.load(); }
+    transport.ab.stop(reset);
+    if (reset) transport.fileId = null;
     cancelAnimationFrame(transport.raf);
 }
 function toggleTransport() {
@@ -596,10 +604,14 @@ function tickTransport() {
     drawTransport();
     if (!transport.audio.paused) transport.raf = requestAnimationFrame(tickTransport);
 }
-transport.audio.addEventListener('play', () => { renderTransport(); tickTransport(); });
-transport.audio.addEventListener('pause', () => { renderTransport(); cancelAnimationFrame(transport.raf); });
-transport.audio.addEventListener('ended', () => renderTransport());
-transport.audio.addEventListener('loadedmetadata', () => renderTransport());
+// Los eventos se escuchan en las dos versiones del A/B, pero solo cuenta la que se está oyendo.
+transport.ab.els.forEach(el => {
+    const front = fn => () => { if (el === transport.audio) fn(); };
+    el.addEventListener('play', front(() => { renderTransport(); tickTransport(); }));
+    el.addEventListener('pause', front(() => { renderTransport(); cancelAnimationFrame(transport.raf); }));
+    el.addEventListener('ended', front(() => renderTransport()));
+    el.addEventListener('loadedmetadata', front(() => renderTransport()));
+});
 document.addEventListener('keydown', event => {
     if (event.code !== 'Space' || trail.at(-1) !== 'songPane' || document.querySelector('dialog[open]')) return;
     if (/^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(event.target.tagName) || event.target.isContentEditable) return;

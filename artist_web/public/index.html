@@ -28,6 +28,7 @@
         <div class="player-head"><div><b id="nowTitle"></b> <span id="nowTag" class="tag" hidden>versión nueva</span></div><span class="time mono"><b id="tNow">0:00</b> / <span id="tDur">0:00</span></span></div>
         <div id="wave" class="wave" role="slider" tabindex="0" aria-label="Posición del audio" aria-valuemin="0" aria-valuenow="0"></div>
         <div class="controls"><button id="play" class="round" aria-label="Reproducir">▶</button><button id="back5" class="ghost">⟲ 5 s</button>
+          <div class="loop" role="group" aria-label="Bucle"><button id="loopIn" class="ghost" title="Marcar el inicio del bucle donde está sonando">[ Inicio</button><button id="loopOut" class="ghost" title="Marcar el fin del bucle donde está sonando">Fin ]</button><button id="loopToggle" class="ghost" aria-pressed="false" disabled>⟳ Repetir</button></div>
           <div id="ab" class="ab" hidden><span class="muted">A/B con la versión que comentaste:</span><div class="seg"><button id="abA"></button><button id="abB" class="on"></button></div></div></div>
         <form id="composer" class="composer">
           <div class="stamp"><span id="stamp" class="mono chip-time">0:00</span><div class="nudge"><button type="button" id="minus" aria-label="Un segundo antes">−1 s</button><button type="button" id="plus" aria-label="Un segundo después">+1 s</button></div></div>

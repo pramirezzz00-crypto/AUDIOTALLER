@@ -147,7 +147,7 @@ const isNewVersion = item => Object.values(replies).some(r => r.resolvedAudioId 
 // ── Reproductor ──
 function pick(i) {
     current = i; const item = items[i]; if (!item) return;
-    audio.pause(); abPair = null; abSide = 'B';
+    audio.pause(); abPair = null; abSide = 'B'; abReset(); loopClear();
     audio.src = driveUrl(item.driveId);
     el('nowTitle').textContent = [item.titulo, [item.clase, item.version].filter(Boolean).join(' ')].filter(Boolean).join(' · ');
     el('nowTag').hidden = !isNewVersion(item);
@@ -165,16 +165,58 @@ function setupAB(pair) {
     }
     el('ab').hidden = !abPair;
     if (!abPair) return;
+    // La versión A suena en paralelo, silenciada: cambiar A/B es instantáneo y en el mismo punto.
+    if (abShadow.dataset.url !== driveUrl(abPair.a)) { abShadow.dataset.url = driveUrl(abPair.a); abShadow.src = driveUrl(abPair.a); }
+    audio.muted = abSide === 'A'; abShadow.muted = abSide !== 'A';
+    if (!audio.paused) abFollow();
     el('abA').textContent = 'A · ' + abPair.aLabel; el('abB').textContent = 'B · ' + abPair.bLabel;
     el('abA').classList.toggle('on', abSide === 'A'); el('abB').classList.toggle('on', abSide === 'B');
 }
+// ── A/B sin hueco: el reproductor principal tiene la versión B y abShadow la A; suenan juntas y se oye una ──
+const abShadow = new Audio(); abShadow.preload = 'auto'; abShadow.muted = true;
+let abTimer = 0;
+function abReset() { clearInterval(abTimer); abShadow.pause(); abShadow.removeAttribute('src'); abShadow.dataset.url = ''; abShadow.load(); audio.muted = false; }
+function abFollow() {
+    clearInterval(abTimer);
+    if (!abPair || !abShadow.dataset.url) return;
+    abShadow.currentTime = audio.currentTime || 0; abShadow.play().catch(() => {});
+    abTimer = setInterval(() => {
+        if (audio.paused) { abShadow.pause(); clearInterval(abTimer); return; }
+        // Se corrige la que no se escucha, así el ajuste no se oye.
+        const heard = abSide === 'A' ? abShadow : audio, other = heard === audio ? abShadow : audio;
+        if (other.seeking || other.readyState < 2) return;
+        if (other.paused) other.play().catch(() => {});
+        if (Math.abs(other.currentTime - heard.currentTime) > 0.03) other.currentTime = heard.currentTime + 0.02;
+    }, 250);
+}
 function switchAB(side) {
     if (!abPair || side === abSide) return;
-    const at = audio.currentTime || 0, playing = !audio.paused;
-    abSide = side; audio.src = driveUrl(side === 'A' ? abPair.a : abPair.b);
-    audio.addEventListener('loadedmetadata', () => { audio.currentTime = Math.min(at, audio.duration || at); if (playing) audio.play().catch(() => {}); }, {once: true});
-    audio.load(); setupAB();
+    const heard = abSide === 'A' ? abShadow : audio, next = side === 'A' ? abShadow : audio;
+    if (Math.abs(next.currentTime - heard.currentTime) > 0.05) next.currentTime = heard.currentTime;
+    abSide = side; setupAB();
 }
+// ── Bucle: el artista marca una sección y la repite alternando A/B las veces que quiera ──
+const loop = {a: null, b: null, on: false};
+function loopClear() { loop.a = loop.b = null; loop.on = false; loopPaint(); }
+function loopPaint() {
+    const set = loop.a !== null && loop.b !== null;
+    el('loopIn').textContent = loop.a === null ? '[ Inicio' : '[ ' + clock(loop.a);
+    el('loopOut').textContent = loop.b === null ? 'Fin ]' : clock(loop.b) + ' ]';
+    el('loopToggle').disabled = !set; el('loopToggle').setAttribute('aria-pressed', String(loop.on && set));
+    el('loopToggle').classList.toggle('on', loop.on && set);
+}
+function loopSet(which) {
+    const t = Math.max(0, abSide === 'A' ? abShadow.currentTime : audio.currentTime || 0);
+    if (which === 'a') { loop.a = t; if (loop.b !== null && loop.b <= t + 0.5) loop.b = null; }
+    else { if (loop.a === null) loop.a = Math.max(0, t - 8); loop.b = Math.max(loop.a + 0.5, t); loop.on = true; }
+    loopPaint(); drawWave();
+}
+el('loopIn').onclick = () => loopSet('a'); el('loopOut').onclick = () => loopSet('b');
+el('loopToggle').onclick = () => { loop.on = !loop.on; if (loop.on && (audio.currentTime < loop.a || audio.currentTime > loop.b)) seek(loop.a); loopPaint(); drawWave(); };
+// Temporizador (no requestAnimationFrame): sigue funcionando aunque la pestaña quede en segundo plano.
+setInterval(() => {
+    if (loop.on && loop.a !== null && loop.b !== null && !audio.paused && audio.currentTime >= loop.b) seek(loop.a);
+}, 40);
 el('abA').onclick = () => switchAB('A'); el('abB').onclick = () => switchAB('B');
 function drawWave() {
     const wave = el('wave'), item = items[current]; wave.replaceChildren();
@@ -184,6 +226,10 @@ function drawWave() {
     const top = peaks ? Math.max(...peaks.map(Number), 0.01) : 1;
     if (peaks) peaks.forEach((v, k) => { const bar = node('i', k / peaks.length < pos ? 'p' : ''); bar.style.height = Math.max(6, Number(v) / top * 100) + '%'; wave.append(bar); });
     else { wave.append(node('span', 'bar')); const fill = node('span', 'fill'); fill.style.width = (pos * 100) + '%'; wave.append(fill); }
+    if (loop.a !== null && loop.b !== null) {
+        const zone = node('span', 'loopzone' + (loop.on ? ' on' : ''));
+        zone.style.left = (loop.a / duration * 100) + '%'; zone.style.width = ((loop.b - loop.a) / duration * 100) + '%'; wave.append(zone);
+    }
     const head = node('span', 'head'); head.style.left = (pos * 100) + '%'; wave.append(head);
     notesFor(item).filter(n => !n.general && Number(n.positionSeconds) > 0).forEach(n => {
         const mk = node('button', 'mk'); mk.style.left = Math.min(100, Number(n.positionSeconds) / duration * 100) + '%';
@@ -194,7 +240,11 @@ function drawWave() {
     });
     wave.setAttribute('aria-valuenow', String(Math.round(audio.currentTime || 0))); wave.setAttribute('aria-valuemax', String(Math.round(duration)));
 }
-function seek(sec) { const d = audio.duration || items[current]?.duracion || 0; audio.currentTime = Math.max(0, Math.min(d || sec, sec)); setStamp(audio.currentTime); drawWave(); }
+function seek(sec) {
+    const d = audio.duration || items[current]?.duracion || 0, t = Math.max(0, Math.min(d || sec, sec));
+    audio.currentTime = t; if (abShadow.dataset.url) abShadow.currentTime = t;
+    setStamp(t); drawWave();
+}
 el('wave').addEventListener('pointerdown', event => {
     const rect = el('wave').getBoundingClientRect(), d = audio.duration || items[current]?.duracion || 0;
     if (!d) return; seek((event.clientX - rect.left) / rect.width * d);
@@ -207,8 +257,8 @@ function togglePlay() { if (audio.paused) audio.play().catch(() => showError('No
 el('play').onclick = togglePlay;
 el('heroPlay').onclick = () => { if (!audio.src) pick(0); togglePlay(); };
 el('back5').onclick = () => seek((audio.currentTime || 0) - 5);
-audio.addEventListener('play', () => { el('play').textContent = '❚❚'; el('play').setAttribute('aria-label', 'Pausar'); el('heroPlay').textContent = '❚❚'; });
-audio.addEventListener('pause', () => { el('play').textContent = '▶'; el('play').setAttribute('aria-label', 'Reproducir'); el('heroPlay').textContent = '▶'; if (!general) setStamp(audio.currentTime); });
+audio.addEventListener('play', () => { abFollow(); el('play').textContent = '❚❚'; el('play').setAttribute('aria-label', 'Pausar'); el('heroPlay').textContent = '❚❚'; });
+audio.addEventListener('pause', () => { clearInterval(abTimer); abShadow.pause(); el('play').textContent = '▶'; el('play').setAttribute('aria-label', 'Reproducir'); el('heroPlay').textContent = '▶'; if (!general) setStamp(audio.currentTime); });
 audio.addEventListener('timeupdate', () => { el('tNow').textContent = clock(audio.currentTime); if (!general && !audio.paused) setStamp(audio.currentTime); drawWave(); });
 audio.addEventListener('loadedmetadata', () => { el('tDur').textContent = clock(audio.duration); drawWave(); });
 audio.addEventListener('ended', () => { if (current < items.length - 1 && abSide === 'B') { pick(current + 1); audio.play().catch(() => {}); } });
@@ -280,13 +330,19 @@ function renderSide() {
         if (r && validDrive(r.resolvedDriveId) && validDrive(n.driveId) && r.resolvedDriveId !== n.driveId) {
             const ba = node('button', 'ghost ba', '▶ Escuchar antes / después');
             ba.onclick = () => {
-                abSide = 'A';
+                // El principal lleva «después» (B) y el paralelo «antes» (A): se arranca escuchando A, en el minuto comentado.
+                abSide = 'A'; loopClear();
+                const start = n.general ? 0 : Math.max(0, Number(n.positionSeconds) - 3);
+                audio.src = driveUrl(r.resolvedDriveId);
                 setupAB({a: n.driveId, aLabel: 'Antes · ' + versionOf(n.audioLabel), b: r.resolvedDriveId, bLabel: 'Después · ' + (r.resolvedLabel || 'versión nueva')});
-                audio.src = driveUrl(n.driveId);
-                audio.addEventListener('loadedmetadata', () => { audio.currentTime = n.general ? 0 : Math.max(0, Number(n.positionSeconds) - 3); audio.play().catch(() => {}); }, {once: true});
-                audio.load(); setupAB();
+                audio.addEventListener('loadedmetadata', () => {
+                    audio.currentTime = start; abShadow.currentTime = start;
+                    if (!n.general) { loop.a = start; loop.b = start + 12; loop.on = true; loopPaint(); }
+                    audio.play().catch(() => {});
+                }, {once: true});
+                audio.load();
                 el('player').scrollIntoView({behavior: 'smooth', block: 'center'});
-                el('sendStatus').textContent = 'Comparando: tocá A y B para alternar en el mismo momento.';
+                el('sendStatus').textContent = 'Comparando en bucle: tocá A y B para alternar en el mismo momento. Mové el inicio y el fin con [ y ].';
             };
             card.append(ba);
         }
