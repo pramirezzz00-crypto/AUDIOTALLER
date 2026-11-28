@@ -2,33 +2,37 @@ function songRow(s){return `<div class="item"><b>♫ ${esc(s.titulo)}</b><button
 const $ = id => document.getElementById(id);
 let artist, currentAlbum, currentSong, editing, photo, selectedPhoto;
 let previewUrl;
-const pages = ['home', 'manager', 'profile', 'editor', 'artistPane', 'albumPane', 'songPane', 'arrangements', 'globalProjects', 'catalogPane', 'playlistsPane', 'composition', 'beats', 'scores', 'lyrics', 'entidades'];
+const pages = ['home', 'manager', 'profile', 'editor', 'artistPane', 'albumPane', 'songPane', 'arrangements', 'globalProjects', 'catalogPane', 'playlistsPane', 'trashPane', 'composition', 'beats', 'scores', 'lyrics', 'entidades', 'feedbackPane', 'creditsPane', 'exportPane', 'artistsPane', 'launchesPane', 'avPane', 'configPane', 'pluginsPane', 'budgetsPane', 'loudnessPane'];
 const trail = ['home'];
 function display() {
     const page = trail.at(-1);
     const visible = page === 'projectManager' ? 'globalProjects' : page;
     pages.forEach(id => { $(id).hidden = id !== visible; });
-    $('moduleTabs').hidden = !['manager', 'projectManager'].includes(page);
+    $('moduleTabs').hidden = page !== 'manager';
     $('peopleTab').setAttribute('aria-pressed', page === 'manager');
     $('productionsTab').setAttribute('aria-pressed', page === 'projectManager');
     if (page === 'projectManager') loadGlobalProjects();
     if (page !== 'songPane' && page !== 'catalogPane') disposeWavePlayers();
     document.querySelectorAll('main audio').forEach(audio => audio.pause());
+    if (typeof comp !== 'undefined' && (page !== 'composition' || comp.tab !== 'beats')) comp.audio.pause();
     $('nav').hidden = page === 'home';
     $('sideHome').setAttribute('aria-current', page === 'home' ? 'page' : 'false');
-    $('sideArtists').setAttribute('aria-current', ['home', 'arrangements', 'catalogPane', 'playlistsPane', 'composition', 'beats', 'scores', 'lyrics', 'entidades'].includes(page) ? 'false' : 'page');
+    const peoplePage = ['manager', 'profile', 'editor', 'artistsPane'].includes(page) && !trail.includes('projectManager');
+    const productionPage = ['projectManager', 'artistPane', 'albumPane', 'songPane', 'creditsPane', 'exportPane'].includes(page) || (['profile', 'editor'].includes(page) && trail.includes('projectManager'));
+    $('sideArtists').setAttribute('aria-current', peoplePage ? 'page' : 'false');
+    $('sideProductions').setAttribute('aria-current', productionPage ? 'page' : 'false');
     $('sideArrangements').setAttribute('aria-current', page === 'arrangements' ? 'page' : 'false');
     const compositionLabels = {composition:'Composición',beats:'Beats',scores:'Partituras',lyrics:'Letras'};
     $('sideComposition').setAttribute('aria-current', compositionLabels[page] ? 'page' : 'false');
     $('sideEntities').setAttribute('aria-current', page === 'entidades' ? 'page' : 'false');
-    if (page !== 'arrangements') $('takePlayer').pause();
+    if (page !== 'arrangements') $('takePlayer')?.pause();
     const projectPath = trail.includes('projectManager');
     const manager = projectPath ? 'Gestión de producciones' : 'Gestión de artistas';
     const artistLabel = ['profile', 'artistPane', 'editor', 'songPane'].includes(page) && artist ? ' › ' + esc(artist.nombre) : '';
     $('crumbPath').innerHTML = `<button onclick="go('home')">Inicio</button> › <button onclick="openArtistManager(${projectPath})">${manager}</button>${artistLabel}`;
-    if (page === 'arrangements') $('crumbPath').innerHTML = '<button onclick="go(\'home\')">Inicio</button> › Arreglos';
+    if (page === 'arrangements' && $('crumbPath')) $('crumbPath').innerHTML = '<button onclick="go(\'home\')">Inicio</button> › Arreglos';
     if (compositionLabels[page]) {
-        $('crumbPath').innerHTML = `<button onclick="go('home')">Inicio</button> › <button onclick="go('composition')">Composición</button>${page==='composition'?'':' › '+compositionLabels[page]}`;
+        $('crumbPath').innerHTML = `<button onclick="go('home')">Inicio</button> › <button onclick="compGo('${page==='composition'?comp.tab:page}')">Composición</button>${page==='composition'?'':' › '+compositionLabels[page]}`;
         if(page==='beats') loadBeats();
         if(page==='scores') loadScores();
         if(page==='lyrics') loadLyrics();
@@ -40,6 +44,8 @@ function display() {
     if (page === 'playlistsPane') { $('crumbPath').innerHTML = `<button onclick="go('home')">Inicio</button> › Playlist`; loadPlaylists(); }
     $('sideCatalog').setAttribute('aria-current',page === 'catalogPane' ? 'page' : 'false');
     $('sidePlaylists').setAttribute('aria-current',page === 'playlistsPane' ? 'page' : 'false');
+    $('sideTrash').setAttribute('aria-current',page === 'trashPane' ? 'page' : 'false');
+    if (page === 'trashPane') { $('crumbPath').innerHTML = `<button onclick="go('home')">Inicio</button> > Papelera`; loadTrash(); }
     $('error').textContent = '';
     window.scrollTo(0, 0);
     if (page === 'profile' && artist) renderProfile();
@@ -49,6 +55,7 @@ function display() {
         $('managerDescription').textContent = projects ? 'Elegí un artista para gestionar sus discos y canciones.' : 'Buscá un artista para consultar o modificar su ficha.';
         loadLibrary();
     }
+    if (typeof studioDisplayHook === 'function') studioDisplayHook(page);
 }
 function go(page) {
     if (trail.at(-1) === 'songPane' && page !== 'songPane' && hasUnsavedSongNotes() &&
@@ -159,7 +166,14 @@ function addMember(member = {}) {
     block.querySelector('button').onclick = () => block.remove();
     $('members').append(block);
 }
+// Alta y edición de artistas: siempre por el flujo nuevo (Artistas › Nuevo artista). La ficha anterior queda como «Datos adicionales».
 async function editArtist(id, addContact = false) {
+    if (addContact && id) return editArtistLegacy(id, true);
+    go('artistsPane');
+    ppl.list = await api('/api/artistas-rediseno');
+    startWizard(id || undefined);
+}
+async function editArtistLegacy(id, addContact = false) {
     const data = id ? await api('/api/artistas/' + id) : {};
     const professional = id ? await api('/api/personas/' + id) : null;
     editing = id;
@@ -474,3 +488,44 @@ function renderProfile() {
     ).join('') || '<p class="muted">Sin integrantes registrados.</p>';
     renderSocials($('profileSocials'), profile.redesSociales || []);
 }
+// En la app de escritorio (sobre todo en Mac) la ventana no descarga archivos: un enlace «download»
+// reemplazaba AudioTaller por el archivo y al cerrarlo se cerraba la app. Se guarda con el diálogo del sistema.
+document.addEventListener('click', event => {
+    const link = event.target.closest?.('a[download]');
+    if (!link || !window.pywebview?.api?.save_download) return;
+    const url = new URL(link.href, location.href);
+    if (url.origin !== location.origin) return;
+    event.preventDefault();
+    if (/\.pdf$|\/pdf$/i.test(url.pathname)) { openPdf(url.pathname + url.search, link.getAttribute('download') || '').catch(error => report(error)); return; }
+    window.pywebview.api.save_download(url.pathname + url.search, link.getAttribute('download') || '')
+        .then(path => { if (path) notify('Guardado en ' + path); })
+        .catch(error => report(error));
+}, true);
+// Los PDF se abren directo en el lector predeterminado o el navegador; solo si no hay ninguno se ofrece guardarlo.
+async function openPdf(url, name = '') {
+    if (!window.pywebview?.api?.open_pdf) { window.open(url, '_blank', 'noopener'); return; }
+    const result = await window.pywebview.api.open_pdf(url);
+    if (result?.ok) return notify('Abriendo el PDF…');
+    if (!await appConfirm({title: 'No hay un lector de PDF', message: 'No encontré un programa para abrir PDF en esta computadora.', detail: 'Podés guardarlo y verlo después, o instalar un lector (por ejemplo Adobe Acrobat Reader) o abrirlo con tu navegador.', confirmLabel: 'Guardar PDF', danger: false})) return;
+    const path = await window.pywebview.api.save_download(url, name);
+    if (path) notify('Guardado en ' + path);
+}
+// Igual para «Abrir» archivos de la app en otra ventana: se abren con el programa del sistema.
+document.addEventListener('click', event => {
+    const link = event.target.closest?.('a[target="_blank"]:not([download])');
+    if (!link || !window.pywebview?.api?.open_download) return;
+    const url = new URL(link.href, location.href);
+    if (url.origin !== location.origin) return;
+    event.preventDefault();
+    window.pywebview.api.open_download(url.pathname + url.search).catch(error => report(error));
+}, true);
+// Ícono de PDF para los botones de manuales y guías.
+const PDF_ICON = '<svg class="pdf-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h8l5 5v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z" fill="#E5484D"/><path d="M14 2v5h5" fill="#FF9EA1"/><text x="12" y="17.5" text-anchor="middle" font-size="6.4" font-weight="800" fill="#fff" font-family="Inter,Arial">PDF</text></svg>';
+// Playlist plegable en el menú lateral (se recuerda la elección).
+function togglePlaylistFold(force) {
+    const folded = force ?? !document.body.classList.contains('pl-folded');
+    document.body.classList.toggle('pl-folded', folded);
+    document.getElementById('foldPlaylists')?.setAttribute('aria-expanded', String(!folded));
+    try { localStorage.setItem('audiotaller-playlist-plegada', folded ? '1' : '0'); } catch {}
+}
+try { if (localStorage.getItem('audiotaller-playlist-plegada') === '1') document.addEventListener('DOMContentLoaded', () => togglePlaylistFold(true)); } catch {}
