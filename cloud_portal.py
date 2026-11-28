@@ -72,12 +72,23 @@ def decode(document):
     return {key:value(raw) for key,raw in document.get('fields',{}).items()}
 
 
+def default_site_id(project):
+    """Nombre del sitio sugerido, único para cada proyecto.
+
+    Los sitios de Firebase Hosting son únicos en TODO Firebase, no por proyecto. Antes se usaba
+    projectId[:22]+'-portal': dos productores con proyectos «audiotaller-portal-artistas-xxxx» y
+    «audiotaller-portal-artistas-yyyy» recibían el mismo nombre y al segundo le fallaba la instalación.
+    Ahora se suma una huella del ID completo (que Google ya garantiza único), en 30 caracteres como máximo.
+    """
+    return project[:21].rstrip('-')+'-'+hashlib.sha256(project.encode()).hexdigest()[:8]
+
+
 def public_config(data):
     if not isinstance(data,dict):raise ValueError('Configuración inválida.')
     config={key:str(data.get(key,'')).strip() for key in ('projectId','apiKey','driveApiKey','siteId','producerName','color')}
     if not re.fullmatch(r'[a-z][a-z0-9-]{4,28}[a-z0-9]',config['projectId']):
         raise ValueError('Ingresá el ID real del proyecto Firebase (no su nombre visible).')
-    config['siteId']=config['siteId'] or (config['projectId'][:22]+'-portal')
+    config['siteId']=config['siteId'] or default_site_id(config['projectId'])
     if not re.fullmatch(r'[a-z0-9][a-z0-9-]{0,28}[a-z0-9]',config['siteId']):
         raise ValueError('El identificador del sitio debe tener letras minúsculas, números o guiones, hasta 30 caracteres.')
     for key in ('apiKey','driveApiKey'):
@@ -123,16 +134,40 @@ class Publisher:
         progress('Actualizando la web del portal a la versión nueva…')
         self.deploy_site(progress,check_services=False)
         return True
+    def claim_site(self,project,site,progress):
+        """Asegura que el sitio exista y sea de ESTE proyecto.
+
+        Si el nombre ya lo tomó otro proyecto de Firebase (de otro productor), Google rechaza crearlo:
+        se prueba con otro nombre único y se guarda en la configuración, sin pedirle nada al productor.
+        """
+        base='https://firebasehosting.googleapis.com/v1beta1/projects/'+project+'/sites'
+        for attempt in range(4):
+            try:
+                self.google(base+'/'+site)
+                break
+            except CloudError as error:
+                if error.status not in (403,404):raise
+            try:
+                self.google(base+'?siteId='+site,'POST',{})
+                break
+            except CloudError as error:
+                if error.status not in (400,409) or attempt==3:raise
+                site=project[:20].rstrip('-')+'-'+uuid.uuid4().hex[:9]
+                progress('Ese nombre de sitio ya lo usa otro proyecto de Firebase. Probando «'+site+'»…')
+        if site!=self.config['siteId']:
+            self.config['siteId']=site
+            with self.connect() as db:
+                row=db.execute('SELECT datos FROM portal_config WHERE id=1').fetchone()
+                if row:
+                    saved=json.loads(row['datos']);saved['siteId']=site
+                    db.execute('UPDATE portal_config SET datos=? WHERE id=1',(json.dumps(saved),))
+        return site
     def deploy_site(self,progress,check_services=True):
         project=self.config['projectId'];site=self.config['siteId']
         progress('Comprobando Firestore (base default)…')
         self.google('https://firestore.googleapis.com/v1/projects/'+project+'/databases/(default)')
         progress('Comprobando el sitio dedicado al portal…')
-        site_url='https://firebasehosting.googleapis.com/v1beta1/projects/'+project+'/sites/'+site
-        try:self.google(site_url)
-        except CloudError as error:
-            if error.status!=404:raise
-            self.google('https://firebasehosting.googleapis.com/v1beta1/projects/'+project+'/sites?siteId='+site,'POST',{})
+        site=self.claim_site(project,site,progress)
         progress('Instalando reglas de lectura del artista…')
         rule_set=self.google('https://firebaserules.googleapis.com/v1/projects/'+project+'/rulesets','POST',
             {'source':{'files':[{'name':'firestore.rules','content':(ASSETS/'firestore.rules').read_text(encoding='utf-8')}]}})[2]
@@ -384,6 +419,8 @@ def register_cloud_portal(app,connect,data_folder):
         return jsonify(id=identity),202
     from portal_feedback import register_feedback
     register_feedback(app,connect,lambda:Publisher(connect,session(),config()),data_folder)
+    from artist_forms import register_artist_forms
+    register_artist_forms(app,connect,lambda:Publisher(connect,session(),config()),run)
     @app.get('/api/portal/config')
     def cloud_status():
         with connect() as db:row=db.execute('SELECT datos FROM portal_config WHERE id=1').fetchone()

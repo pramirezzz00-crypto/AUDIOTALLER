@@ -3,13 +3,13 @@ Quiero que me guíes, paso a paso y en castellano simple, para dejar funcionando
 Qué es: AudioTaller es una app de escritorio para productores musicales. Su portal es una página web gratuita en Firebase (plan Spark, sin tarjeta) donde el artista escucha mis mezclas, deja comentarios marcando el minuto y ve mis respuestas con comparación antes/después. Los audios se suben a mi Google Drive. AudioTaller instala la página y las reglas solo; yo tengo que preparar el proyecto en Google.
 
 Lo que hay que lograr, en este orden:
-1. Crear un proyecto en console.firebase.google.com (plan Spark), registrar una app web y anotar el ID del proyecto y la apiKey.
+1. Crear un proyecto PROPIO en console.firebase.google.com (plan Spark), solo para mi AudioTaller (no uno compartido con otros productores), registrar una app web y anotar el ID real del proyecto (el que Google genera, por ejemplo «audiotaller-juan-1a2b3», no el nombre visible) y la apiKey.
 2. En Firebase: Authentication con Correo electrónico/contraseña activado, y Firestore (edición Standard, base "(default)", modo producción, ubicación cercana).
 3. En console.cloud.google.com, en el mismo proyecto, habilitar: Google Drive API, Firebase Hosting API, Firebase Rules API, Cloud Firestore API e Identity Toolkit API.
 4. En Google Auth Platform: datos de la app, público Externo, crear un cliente "App de escritorio", descargar su JSON y publicar la app ("En producción") para que la conexión no venza cada 7 días.
-5. Crear una clave de API solo para reproducir: restringida a Google Drive API y al sitio https://MI-SITIO.web.app/*.
-6. En AudioTaller: Playlist → Conectar portal web, completar ID del proyecto, clave web, clave de reproducción, nombre del sitio, nombre del estudio y color; arrastrar el JSON; Autorizar Google; Instalar / actualizar portal.
-7. Publicar una playlist de prueba y abrir el enlace como si fuera el artista.
+5. En AudioTaller: Playlist → Conectar portal web, completar ID del proyecto y clave web, dejar vacío «Nombre del sitio» y Guardar. AudioTaller arma un nombre de sitio único y muestra «Dirección de tu portal: https://….web.app». Crear una clave de API solo para reproducir, restringida a Google Drive API y a ESA dirección exacta terminada en /* (no inventar el nombre del sitio: los sitios de Firebase son únicos en el mundo y otro productor puede tener uno parecido).
+6. Volver a Conectar portal web: pegar la clave de reproducción, nombre del estudio y color; arrastrar el JSON; Autorizar Google; Instalar / actualizar portal. Si AudioTaller avisa que el nombre del sitio lo usaba otro proyecto, eligió otro solo: revisar la nueva «Dirección de tu portal» y actualizar con ella la restricción de la clave de reproducción.
+7. Publicar una playlist de prueba y abrir el enlace como si fuera el artista. También se puede probar el formulario de datos del artista: Artistas → Editar ficha → «Enviar un formulario al artista» (el enlace termina en /f/…).
 
 Cómo quiero que me ayudes:
 - De a un paso por vez. Antes de seguir, preguntame qué veo en pantalla o pedime una captura, y esperá mi respuesta.

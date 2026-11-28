@@ -1223,3 +1223,10 @@ body.pl-folded .sidebar .pl-sub{display:none!important}
 /* Listas estándar: campos con sugerencias (alta de artista: localidad, provincia y país en una fila) */
 .wz-grid.three{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr)}
 @media (max-width:900px){.wz-grid.three{grid-template-columns:minmax(0,1fr)}}
+
+/* Formulario del artista: pedidos y revisión antes de importar */
+.af-list{display:flex;flex-direction:column;gap:8px}
+.af-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:10px 12px;border:1px solid var(--at-line);border-radius:8px;background:var(--at-raised)}
+.af-row .row-tight{margin-left:auto}
+.af-table td{vertical-align:top}.af-photo{width:72px;height:72px;object-fit:cover;border-radius:8px}
+.af-copy{width:100%;margin-top:8px}

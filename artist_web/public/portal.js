@@ -295,7 +295,10 @@ function renderSide() {
 }
 
 // ── Inicio ──
-(async () => {
+// /f/<id> es el formulario de datos del artista; /p/<id> la playlist de escucha.
+const FORM_MODE = location.pathname.startsWith('/f/');
+if (FORM_MODE) startArtistForm();
+else (async () => {
     try {
         config = await (await fetch('/config.json', {cache: 'no-store'})).json();
         if (!config.projectId || !config.apiKey) throw Error('Tu productor todavía no configuró este portal.');
@@ -306,3 +309,197 @@ function renderSide() {
         setInterval(() => { if (account && !el('text').value.trim()) load(); }, 60000);
     } catch (error) { showError(error.message); el('login').disabled = true; }
 })();
+
+// ── Formulario de datos del artista (/f/<id>) ──
+// Sin cuenta: el enlace es privado y vence. Se puede enviar una sola vez; después nadie puede volver a leerlo
+// con el enlace. El borrador queda solo en este dispositivo hasta enviarlo.
+const FORM_LISTS = {
+    provincia: ['Buenos Aires', 'Ciudad Autónoma de Buenos Aires', 'Catamarca', 'Chaco', 'Chubut', 'Córdoba', 'Corrientes', 'Entre Ríos', 'Formosa', 'Jujuy',
+        'La Pampa', 'La Rioja', 'Mendoza', 'Misiones', 'Neuquén', 'Río Negro', 'Salta', 'San Juan', 'San Luis', 'Santa Cruz', 'Santa Fe', 'Santiago del Estero',
+        'Tierra del Fuego, Antártida e Islas del Atlántico Sur', 'Tucumán'],
+    pais: ['Argentina', 'Uruguay', 'Chile', 'Paraguay', 'Bolivia', 'Brasil', 'Perú', 'Ecuador', 'Colombia', 'Venezuela', 'México', 'Cuba', 'España', 'Italia',
+        'Estados Unidos', 'Reino Unido', 'Francia', 'Alemania', 'Portugal', 'Canadá'],
+    genero: ['Rock', 'Rock nacional', 'Pop', 'Pop alternativo', 'Pop latino', 'Indie', 'Folklore', 'Tango', 'Cumbia', 'Cuarteto', 'Chamamé', 'Folk', 'Cantautor',
+        'Trap', 'Hip hop', 'R&B', 'Reggaetón', 'Urbano latino', 'Electrónica', 'Jazz', 'Blues', 'Funk', 'Soul', 'Metal', 'Punk', 'Reggae', 'Ska', 'Música clásica'],
+    instrumento: ['Voz', 'Coros', 'Guitarra eléctrica', 'Guitarra acústica', 'Guitarra criolla', 'Bajo', 'Batería', 'Percusión', 'Piano', 'Teclados',
+        'Sintetizador', 'Violín', 'Violonchelo', 'Saxo', 'Trompeta', 'Flauta', 'Bandoneón', 'Charango', 'Programación'],
+};
+const FORM_TYPES = ['Solista', 'Banda', 'Dúo', 'Agrupación / colectivo', 'Ensamble / orquesta', 'Proyecto o alias'];
+const FORM_ROLES = ['Intérprete', 'Autor/a de letra', 'Autor/a de música', 'Producción / arreglos'];
+const FORM_PLATFORMS = [['spotify', 'Spotify (enlace del perfil)'], ['apple', 'Apple Music'], ['youtube', 'YouTube (canal)'], ['instagram', 'Instagram'],
+    ['tiktok', 'TikTok'], ['bandcamp', 'Bandcamp'], ['soundcloud', 'SoundCloud'], ['web', 'Sitio web']];
+const formState = {doc: null, photo: '', people: [], sending: false};
+const formDraftKey = () => 'audiotaller-form-' + portalId;
+
+function formDocUrl() {
+    return 'https://firestore.googleapis.com/v1/projects/' + encodeURIComponent(config.projectId) + '/databases/(default)/documents/forms/' + portalId;
+}
+function formField(label, input, wide) {
+    const box = node('label', 'f-field' + (wide ? ' wide' : '')); box.append(node('span', '', label), input); return box;
+}
+function formInput(name, placeholder, list, type) {
+    const input = node('input'); input.name = name; input.placeholder = placeholder || ''; input.autocomplete = 'off';
+    if (type) input.type = type;
+    if (list) input.setAttribute('list', 'fl-' + list);
+    input.maxLength = name === 'bio' ? 2000 : 200;
+    return input;
+}
+function formSelect(name, options, empty) {
+    const select = node('select'); select.name = name;
+    if (empty) select.append(new Option(empty, ''));
+    options.forEach(o => select.append(new Option(o, o)));
+    return select;
+}
+function formPerson(person = {}) {
+    const card = node('fieldset', 'f-person');
+    card.append(node('legend', '', 'Persona'));
+    const grid = node('div', 'f-grid');
+    grid.append(formField('Nombre artístico *', formInput('nombre', 'Como figura en los créditos')),
+        formField('Nombre y apellido legal', formInput('nombre_legal', 'Para registros y SADAIC')),
+        formField('CUIT / CUIL', formInput('cuit', 'Solo números')), formField('Nacionalidad', formInput('nacionalidad', 'Argentina', 'pais')),
+        formField('Mail', formInput('email', '', '', 'email')), formField('Teléfono / WhatsApp', formInput('telefono', '+54 9 …', '', 'tel')),
+        formField('Instrumentos', formInput('instrumentos', 'Voz, guitarra criolla', 'instrumento')));
+    const roles = node('div', 'f-roles'); roles.append(node('span', 'f-label', 'Roles'));
+    FORM_ROLES.forEach(role => { const l = node('label', 'f-check'); const c = node('input'); c.type = 'checkbox'; c.value = role; c.dataset.role = '1'; l.append(c, document.createTextNode(' ' + role)); roles.append(l); });
+    const rights = node('div', 'f-grid');
+    rights.append(formField('¿Socia/o de SADAIC?', formSelect('sadaic_estado', ['Sí', 'No', 'En trámite', 'No sé'], 'Elegir…')), formField('N.º de socio SADAIC', formInput('sadaic', '')),
+        formField('Código IPI (autor)', formInput('ipi', '9 a 11 dígitos')), formField('¿Asociada/o a AADI?', formSelect('aadi_estado', ['Sí', 'No', 'En trámite', 'No sé'], 'Elegir…')),
+        formField('N.º AADI', formInput('aadi', '')));
+    const remove = node('button', 'link', 'Quitar persona'); remove.type = 'button'; remove.onclick = () => { card.remove(); saveFormDraft(); };
+    card.append(grid, roles, node('p', 'fine', 'SADAIC e IPI solo si escribe letra o música; AADI si toca o canta. «No sé» está bien: se completa después.'), rights, remove);
+    for (const [key, value] of Object.entries(person)) {
+        if (key === 'roles') card.querySelectorAll('[data-role]').forEach(c => { c.checked = (value || []).includes(c.value); });
+        else { const input = card.querySelector('[name="' + key + '"]'); if (input) input.value = value || ''; }
+    }
+    return card;
+}
+function readArtistForm() {
+    const form = el('artistForm'), val = name => (formTop(form, name)?.value || '').trim();
+    const people = [...form.querySelectorAll('.f-person')].map(card => {
+        const p = {roles: [...card.querySelectorAll('[data-role]:checked')].map(c => c.value)};
+        card.querySelectorAll('input[name],select[name]').forEach(i => { p[i.name] = i.value.trim(); });
+        return p;
+    }).filter(p => p.nombre);
+    const platforms = {};
+    FORM_PLATFORMS.forEach(([key]) => { const v = val('plat_' + key); if (v) platforms[key] = v; });
+    return {version: 1, proyecto: {nombre: val('nombre'), tipo_proyecto: val('tipo_proyecto'), genero: val('genero'), localidad: val('localidad'),
+        provincia: val('provincia'), pais: val('pais'), sello: val('sello'), bio: val('bio'), imagen: formState.photo},
+        personas: people, plataformas: platforms, primer_lanzamiento: !!form.querySelector('[name="primer_lanzamiento"]').checked,
+        contacto: {nombre: val('contacto_nombre'), whatsapp: val('contacto_whatsapp'), email: val('contacto_email')}};
+}
+// Campo del proyecto (no de una persona): las personas repiten nombres como «nombre» o «email».
+function formTop(form, name) { return [...form.querySelectorAll('[name="' + name + '"]')].find(i => !i.closest('.f-person')); }
+function saveFormDraft() { if (!formState.sending && el('artistForm')) store.set(formDraftKey(), JSON.stringify(readArtistForm())); }
+async function formPhoto(file) {
+    if (!file || !/^image\/(png|jpeg)$/.test(file.type)) throw Error('Elegí una imagen JPG o PNG.');
+    const url = URL.createObjectURL(file);
+    try {
+        const img = await new Promise((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => bad(Error('No se pudo leer la imagen.')); i.src = url; });
+        const k = Math.min(1, 700 / Math.max(img.width, img.height)), canvas = document.createElement('canvas');
+        canvas.width = Math.round(img.width * k); canvas.height = Math.round(img.height * k);
+        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+        formState.photo = canvas.toDataURL('image/jpeg', 0.85);
+        el('formPhotoPreview').src = formState.photo; el('formPhotoPreview').hidden = false;
+        saveFormDraft();
+    } finally { URL.revokeObjectURL(url); }
+}
+function buildArtistForm(doc) {
+    const section = node('section', 'f-wrap');
+    const head = node('div', 'f-head');
+    head.append(node('p', 'eyebrow', 'Ficha del artista'), node('h1', '', doc.artistName ? 'Datos de ' + doc.artistName : 'Tus datos de artista'),
+        node('p', 'muted', (doc.producerName || 'Tu productor') + ' te pide estos datos para tus créditos, registros (SADAIC, AADI) y lanzamientos. '
+            + 'Completá lo que sepas: lo que falte se puede ver después. El enlace vence el ' + new Date(doc.expiresAt).toLocaleDateString('es-AR', {day: 'numeric', month: 'long'}) + '.'));
+    const form = node('form', 'f-form'); form.id = 'artistForm'; form.noValidate = true;
+    Object.entries(FORM_LISTS).forEach(([key, values]) => { const dl = node('datalist'); dl.id = 'fl-' + key; values.forEach(v => dl.append(new Option(v))); form.append(dl); });
+    // Proyecto
+    const project = node('fieldset', 'f-card'); project.append(node('legend', '', '1 · Proyecto artístico'));
+    const pg = node('div', 'f-grid');
+    const nameInput = formInput('nombre', 'Luna Austral'); nameInput.value = doc.artistName || '';
+    const photo = node('input'); photo.type = 'file'; photo.accept = 'image/jpeg,image/png';
+    photo.onchange = () => formPhoto(photo.files[0]).catch(error => showError(error.message));
+    const preview = node('img', 'f-photo'); preview.id = 'formPhotoPreview'; preview.alt = 'Foto elegida'; preview.hidden = true;
+    const bio = node('textarea'); bio.name = 'bio'; bio.rows = 3; bio.maxLength = 2000; bio.placeholder = 'Dos o tres líneas sobre el proyecto';
+    const country = formInput('pais', 'Argentina', 'pais'); country.value = 'Argentina';
+    pg.append(formField('Nombre artístico *', nameInput, true), formField('Tipo de proyecto', formSelect('tipo_proyecto', FORM_TYPES)),
+        formField('Género principal', formInput('genero', 'Elegí o escribí', 'genero')), formField('Localidad', formInput('localidad', 'Mar del Plata')),
+        formField('Provincia', formInput('provincia', 'Buenos Aires', 'provincia')), formField('País', country), formField('Sello (si tiene)', formInput('sello', 'Independiente')),
+        formField('Foto o logo (JPG o PNG)', photo), preview, formField('Biografía corta', bio, true));
+    project.append(pg);
+    // Personas
+    const people = node('fieldset', 'f-card'); people.append(node('legend', '', '2 · Integrantes y autores'));
+    const list = node('div', 'f-people'); list.id = 'formPeople';
+    const add = node('button', 'ghost', '+ Agregar persona'); add.type = 'button'; add.onclick = () => { list.append(formPerson()); };
+    people.append(node('p', 'muted', 'Cargá a cada persona una vez: integrantes, quienes escriben letra o música y quien produce. No se piden datos bancarios.'), list, add);
+    // Plataformas
+    const plat = node('fieldset', 'f-card'); plat.append(node('legend', '', '3 · Plataformas'));
+    const platGrid = node('div', 'f-grid');
+    FORM_PLATFORMS.forEach(([key, label]) => platGrid.append(formField(label, formInput('plat_' + key, 'https://…'))));
+    const first = node('label', 'f-check'); const firstBox = node('input'); firstBox.type = 'checkbox'; firstBox.name = 'primer_lanzamiento';
+    first.append(firstBox, document.createTextNode(' Es mi primer lanzamiento: todavía no tengo perfiles'));
+    plat.append(platGrid, first);
+    // Contacto
+    const contact = node('fieldset', 'f-card'); contact.append(node('legend', '', '4 · Contacto'));
+    const cg = node('div', 'f-grid');
+    cg.append(formField('Persona de contacto', formInput('contacto_nombre', 'Manager o integrante')), formField('WhatsApp', formInput('contacto_whatsapp', '+54 9 …', '', 'tel')),
+        formField('Mail', formInput('contacto_email', '', '', 'email')));
+    contact.append(cg);
+    const send = node('button', 'primary', 'Enviar mis datos'); send.id = 'formSend';
+    const status = node('p', 'muted'); status.id = 'formStatus'; status.setAttribute('role', 'status');
+    form.append(project, people, plat, contact,
+        node('p', 'fine', 'Tus datos llegan solo a ' + (doc.producerName || 'tu productor') + '. Se pueden enviar una vez; cuando los importa a AudioTaller se borran del portal.'),
+        send, status);
+    section.append(head, form);
+    // Borrador guardado en este dispositivo
+    let draft = null; try { draft = JSON.parse(store.get(formDraftKey()) || 'null'); } catch { draft = null; }
+    const persons = draft?.personas?.length ? draft.personas : [{nombre: doc.artistName || '', roles: ['Intérprete']}];
+    persons.forEach(p => list.append(formPerson(p)));
+    if (draft) {
+        const p = draft.proyecto || {};
+        for (const [k, v] of Object.entries(p)) { const i = formTop(form, k); if (i && k !== 'imagen' && v) i.value = v; }
+        if (p.imagen) { formState.photo = p.imagen; preview.src = p.imagen; preview.hidden = false; }
+        for (const [k, v] of Object.entries(draft.plataformas || {})) { const i = form.querySelector('[name="plat_' + k + '"]'); if (i) i.value = v; }
+        for (const [k, v] of Object.entries(draft.contacto || {})) { const i = form.querySelector('[name="contacto_' + k + '"]'); if (i) i.value = v; }
+        firstBox.checked = !!draft.primer_lanzamiento;
+    }
+    form.addEventListener('input', saveFormDraft); form.addEventListener('change', saveFormDraft);
+    form.onsubmit = event => { event.preventDefault(); submitArtistForm().catch(error => { formState.sending = false; send.disabled = false; status.textContent = ''; showError(error.message); }); };
+    return section;
+}
+async function submitArtistForm() {
+    const data = readArtistForm();
+    if (!data.proyecto.nombre) throw Error('Escribí el nombre artístico del proyecto.');
+    if (!data.personas.length) throw Error('Cargá al menos una persona (nombre artístico).');
+    const text = JSON.stringify(data);
+    if (text.length > 680000) throw Error('La foto es muy pesada. Elegí otra más chica.');
+    formState.sending = true; el('formSend').disabled = true; el('formStatus').textContent = 'Enviando…'; showError('');
+    const name = 'projects/' + config.projectId + '/databases/(default)/documents/forms/' + portalId;
+    const response = await fetch('https://firestore.googleapis.com/v1/projects/' + encodeURIComponent(config.projectId) + '/databases/(default)/documents:commit?key=' + encodeURIComponent(config.apiKey),
+        {method: 'POST', headers: {'Content-Type': 'application/json'},
+         body: JSON.stringify({writes: [{update: {name, fields: {respuesta: {stringValue: text}, estado: {stringValue: 'enviado'}}},
+             updateMask: {fieldPaths: ['respuesta', 'estado']}, currentDocument: {exists: true},
+             updateTransforms: [{fieldPath: 'enviadoEn', setToServerValue: 'REQUEST_TIME'}]}]})});
+    if (!response.ok) throw Error('No se pudo enviar: el enlace puede haber vencido o ya se usó. Tus datos quedan en este dispositivo; avisale a tu productor.');
+    store.del(formDraftKey());
+    const done = node('section', 'f-wrap f-done');
+    done.append(node('p', 'eyebrow', 'Listo'), node('h1', '', '¡Gracias! Tus datos se enviaron.'),
+        node('p', 'muted', (formState.doc.producerName || 'Tu productor') + ' los revisa e importa en AudioTaller. Ya podés cerrar esta página.'));
+    el('artistFormRoot').replaceChildren(done);
+}
+async function startArtistForm() {
+    el('access').hidden = true; el('app').hidden = true;
+    const root = node('main', 'f-root'); root.id = 'artistFormRoot';
+    document.body.insertBefore(root, el('audio'));
+    document.title = 'Datos del artista · AudioTaller';
+    document.querySelector('.brand b').textContent = 'Ficha del artista';
+    try {
+        config = await (await fetch('/config.json', {cache: 'no-store'})).json();
+        if (!config.projectId || !config.apiKey) throw Error('Tu productor todavía no configuró este portal.');
+        if (!/^[a-f0-9]{32}$/.test(portalId || '')) throw Error('Abrí el enlace completo que te compartió tu productor.');
+        const response = await fetch(formDocUrl() + '?key=' + encodeURIComponent(config.apiKey), {cache: 'no-store'});
+        if (!response.ok) throw Error('Este formulario ya se envió o venció. Si necesitás corregir algo, pedile a tu productor un enlace nuevo.');
+        formState.doc = plain(await response.json());
+        if (/^#[a-f0-9]{6}$/i.test(formState.doc.color || '')) document.documentElement.style.setProperty('--accent', formState.doc.color);
+        el('sharedBy').textContent = '· pedido por ' + (formState.doc.producerName || 'tu productor') + ' · AudioTaller';
+        root.append(buildArtistForm(formState.doc));
+    } catch (error) { showError(error.message); }
+}

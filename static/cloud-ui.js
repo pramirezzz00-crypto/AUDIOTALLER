@@ -52,7 +52,10 @@ async function portalSetupDialog(){
       <label>Clave web pública de Firebase<input name="apiKey" value="${esc(config.apiKey)}" required autocomplete="off"></label>
       <label>Clave pública para reproducción desde Drive<input name="driveApiKey" value="${esc(config.driveApiKey)}" placeholder="Vacío = usar la clave web de Firebase" autocomplete="off"></label>
       <p class="muted">La clave de reproducción debe permitir Google Drive API y el dominio del portal. No es una contraseña ni una clave privada.</p>
-      <label>Nombre del sitio (vacío = sugerido)<input name="siteId" value="${esc(config.siteId)}" placeholder="audiotaller-ejemplo-portal"></label>
+      <label>Nombre del sitio (vacío = uno único para tu proyecto)<input name="siteId" value="${esc(config.siteId)}" placeholder="Se genera solo al guardar"></label>
+      ${config.siteId ? `<p class="ok-green">Dirección de tu portal: <b>https://${esc(config.siteId)}.web.app</b> — usá exactamente esta dirección para restringir la clave de reproducción.</p>`
+        : '<p class="muted">Los nombres de sitio de Firebase son únicos en todo el mundo. Al guardar, AudioTaller arma uno único para tu proyecto y te muestra la dirección exacta. Si al instalar ese nombre ya lo usa otro productor, elige otro solo.</p>'}
+      <p class="muted">Cada productor usa <b>su propio</b> proyecto de Firebase: no compartas el proyecto ni sus claves con otros productores.</p>
       <label>Nombre de tu estudio / productor<input name="producerName" value="${esc(config.producerName)}" maxlength="150"></label>
       <label>Color del portal<input type="color" name="color" value="${esc(config.color || '#55d6be')}"></label>
       <p>Guardá estos datos antes de instalar.</p>
