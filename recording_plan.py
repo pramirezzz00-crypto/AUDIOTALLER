@@ -608,8 +608,8 @@ def curve_points(value):
     points = []
     for item in value if isinstance(value, list) else []:
         if isinstance(item, (list, tuple)) and len(item) == 2:
-            hz, db = num(item[0], 10, 40000, -1), num(item[1], -60, 30, 0)
-            if 10 <= hz <= 40000:
+            hz, db = num(item[0], -1, 1e9, -1), num(item[1], -60, 30, 0)
+            if 10 <= hz <= 40000:   # fuera del rango audible se descarta (no se recorta)
                 points.append([round(hz, 1), round(db, 1)])
     return sorted({p[0]: p for p in points}.values())[:80]
 

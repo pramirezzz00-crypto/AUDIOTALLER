@@ -79,7 +79,14 @@ class RecordingPlanTest(unittest.TestCase):
         self.assertEqual(response.data, b'%PDF-1.4 curva'); response.close()   # en Windows un archivo abierto no se puede borrar
         stored = Path(self.tmp.name) / 'Microfonos' / up.json['archivo']
         self.assertTrue(stored.is_file())
+        curve = self.c.post(f"/api/microfonos/{mic['key']}/ficha?tipo=curva", data={'file': (io.BytesIO(b'\x89PNG curva'), 'curva.png')}).json
+        self.assertEqual((curve['archivo'], curve['curva'].endswith('.png')), (up.json['archivo'], True))   # la curva no pisa la ficha
+        again = self.c.post('/api/microfonos', json={'modelo': 'Mi Cinta 1', 'tipo': 'Cinta', 'puntos': '50:-3, 1k:0, 6k:+4,5, 15 kHz: -2 dB, 99k:0'}).json
+        self.assertEqual(again['puntos'], [[50.0, -3.0], [1000.0, 0.0], [6000.0, 4.0], [15000.0, -2.0]])
+        self.assertTrue(again['curva'])                                            # editar conserva lo subido
+        curve_file = Path(self.tmp.name) / 'Microfonos' / again['curva']
         self.c.post(f"/api/microfonos/{mic['key']}/borrar", json={})
+        self.assertFalse(curve_file.exists())
         self.assertFalse(stored.exists())
         self.assertNotIn('MI CINTA 1', self.c.get('/api/plan-grabacion/catalogo').json['microfonos'])
 
