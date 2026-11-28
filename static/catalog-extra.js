@@ -34,13 +34,14 @@ function catVisible() {
 }
 function paintCatalog() {
     const root = $('catalogPane');
+    if (cat.view === 'mics' && typeof renderMicLibrary === 'function') return mlib.list.length ? renderMicLibrary() : openMicLibrary().catch(report);
     const list = catVisible();
     const count = k => cat.all.filter(a => catKindOf(a)[0] === k).length;
     const artists = [...new Map(cat.all.map(a => [a.artista_id, a.artista])).entries()];
     const keepFocus = document.activeElement?.id === 'catQ';
     root.innerHTML = `
       <header class="mk-head"><h1>Catálogo</h1><p class="muted">Todos los audios de todas las producciones en un solo lugar · ${countLabel(cat.all.length, 'audio', 'audios')} · ${countLabel(count('master'), 'master', 'masters')} · ${countLabel(count('mix'), 'mezcla', 'mezclas')}${cat.song ? ` · <button class="link" onclick="cat.song='';paintCatalog()">ver todas las canciones</button>` : ''}</p></header>
-      <div class="mk-tools"><label class="mk-search"><input id="catQ" type="search" placeholder="Buscar canción, archivo, artista o disco" value="${esc(cat.q)}"><kbd>Ctrl K</kbd></label>
+      <div class="mk-tools">${typeof catViewSeg === 'function' ? catViewSeg() : ''}<label class="mk-search"><input id="catQ" type="search" placeholder="Buscar canción, archivo, artista o disco" value="${esc(cat.q)}"><kbd>Ctrl K</kbd></label>
         <select aria-label="Artista" onchange="cat.artist=this.value;paintCatalog()"><option value="">Todos los artistas</option>${artists.map(([id, n]) => `<option value="${id}" ${cat.artist === id ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>
         <button class="mk-pill ${cat.vigentes ? 'is-on' : ''}" onclick="cat.vigentes=!cat.vigentes;paintCatalog()">Solo versiones vigentes</button>
         <button class="mk-pill ${cat.favs ? 'is-on' : ''}" onclick="cat.favs=!cat.favs;paintCatalog()">★ Favoritas</button>

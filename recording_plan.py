@@ -591,7 +591,26 @@ def clean_mic(data):
     if link and not re.match(r'https?://', link):
         raise ValueError('El enlace de la ficha tiene que empezar con http:// o https://.')
     return dict(modelo=model, tipo=clip(data.get('tipo'), 30), patron=clip(data.get('patron'), 30), phantom=bool(data.get('phantom')),
-                ficha_url=link, caracteristicas=clip(data.get('caracteristicas'), 300), notas=clip(data.get('notas'), 600))
+                ficha_url=link, caracteristicas=clip(data.get('caracteristicas'), 300), notas=clip(data.get('notas'), 600),
+                puntos=curve_points(data.get('puntos')))
+
+
+def curve_points(value):
+    """Puntos de la curva de respuesta copiados de la ficha: [[Hz, dB], …] o texto «20:-6, 1k:0, 10k:+3»."""
+    if isinstance(value, str):
+        pairs = []
+        for item in re.split(r'[,;\n]+', value):
+            found = re.fullmatch(r'\s*([\d.]+)\s*(k?)\s*(?:hz)?\s*[:=]\s*([+-]?[\d.]+)\s*(?:db)?\s*', item, re.I)
+            if found:
+                pairs.append([float(found.group(1)) * (1000 if found.group(2) else 1), float(found.group(3))])
+        value = pairs
+    points = []
+    for item in value if isinstance(value, list) else []:
+        if isinstance(item, (list, tuple)) and len(item) == 2:
+            hz, db = num(item[0], 10, 40000, -1), num(item[1], -60, 30, 0)
+            if 10 <= hz <= 40000:
+                points.append([round(hz, 1), round(db, 1)])
+    return sorted({p[0]: p for p in points}.values())[:80]
 
 
 def register_recording_plan(app, connect, data_folder=None):
@@ -625,7 +644,8 @@ def register_recording_plan(app, connect, data_folder=None):
         key = mic_key(mic['modelo'])
         with connect() as db:
             previous = doc_get(db, MIC_KIND, key) or {}
-            mic['archivo'] = previous.get('archivo', '')   # la ficha subida se conserva al editar
+            mic['archivo'] = previous.get('archivo', '')   # la ficha y la curva subidas se conservan al editar
+            mic['curva'] = previous.get('curva', '')
             doc_put(db, MIC_KIND, key, mic)
         return jsonify(dict(mic, propio=True, key=key))
 
@@ -642,6 +662,7 @@ def register_recording_plan(app, connect, data_folder=None):
             mic = doc_get(db, MIC_KIND, key)
         if not mic:
             raise ValueError('Primero guardá el micrófono.')
+        field = 'curva' if request.args.get('tipo') == 'curva' else 'archivo'   # ficha técnica o imagen de la curva
         upload = request.files.get('file')
         suffix = Path(upload.filename or '').suffix.lower() if upload else ''
         if not upload or suffix not in MIC_FILES:
@@ -652,8 +673,8 @@ def register_recording_plan(app, connect, data_folder=None):
         if target.stat().st_size > 25 * 1024 * 1024:
             target.unlink()
             raise ValueError('La ficha supera los 25 MB.')
-        old = mic.get('archivo')
-        mic['archivo'] = target.name
+        old = mic.get(field)
+        mic[field] = target.name
         with connect() as db:
             doc_put(db, MIC_KIND, key, mic)
         if old and old != target.name:
@@ -664,9 +685,10 @@ def register_recording_plan(app, connect, data_folder=None):
     def mic_file(key):
         with connect() as db:
             mic = doc_get(db, MIC_KIND, key)
-        if not mic or not mic.get('archivo'):
-            raise ValueError('Ese micrófono no tiene ficha subida.')
-        return send_file(mic_folder() / Path(mic['archivo']).name, conditional=True)
+        field = 'curva' if request.args.get('tipo') == 'curva' else 'archivo'
+        if not mic or not mic.get(field):
+            raise ValueError('Ese micrófono no tiene ' + ('curva' if field == 'curva' else 'ficha') + ' subida.')
+        return send_file(mic_folder() / Path(mic[field]).name, conditional=True)
 
     @app.post('/api/microfonos/<key>/borrar')
     def mic_delete(key):
@@ -674,8 +696,9 @@ def register_recording_plan(app, connect, data_folder=None):
             mic = doc_get(db, MIC_KIND, key)
             if mic:
                 db.execute('DELETE FROM rediseno_datos WHERE tipo=? AND id=?', (MIC_KIND, key))
-        if mic and mic.get('archivo') and data_folder:
-            (mic_folder() / Path(mic['archivo']).name).unlink(missing_ok=True)
+        for field in ('archivo', 'curva'):
+            if mic and mic.get(field) and data_folder:
+                (mic_folder() / Path(mic[field]).name).unlink(missing_ok=True)
         return jsonify(ok=True)
 
     @app.get('/api/plan-grabacion/<sid>')

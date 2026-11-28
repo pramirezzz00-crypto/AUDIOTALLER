@@ -1413,3 +1413,26 @@ body.pl-folded .sidebar .pl-sub{display:none!important}
 .upd-card .mig-card-actions{flex-wrap:wrap;align-items:center}
 @media (max-width:640px){.upd-banner{left:12px;right:12px;max-width:none}}
 .upd-card .chk{display:flex;align-items:center;gap:6px;margin:0}
+
+/* Catálogo › Biblioteca de micrófonos */
+.ml-layout{display:grid;grid-template-columns:minmax(230px,300px) 1fr;gap:16px;align-items:start;margin-top:12px}
+.ml-list{display:flex;flex-direction:column;padding:6px!important;max-height:72vh;overflow:auto;position:sticky;top:8px}
+.ml-item{display:flex!important;justify-content:space-between;align-items:center;gap:8px;text-align:left;background:transparent!important;border:0!important;border-radius:6px!important;padding:8px 10px!important;margin:0!important;min-height:0!important;font-weight:400!important;color:var(--at-text)!important}
+.ml-item>span:first-child{display:flex;flex-direction:column;gap:2px;min-width:0}
+.ml-item:hover{background:var(--at-hover)!important}.ml-item.is-on{background:var(--at-raised)!important;box-shadow:inset 3px 0 0 var(--at-accent)}
+.ml-badges{display:flex;gap:4px;align-items:center;flex:none}
+.ml-head{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}.ml-head h2{margin:2px 0 4px}
+.ml-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin:14px 0}
+.ml-box{border:1px solid var(--at-line);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.ml-box h3{margin:0;font-size:14px}
+.ml-polar{width:100%;max-width:280px;align-self:center}.ml-curve{width:100%}
+.ml-ring{fill:none;stroke:var(--at-line2, #3a3a42);stroke-width:1}.ml-ring.is-zero{stroke:var(--at-text3)}
+.ml-axis{fill:var(--at-text3);font:10px var(--at-mono, monospace)}
+.ml-shape{fill:color-mix(in srgb,var(--at-accent) 22%,transparent);stroke:var(--at-accent);stroke-width:2}
+.ml-line{fill:none;stroke:var(--at-accent);stroke-width:2.2}.ml-dot{fill:var(--at-accent)}
+.ml-curve-img{max-width:100%;border-radius:6px;background:#fff}
+.ml-files,.ml-actions{flex-wrap:wrap;align-items:center}.ml-upload{cursor:pointer}
+.ml-wide{grid-column:1/-1}
+@media (max-width:760px){.ml-layout{grid-template-columns:1fr}.ml-list{position:static;max-height:300px}}
+.ml-item{flex:none}
+.ml-box .section-head{flex-wrap:wrap;gap:6px}.ml-box .seg{flex-wrap:wrap}
