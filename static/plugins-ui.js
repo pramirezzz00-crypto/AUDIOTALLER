@@ -20,15 +20,16 @@ function paintPlugins() {
     const d = plg.data, all = d.instalados;
     const count = f => all.filter(f).length;
     const dups = d.duplicados || [];
-    const tabs = [['mios', `Mis plugins <b>${all.length}</b>`], ['optimizar', `Optimizador${dups.length ? ` <b class="side-count">${dups.length}</b>` : ''}`], ['sugeridos', 'Sugeridos'], ['desactivados', `Desactivados <b>${d.desactivados.length}</b>`]];
+    const tabs = [['mios', `Mis plugins <b>${all.length}</b>`], ['proceso', 'Por proceso'], ['optimizar', `Optimizador${dups.length ? ` <b class="side-count">${dups.length}</b>` : ''}`], ['sugeridos', 'Sugeridos'], ['desactivados', `Desactivados <b>${d.desactivados.length}</b>`]];
     $('pluginsPane').innerHTML = `<header class="prod-head"><div><div class="eyebrow">Herramientas</div><h1>Plugins</h1>
         <p class="muted">Todo lo que tenés instalado, de qué fabricante es y cómo se licencia. Instalá plugins sueltos, desactivá los que no usás y descubrí herramientas recomendadas.</p></div>
         <div class="row-tight"><button class="mk-btn" onclick="renderPluginsPane(true).catch(report)">↻ Volver a escanear</button><button class="btn-primary" onclick="installPluginDialog()">+ Instalar plugin…</button></div></header>
       <div class="mig-tabs" role="tablist">${tabs.map(([k, l]) => `<button role="tab" aria-selected="${plg.tab === k}" class="${plg.tab === k ? 'is-on' : ''}" onclick="plg.tab='${k}';paintPlugins()">${l}</button>`).join('')}</div>
       ${plg.job ? plgJobCard() : ''}
-      <div id="plgBody">${plg.tab === 'mios' ? plgMine(count) : plg.tab === 'optimizar' ? plgOptimizer() : plg.tab === 'sugeridos' ? plgSuggested() : plgDisabled()}</div>`;
+      <div id="plgBody">${plg.tab === 'mios' ? plgMine(count) : plg.tab === 'proceso' ? plgProcesses() : plg.tab === 'optimizar' ? plgOptimizer() : plg.tab === 'sugeridos' ? plgSuggested() : plgDisabled()}</div>`;
     const search = $('plgSearch');
     if (search) search.oninput = e => { plg.q = e.target.value; $('plgTable').innerHTML = plgRows(); };
+    if (plg.tab === 'proceso') bindProcesses();
 }
 function plgMine(count) {
     const all = plg.data.instalados;
