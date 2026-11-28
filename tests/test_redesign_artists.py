@@ -31,6 +31,12 @@ class ArtistWizardTest(unittest.TestCase):
         self.assertTrue(artist['primer_lanzamiento'])
         self.assertEqual(self.c.get(f'/api/artistas/{self.aid}').json['imagen'], PNG)
 
+    def test_guarda_localidad_provincia_y_pais_por_separado(self):
+        self.save(localidad='Mar del Plata', provincia='Buenos Aires', pais='Argentina', ciudad='Mar del Plata, Buenos Aires, Argentina')
+        artist = self.c.get('/api/artistas-rediseno').json[0]
+        self.assertEqual((artist['localidad'], artist['provincia'], artist['pais'], artist['ciudad']),
+                         ('Mar del Plata', 'Buenos Aires', 'Argentina', 'Mar del Plata, Buenos Aires, Argentina'))
+
     def test_no_socio_de_sadaic_no_cuenta_como_faltante(self):
         self.save()
         artist = self.c.get('/api/artistas-rediseno').json[0]

@@ -327,6 +327,7 @@ def register_people_redesign(app, connect):
                             contacto=doc.get('contacto') or dict(email=str(legacy.get('correos', '') if not isinstance(legacy.get('correos'), list) else ', '.join(legacy['correos'])),
                                                                  telefono=str(legacy.get('telefonos', ''))),
                             portal=doc.get('portal', ''), portal_activo=doc.get('portal_activo', True), genero=doc.get('genero', ''), ciudad=doc.get('ciudad', ''),
+                            localidad=doc.get('localidad', ''), provincia=doc.get('provincia', ''), pais=doc.get('pais', ''),
                             sello=doc.get('sello', ''), bio=doc.get('bio', ''), primer_lanzamiento=doc.get('primer_lanzamiento', False), discos=[dict(id=a['id'], nombre=a['nombre']) for a in albums if a['artista_id'] == artist['id']],
                             canciones=len(mine), videos=sum(1 for v in videos.values() if v.get('artista_id') == artist['id']),
                             alertas=alerts, completo=bool(people) and not [a for a in alerts if 'SADAIC' in a or 'AADI' in a]))
@@ -369,6 +370,9 @@ def register_people_redesign(app, connect):
             doc_put(db, 'artista', aid, dict(tipo_proyecto=tipo, relacion=relation, personas=clean, plataformas=platforms, contacto=contact,
                                              portal=short_text(data.get('portal', ''), 200), portal_activo=bool(data.get('portal_activo', True)),
                                              genero=short_text(data.get('genero', ''), 100), ciudad=short_text(data.get('ciudad', ''), 150),
+                                             # Localidad, provincia y país por separado (ciudad queda como texto completo, compatible).
+                                             localidad=short_text(data.get('localidad', ''), 100), provincia=short_text(data.get('provincia', ''), 100),
+                                             pais=short_text(data.get('pais', ''), 60),
                                              sello=short_text(data.get('sello', ''), 150), bio=short_text(data.get('bio', ''), 2000),
                                              primer_lanzamiento=bool(data.get('primer_lanzamiento'))))
         return jsonify(ok=True)

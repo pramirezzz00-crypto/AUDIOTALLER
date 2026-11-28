@@ -46,8 +46,8 @@ function creditsSongView() {
       <form id="creditsForm" class="cr-form card" onsubmit="event.preventDefault();saveCredits().catch(report)">
         <section><h2>Obra <span class="muted">(composición)</span></h2>
           <div class="cr-grid"><label>ISWC<input name="iswc" value="${esc(song.iswc)}" placeholder="T-123.456.789-0" class="${song.iswc ? '' : 'missing'}"></label>
-            <label>Idioma<input name="idioma" value="${esc(song.idioma)}" placeholder="Español"></label>
-            <label>Género<input name="genero" value="${esc(song.genero)}" placeholder="Folk / Pop"></label></div>
+            <label>Idioma<input name="idioma" value="${esc(song.idioma)}" placeholder="Español" ${stdAttrs('idioma')}></label>
+            <label>Género<input name="genero" value="${esc(song.genero)}" placeholder="Folk / Pop" ${stdAttrs('genero')}></label></div>
           <div class="cr-sub"><span class="insp-label">Autoría y reparto</span><span id="crTotal" class="mono ${Math.abs(total - 100) < 0.01 ? 'ok-green' : 'warn-amber'}">${formatDecimal(total, 2)} % de 100 %</span></div>
           <div id="crAutores">${rows(song.autores, [['nombre', 'Persona'], ['rol', 'Rol', 'select'], ['porcentaje', '%', 'pct'], ['sociedad', 'Sociedad (SADAIC)'], ['ipi', 'IPI']], 'autores')}</div>
           <button type="button" class="btn-ghost" onclick="addCreditRow('autores')">+ Autor/a</button></section>
