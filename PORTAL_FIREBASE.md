@@ -22,7 +22,7 @@ Cada playlist mantiene una dirección estable. Publicarla otra vez actualiza su 
 4. Crear Cloud Firestore, edición Standard, base **`(default)`**. Elegir la ubicación en la consola. Antes de compartir una playlist, instalar las reglas incluidas mediante el asistente; no dejar una base abierta en modo de prueba.
 5. En el mismo proyecto de Google Cloud, habilitar Google Drive API, Firebase Hosting API y Firebase Rules API. Las APIs de Firestore y Authentication se inicializan con los pasos anteriores. Si Google informa otra API deshabilitada, habilitar únicamente la correspondiente en ese proyecto.
 6. Configurar Google Auth Platform / consentimiento OAuth. Para el piloto puede quedar en modo de prueba, agregando el correo propietario como usuario de prueba. Crear credenciales OAuth de tipo **Aplicación de escritorio**, y descargar su JSON.
-7. La reproducción pública usa una clave de API que permita **Google Drive API**. Puede ser la clave web si sus restricciones lo permiten; de lo contrario crear otra clave para Drive. Restringir la clave de reproducción al dominio del portal y a Drive API. El sitio se genera como `https://<siteId>.web.app`. La clave de reproducción es pública y no concede acceso a archivos privados.
+7. En AudioTaller → **Playlist → Conectar portal web**, completar ID del proyecto y clave web, dejar vacío el nombre del sitio y **Guardar**: AudioTaller arma un nombre de sitio único para el proyecto y muestra «Dirección de tu portal» (`https://<sitio>.web.app`). La reproducción pública usa una clave de API que permita **Google Drive API**. Puede ser la clave web si sus restricciones lo permiten; de lo contrario crear otra clave para Drive. Restringir la clave de reproducción a esa dirección exacta (`https://<sitio>.web.app/*`) y a Drive API. La clave de reproducción es pública y no concede acceso a archivos privados.
 8. En AudioTaller → **Playlist → Conectar portal web**, completar los datos, importar el JSON OAuth y guardar. **Autorizar Google** abre el navegador normal para que el propietario revise y acepte los permisos. El programa usa PKCE, un estado aleatorio y un callback local de uso temporal.
 9. Confirmar que el proyecto es exclusivo y pulsar **Instalar / actualizar portal**. Crea el sitio si falta, instala las reglas de Firestore y despliega solo cuatro recursos estáticos: HTML, CSS, JS y configuración pública. No sube Python, la base local, tokens ni sesiones del DAW. El botón sustituye las reglas de Firestore del proyecto y la interfaz del sitio indicado: por eso no debe usarse un proyecto compartido con otras aplicaciones.
 
@@ -58,6 +58,26 @@ El uso cotidiano no requiere código: elegir playlist, seleccionar artista, gene
 **La provisión universal todavía no está terminada.** El piloto usa un cliente OAuth en modo de prueba y un proyecto preparado manualmente. Antes de anunciar que cualquier persona puede instalar y conectar sus cuentas sin preparación, el responsable del producto debe registrar/verificar el cliente OAuth común, definir el alta del espacio propio de cada productor y probarla con una cuenta nueva que no sea propietaria de este piloto. Un perfil de conexión simplifica la configuración de un espacio preparado; no crea cuentas, cuotas ni proyectos por sí mismo. No se debe distribuir el proyecto personal del desarrollador como espacio compartido para todos los productores ni incluir tokens o contraseñas de artista en el instalador. La verificación de Google es un paso externo que esta actualización de código no completa.
 
 La publicación verifica primero que haya un sitio desplegado y una base Firestore. Los WAV se suben por bloques. Un fallo no sustituye el documento anterior de la playlist; las copias ya completadas se conservan para reutilizarlas. Una interrupción a mitad de un archivo puede requerir subir nuevamente ese archivo; no se promete reanudación persistente de cada bloque. Si se cierra AudioTaller, la tarea en curso termina con el proceso.
+
+
+## Nombre del sitio único (varios productores)
+
+Los sitios de Firebase Hosting son únicos en **todo** Firebase, no por proyecto. Hasta la 0.3.0 el nombre sugerido era `projectId[:22]+'-portal'`: dos productores con proyectos `audiotaller-portal-artis-1a2b3` y `audiotaller-portal-artis-9z8y7` (Google agrega el sufijo cuando el nombre visible se repite) recibían el mismo sitio `audiotaller-portal-art-portal` y al segundo le fallaba la instalación. El instructivo además proponía escribir a mano `tuestudio-portal`, que cualquiera podía copiar.
+
+Ahora:
+
+- El nombre sugerido es los primeros 21 caracteres del ID más una huella de 8 caracteres del ID completo (`default_site_id`), hasta 30 caracteres. Como el ID del proyecto ya es único en Google, el sitio también lo es.
+- Al instalar, si Google responde que ese nombre ya lo tiene otro proyecto (400/409), AudioTaller prueba otro con sufijo aleatorio, lo guarda en la configuración y lo avisa en el progreso (`Publisher.claim_site`). El productor tiene que actualizar la restricción de la clave de reproducción con la nueva «Dirección de tu portal».
+- Las configuraciones ya guardadas conservan su sitio: el cambio solo afecta a proyectos nuevos o con el nombre vacío.
+- Cada productor usa **su propio** proyecto. Los documentos de playlist (`portals/<uuid>`) y de formularios (`forms/<uuid>`) usan identificadores aleatorios de 128 bits, así que tampoco chocan entre publicaciones. Un proyecto compartido entre productores no está soportado: las reglas, el sitio y las cuentas de artista serían comunes.
+
+## Formulario de datos del artista
+
+Desde **Artistas → Editar ficha → Enviar un formulario al artista**, AudioTaller crea `forms/<id>` en Firestore con el OAuth del productor (estado `pendiente`, vencimiento de 3 a 30 días, nombre del artista y del productor) y arma el enlace `https://<sitio>.web.app/f/<id>`. Si la web del portal es de una versión anterior, primero la actualiza sola.
+
+El artista lo abre sin cuenta, desde el celular, y completa proyecto (con foto), integrantes y autores (roles, SADAIC/IPI, AADI, CUIT, nacionalidad, instrumentos), plataformas y contacto. El borrador queda solo en su navegador hasta enviarlo. Las reglas permiten leer el documento **solo mientras está pendiente y vigente**, y una única actualización que cambia `respuesta`, `estado = 'enviado'` y `enviadoEn = request.time`. Después nadie puede volver a leerlo con el enlace.
+
+En AudioTaller, **Buscar respuesta** la descarga (validada y recortada: textos largos, imágenes que no son JPG/PNG y roles desconocidos se descartan), **Revisar e importar** muestra cada dato junto al de la ficha (lo que no coincide queda sin marcar) y al importar el documento se borra del portal y no se guarda una segunda copia local. **Anular** borra el pedido del portal. Los datos personales viajan por el proyecto propio del productor, nunca por servidores de AudioTaller.
 
 ## Reproductor de Drive
 

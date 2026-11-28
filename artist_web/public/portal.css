@@ -79,3 +79,18 @@ footer.fine{padding:20px 28px 40px;border-top:1px solid var(--line)}
   .hero-play{grid-column:1/-1;justify-self:start}.main-col{padding:14px 12px}.tr{grid-template-columns:28px minmax(0,1fr) 48px}.tr>:nth-child(3){display:none}
   .composer{grid-template-columns:minmax(0,1fr)}.stamp{flex-direction:row}.nudge{flex-direction:row}.ab{margin-left:0}.notice,.error{margin-left:16px;margin-right:16px}}
 @media (prefers-reduced-motion:no-preference){.trk,.note,.seg button{transition:background .15s,border-color .15s}}
+
+/* Formulario de datos del artista (/f/<id>) */
+.f-root{padding:24px 20px 60px}.f-wrap{max-width:860px;margin:0 auto;display:flex;flex-direction:column;gap:18px}
+.f-head h1{margin:6px 0;font-size:clamp(28px,5vw,40px);line-height:1.1;font-weight:800;letter-spacing:-.02em}
+.f-form{display:flex;flex-direction:column;gap:16px}
+.f-card,.f-person{border:1px solid var(--line);border-radius:12px;padding:16px 18px;background:var(--panel);margin:0}
+.f-card legend{font-weight:700;padding:0 6px}.f-person{background:var(--deep);margin-bottom:12px}.f-person legend{color:var(--text2);font-size:13px;padding:0 6px}
+.f-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 16px}.f-field.wide{grid-column:1/-1}
+.f-field{margin-bottom:8px}.f-field span{font-size:13px}
+select{width:100%;font:16px var(--font);color:var(--text);background:var(--deep);border:1px solid var(--line2);border-radius:8px;padding:12px}
+.f-roles{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;margin:4px 0 8px}.f-label{color:var(--text2);font-size:13px;width:100%}
+.f-check{flex-direction:row;align-items:center;gap:8px;margin:0;color:var(--text)}.f-check input{width:auto}
+.f-photo{width:120px;height:120px;object-fit:cover;border-radius:12px;border:1px solid var(--line2)}
+.f-done{padding-top:10vh}
+@media (max-width:640px){.f-grid{grid-template-columns:minmax(0,1fr)}.f-card{padding:14px}}

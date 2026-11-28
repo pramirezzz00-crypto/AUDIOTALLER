@@ -38,6 +38,24 @@ service cloud.firestore {
         }
       }
     }
+    // Formulario para que el artista complete su ficha. El enlace lleva un identificador aleatorio de
+    // 128 bits y vence. Sin cuenta: se puede leer y enviar UNA vez mientras está pendiente y vigente.
+    // Una vez enviado nadie más puede leerlo con el enlace; solo el productor (OAuth/IAM desde
+    // AudioTaller) lo descarga y lo borra del portal al importarlo.
+    match /forms/{formId} {
+      function openForm() {
+        return resource.data.estado == 'pendiente' && request.time < resource.data.expiresAt;
+      }
+      allow get: if openForm();
+      allow update: if openForm()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['respuesta', 'estado', 'enviadoEn'])
+        && request.resource.data.estado == 'enviado'
+        && request.resource.data.enviadoEn == request.time
+        && request.resource.data.respuesta is string
+        && request.resource.data.respuesta.size() > 2
+        && request.resource.data.respuesta.size() <= 700000;
+      allow list, create, delete: if false;
+    }
     match /{document=**} {
       allow read, write: if false;
     }
