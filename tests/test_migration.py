@@ -10,10 +10,11 @@ from unittest import mock
 
 import migration
 import plugin_inventory
+from migration import opened   # cierra la conexión: en Windows un archivo abierto no se puede borrar
 
 
 def make_db(path, rows):
-    with sqlite3.connect(path) as db:
+    with opened(path) as db:
         db.executescript('''CREATE TABLE canciones(id TEXT PRIMARY KEY, titulo TEXT);
             CREATE TABLE sesiones(id TEXT PRIMARY KEY, cancion_id TEXT, ruta TEXT);
             CREATE TABLE rediseno_datos(tipo TEXT, id TEXT, datos TEXT);''')
@@ -84,7 +85,7 @@ class MigrationTest(unittest.TestCase):
 
     def test_plan_lleva_el_disco_interno_y_deja_afuera_lo_externo(self):
         def check():
-            with sqlite3.connect(self.old_data / 'audiotaller.sqlite3') as db:
+            with opened(self.old_data / 'audiotaller.sqlite3') as db:
                 return migration.build_plan(db, self.old_data, self.old_data / 'audiotaller.sqlite3')
         plan = self.run_with(self.env(self.old_home, self.old_plugins), check)
         routes = {Path(p['ruta']): p for p in plan['proyectos']}
@@ -103,7 +104,7 @@ class MigrationTest(unittest.TestCase):
         destination.parent.mkdir()
 
         def do_export():
-            with sqlite3.connect(self.old_data / 'audiotaller.sqlite3') as db:
+            with opened(self.old_data / 'audiotaller.sqlite3') as db:
                 plan = migration.build_plan(db, self.old_data, self.old_data / 'audiotaller.sqlite3')
             job = migration.Job()
             job.start('exportar', lambda j: migration.export(j, self.old_data / 'audiotaller.sqlite3', destination,
@@ -133,7 +134,7 @@ class MigrationTest(unittest.TestCase):
         self.assertEqual(state['fase'], 'Listo', state['error'])
         new_project = self.new_home / 'Music' / 'Proyectos' / 'Tema 1 Project'
         self.assertEqual((new_project / 'Samples' / 'kick.wav').read_bytes()[:4], b'RIFF')
-        with sqlite3.connect(self.new_data / 'audiotaller.sqlite3') as db:
+        with opened(self.new_data / 'audiotaller.sqlite3') as db:
             routes = dict(db.execute('SELECT id, ruta FROM sesiones'))
             doc = json.loads(db.execute('SELECT datos FROM rediseno_datos').fetchone()[0])
         self.assertEqual(Path(routes['s1']), new_project / 'Tema 1.als')
