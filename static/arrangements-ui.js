@@ -282,6 +282,7 @@ async function arrPlayFrom(t) {
     arrSilence();
     const session = mt.session;
     mt.offset = t; arr.playing = true; arr.loading = true;
+    if (typeof pauseOtherMedia === 'function') pauseOtherMedia();   // un solo audio a la vez en la app
     await ctx.resume();
     const states = arrActiveTracks().map(arrTrackState);
     await Promise.all(states.map(s => s.ready));
