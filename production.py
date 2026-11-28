@@ -24,6 +24,10 @@ def register_production(app, connect, safe_name):
     def validate_json_payload():
         if request.method != 'POST' or not request.is_json:
             return
+        # Un POST sin cuerpo (Más tarde, Duplicar o Borrar presupuesto, Cancelar migración) no lleva datos que validar.
+        # Antes get_json() fallaba con «400 Bad Request» y esos botones no hacían nada.
+        if not request.get_data(cache=True):
+            return
         data = request.get_json()
         if not isinstance(data, dict):
             raise ValueError('La solicitud debe contener un objeto de datos.')
