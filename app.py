@@ -348,6 +348,8 @@ from redesign_arr import register_playlist_options
 register_playlist_options(app, db_open)
 from redesign_arr import register_arrangement_waves
 register_arrangement_waves(app)
+from recording_plan import register_recording_plan
+register_recording_plan(app, db_open)
 from redesign_extra import register_extra
 register_extra(app, db_open, lambda: DB.parent)
 from session_tools import register_session_tools

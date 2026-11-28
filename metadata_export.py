@@ -420,6 +420,10 @@ def render_pdf(blocks, footer_title, logo=True):
                     text(M + 130, y, line, 9.5, missing, (0.75, 0.22, 0.17) if missing else (0.07, 0.07, 0.08)); y -= 12
                 y -= 2
             y -= 8
+        elif kind == 'raw':
+            # Dibujo vectorial (por ejemplo, el plano de grabación): operaciones PDF con origen abajo a la izquierda del recuadro.
+            height, raw = content
+            need(height); ops.append(f'q 1 0 0 1 {M} {y - height:.1f} cm'); ops.extend(raw); ops.append('Q'); y -= height + 12
         elif kind == 'table':
             header, rows, widths = content
             scale = (W - 2 * M) / sum(widths)

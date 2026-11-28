@@ -2,7 +2,7 @@ function songRow(s){return `<div class="item"><b>♫ ${esc(s.titulo)}</b><button
 const $ = id => document.getElementById(id);
 let artist, currentAlbum, currentSong, editing, photo, selectedPhoto;
 let previewUrl;
-const pages = ['home', 'manager', 'profile', 'editor', 'artistPane', 'albumPane', 'songPane', 'arrangements', 'globalProjects', 'catalogPane', 'playlistsPane', 'trashPane', 'composition', 'beats', 'scores', 'lyrics', 'entidades', 'feedbackPane', 'creditsPane', 'exportPane', 'artistsPane', 'launchesPane', 'avPane', 'configPane', 'pluginsPane', 'budgetsPane', 'loudnessPane'];
+const pages = ['home', 'manager', 'profile', 'editor', 'artistPane', 'albumPane', 'songPane', 'arrangements', 'globalProjects', 'catalogPane', 'playlistsPane', 'trashPane', 'composition', 'beats', 'scores', 'lyrics', 'entidades', 'feedbackPane', 'creditsPane', 'exportPane', 'artistsPane', 'launchesPane', 'avPane', 'configPane', 'pluginsPane', 'budgetsPane', 'loudnessPane', 'recPlanPane'];
 const trail = ['home'];
 function display() {
     const page = trail.at(-1);
@@ -37,6 +37,7 @@ function display() {
         if(page==='scores') loadScores();
         if(page==='lyrics') loadLyrics();
     }
+    if (page === 'recPlanPane') $('crumbPath').innerHTML = `<button onclick="go('home')">Inicio</button> › <button onclick="back()">${esc(currentSong?.titulo || 'Canción')}</button> › Plan de grabación`;
     if(page==='entidades') $('crumbPath').innerHTML = `<button onclick="go('home')">Inicio</button> › Entidades`;
     if (page === 'songPane' && currentSong && workflow) renderWorkflow();
     if (page === 'albumPane' && currentAlbum) renderAlbumPage();
