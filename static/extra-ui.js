@@ -59,7 +59,7 @@ function campaignDetail(c) {
         <div class="cr-grid">${field('Nombre', `<input data-k="nombre" value="${esc(s.nombre)}">`)}
           ${field('Tipo', `<select data-k="tipo">${['Single', 'EP', 'Disco completo', 'Focus track', 'Videoclip'].map(t => `<option ${s.tipo === t ? 'selected' : ''}>${t}</option>`).join('')}</select>`)}
           ${field('Fecha de salida', `<input type="date" data-k="fecha" value="${esc(s.fecha)}">`)}
-          ${field('Distribuidora', `<input data-k="distribuidora" value="${esc(s.distribuidora)}">`)}
+          ${field('Distribuidora', `<input data-k="distribuidora" value="${esc(s.distribuidora)}" ${stdAttrs('distribuidora')}>`)}
           ${field('Estado', `<select data-k="estado">${['Planificada', 'En preparación', 'Enviada', 'Publicada'].map(t => `<option ${s.estado === t ? 'selected' : ''}>${t}</option>`).join('')}</select>`)}</div>
         ${s.fecha ? `<span class="muted">Subir a la distribuidora antes del <b>${fmtD(s.limites.distribuidora)}</b> · pitch antes del <b>${fmtD(s.limites.pitch)}</b></span>` : ''}
         ${field('Canciones', `<select data-k="canciones" multiple size="4">${camp.songs.map(x => `<option value="${x.id}" ${s.canciones.includes(x.id) ? 'selected' : ''}>${esc(x.titulo)} · ${esc(x.disco || 'suelta')}</option>`).join('')}</select>`)}

@@ -10,6 +10,9 @@ const roundType = type => type === 'Solista' || type === 'Proyecto o alias';
 async function openArtistsPane() { go('artistsPane'); await loadArtistsPane(); }
 async function loadArtistsPane() {
     ppl.list = await api('/api/artistas-rediseno');
+    // Lo que ya se usó en la biblioteca también se sugiere (sellos, localidades y géneros propios).
+    stdLearn('genero', ppl.list.map(a => a.genero)); stdLearn('sello', ppl.list.map(a => a.sello));
+    stdLearn('localidad', ppl.list.map(a => artistPlace(a).localidad));
     if (!ppl.list.some(a => a.id === ppl.sel)) ppl.sel = ppl.list[0]?.id || '';
     paintArtists();
 }
@@ -73,11 +76,28 @@ function startWizard(id, step = 0) {
     const a = ppl.list.find(x => x.id === id);
     const pick = a ? JSON.parse(JSON.stringify({nombre: a.nombre, imagen: a.imagen || '', tipo_proyecto: a.tipo_proyecto, relacion: a.relacion, genero: a.genero || '', ciudad: a.ciudad || '',
         sello: a.sello || '', bio: a.bio || '', personas: a.personas, plataformas: a.plataformas, contacto: a.contacto, portal: a.portal, portal_activo: a.portal_activo !== false,
-        primer_lanzamiento: !!a.primer_lanzamiento})) : null;
-    ppl.wizard = {step, id: id || '', path: 'manual', open: 0, data: pick || {nombre: '', imagen: '', tipo_proyecto: 'Solista', relacion: 'Cliente', genero: '', ciudad: '', sello: '', bio: '',
+        primer_lanzamiento: !!a.primer_lanzamiento, ...artistPlace(a)})) : null;
+    ppl.wizard = {step, id: id || '', path: 'manual', open: 0, data: pick || {nombre: '', imagen: '', tipo_proyecto: 'Solista', relacion: 'Cliente', genero: '', ciudad: '',
+        localidad: '', provincia: '', pais: 'Argentina', sello: '', bio: '',
         personas: [{nombre: '', roles: ['Intérprete']}], plataformas: {}, contacto: {}, portal: '', portal_activo: true, primer_lanzamiento: false}};
     paintArtists();
 }
+// Localidad, provincia y país. Las fichas anteriores tenían todo junto en «ciudad» («Mar del Plata, Argentina»):
+// se separa reconociendo provincias y países de las listas; lo que no se reconoce queda como localidad.
+function artistPlace(a) {
+    if (a.localidad || a.provincia || a.pais) return {localidad: a.localidad || '', provincia: a.provincia || '', pais: a.pais || ''};
+    const out = {localidad: '', provincia: '', pais: ''}, rest = [];
+    for (const part of String(a.ciudad || '').split(',').map(p => p.trim()).filter(Boolean)) {
+        const country = stdOne('pais', part), province = stdOne('provincia', part);
+        if (!out.pais && STD.pais.includes(country)) out.pais = country;
+        else if (!out.provincia && STD.provincia.includes(province)) out.provincia = province;
+        else rest.push(stdOne('localidad', part));
+    }
+    out.localidad = rest.join(', ');
+    if (!out.pais && (out.provincia || out.localidad)) out.pais = out.provincia ? 'Argentina' : '';
+    return out;
+}
+function placeText(d) { return [d.localidad, d.provincia, d.pais].map(v => String(v || '').trim()).filter(Boolean).join(', '); }
 function wizardMissing(d) {
     const out = [];
     if (!d.nombre.trim()) out.push('nombre del proyecto');
@@ -155,10 +175,13 @@ function wizProject(d) {
         <div class="wz-grid">
           ${wzField('Nombre artístico', wzIn('nombre', d.nombre, 'Luna Austral', 'maxlength="150"'), true)}
           <div class="wz-f wide"><span>Tipo</span><div class="wz-chips">${PROJECT_TYPES.map(t => `<button type="button" class="wz-chip ${d.tipo_proyecto === t ? 'on' : ''}" onclick="readWizard();ppl.wizard.data.tipo_proyecto='${t}';paintArtists()">${t}</button>`).join('')}</div></div>
-          ${wzField('Género principal', wzIn('genero', d.genero, 'Pop alternativo'))}
-          ${wzField('Ciudad y país', wzIn('ciudad', d.ciudad, 'Mar del Plata, Argentina'))}
+          ${wzField('Género principal', wzIn('genero', d.genero, 'Elegí o escribí: Pop alternativo', stdAttrs('genero')))}
           ${wzField('Relación con el estudio', `<select data-w="relacion">${RELATIONS.map(t => `<option ${d.relacion === t ? 'selected' : ''}>${t}</option>`).join('')}</select>`)}
-          ${wzField('Sello (si tiene)', wzIn('sello', d.sello, 'Independiente'))}
+          <div class="wz-f wide"><span>Ciudad, provincia y país</span><div class="wz-grid three">
+            ${wzIn('localidad', d.localidad, 'Localidad: Mar del Plata', stdAttrs('localidad') + ' aria-label="Localidad"')}
+            ${wzIn('provincia', d.provincia, d.pais && d.pais !== 'Argentina' ? 'Provincia o estado' : 'Provincia', (!d.pais || d.pais === 'Argentina' ? stdAttrs('provincia') : '') + ' aria-label="Provincia"')}
+            ${wzIn('pais', d.pais, 'País', stdAttrs('pais') + ' aria-label="País" data-repaint')}</div></div>
+          ${wzField('Sello (si tiene)', wzIn('sello', d.sello, 'Independiente', stdAttrs('sello')))}
           ${wzField('Biografía corta (para la ficha y el pitch)', `<textarea data-w="bio" rows="3" maxlength="2000" placeholder="Dos o tres líneas sobre el proyecto">${esc(d.bio || '')}</textarea>`, true)}
         </div>
         ${ppl.wizard.id ? `<p class="insp-help wide">¿Músico o técnico con especialidades, formación o notas? <button class="link" onclick="editArtistLegacy('${ppl.wizard.id}')">Datos adicionales</button></p>` : ''}
@@ -178,7 +201,7 @@ function wizPeople(d) {
             <span class="avx-lbl">Roles</span><div class="wz-chips">${PERSON_ROLES.map(r => `<button type="button" class="wz-chip ${p.roles.includes(r) ? 'on' : ''}" onclick="wizRole(${i},'${r}')">${p.roles.includes(r) ? '✓ ' : ''}${r}</button>`).join('')}</div>
             <span class="avx-lbl">Identidad</span><div class="wz-grid four">
               ${wzField('Nombre artístico', `<input data-p="${i}" data-k="nombre" value="${esc(p.nombre)}">`)}${wzField('Nombre y apellido legal', `<input data-p="${i}" data-k="nombre_legal" value="${esc(p.nombre_legal || '')}">`)}
-              ${wzField('CUIT / CUIL', `<input data-p="${i}" data-k="cuit" value="${esc(p.cuit || '')}" inputmode="numeric">`)}${wzField('Nacionalidad', `<input data-p="${i}" data-k="nacionalidad" value="${esc(p.nacionalidad || '')}" placeholder="Argentina">`)}
+              ${wzField('CUIT / CUIL', `<input data-p="${i}" data-k="cuit" value="${esc(p.cuit || '')}" inputmode="numeric">`)}${wzField('Nacionalidad', `<input data-p="${i}" data-k="nacionalidad" value="${esc(p.nacionalidad || '')}" placeholder="Argentina" ${stdAttrs('pais')}>`)}
               ${wzField('Mail', `<input data-p="${i}" data-k="email" value="${esc(p.email || '')}" type="email">`)}${wzField('Teléfono', `<input data-p="${i}" data-k="telefono" value="${esc(p.telefono || '')}">`)}</div>
             ${author ? `<span class="avx-lbl">Autoría · para SADAIC y la metadata</span><div class="wz-grid">
               ${wzField('¿Socia/o de SADAIC?', `<select data-p="${i}" data-k="sadaic_estado" data-repaint>${['', 'Sí', 'No', 'En trámite', 'No sé'].map(o => `<option value="${o}" ${(p.sadaic_estado || '') === o ? 'selected' : ''}>${o || 'Elegir…'}</option>`).join('')}</select>`)}
@@ -186,7 +209,7 @@ function wizPeople(d) {
             ${perf ? `<span class="avx-lbl">Interpretación · para AADI</span><div class="wz-grid">
               ${wzField('¿Asociada/o a AADI?', `<select data-p="${i}" data-k="aadi_estado" data-repaint>${['', 'Sí', 'No', 'En trámite', 'No sé'].map(o => `<option value="${o}" ${(p.aadi_estado || '') === o ? 'selected' : ''}>${o || 'Elegir…'}</option>`).join('')}</select>`)}
               ${p.aadi_estado !== 'No' ? wzField('N.º AADI', `<input data-p="${i}" data-k="aadi" value="${esc(p.aadi || '')}">`) : ''}
-              ${wzField('Instrumentos habituales', `<input data-p="${i}" data-k="instrumentos" value="${esc(p.instrumentos || '')}" placeholder="Voz, guitarra">`)}</div>` : ''}
+              ${wzField('Instrumentos habituales', `<input data-p="${i}" data-k="instrumentos" value="${esc(p.instrumentos || '')}" placeholder="Voz, guitarra" ${stdAttrs('instrumento', true)}>`)}</div>` : ''}
             <button class="link" onclick="readWizard();ppl.wizard.data.personas.splice(${i},1);ppl.wizard.open=-1;paintArtists()">Quitar persona</button></div>` : ''}</div>`; }).join('')}
       <div class="row-tight"><button class="alt" onclick="readWizard();ppl.wizard.data.personas.push({nombre:'',roles:['Intérprete']});ppl.wizard.open=ppl.wizard.data.personas.length-1;paintArtists()">+ Agregar persona</button>
         <button class="btn-ghost" onclick="go('entidades')">Buscar en Entidades</button></div>
@@ -229,6 +252,8 @@ async function saveWizard(stay) {
     const w = ppl.wizard, d = w.data;
     if (!d.nombre.trim()) { w.step = 0; paintArtists(); throw Error('Escribí el nombre del proyecto artístico.'); }
     const legacyType = roundType(d.tipo_proyecto) ? 'Solista' : 'Banda';
+    for (const [key, list] of [['genero', 'genero'], ['provincia', 'provincia'], ['pais', 'pais']]) d[key] = stdNormalize(list, d[key]);
+    d.ciudad = placeText(d);
     if (!w.id) w.id = (await api('/api/artistas', body({nombre: d.nombre.trim(), tipo: legacyType}))).id;
     await api('/api/artistas-rediseno/' + w.id, body({...d, nombre: d.nombre.trim()}));
     ppl.sel = w.id;

@@ -163,7 +163,7 @@ comp.audio.addEventListener('timeupdate', () => {
 function beatDetail(b) {
     return `<div class="beat-edit"><div class="cr-grid"><label class="fld">Nombre<input value="${esc(b.nombre)}" onchange="saveBeat('${b.id}',{titulo:this.value})"></label>
         <label class="fld">BPM<input value="${b.bpm || ''}" inputmode="numeric" onchange="saveBeat('${b.id}',{bpm:this.value})"></label>
-        <label class="fld">Tonalidad<input value="${esc(b.tonalidad)}" onchange="saveBeat('${b.id}',{tonalidad:this.value})"></label>
+        <label class="fld">Tonalidad<input value="${esc(b.tonalidad)}" ${stdAttrs('tonalidad')} onchange="saveBeat('${b.id}',{tonalidad:this.value})"></label>
         <label class="fld">Etiquetas<input value="${esc(b.etiquetas.join(', '))}" onchange="saveBeat('${b.id}',{etiquetas:this.value.split(',')})"></label>
         <label class="fld">Estado<select onchange="saveBeat('${b.id}',{estado:this.value})">${Object.keys(BEAT_COLORS).map(s => `<option ${b.estado === s ? 'selected' : ''}>${s}</option>`).join('')}</select></label>
         ${b.estado === 'Reservado' ? `<label class="fld">Reservado para<input value="${esc(b.para)}" onchange="saveBeat('${b.id}',{para:this.value})"></label>` : ''}
@@ -234,7 +234,7 @@ function paintCompPanel() {
           <span class="insp-help">BPM y tonalidad se leen del nombre del archivo (p. ej. «Madrugada_76bpm_Cm.wav») y se pueden corregir. Los archivos quedan donde están.</span>
           <button onclick="scanBeats().catch(report)">Buscar audios</button>
           ${comp.scan ? `<div class="scan-list">${comp.scan.archivos.map((f, i) => `<label class="check"><input type="checkbox" data-scan="${i}" ${f.ya ? 'disabled' : 'checked'}>
-            <span class="mono">${esc(f.archivo)}</span> · <input data-scan-bpm="${i}" value="${f.bpm || ''}" placeholder="BPM" style="width:60px"> · <input data-scan-key="${i}" value="${esc(f.tonalidad)}" placeholder="Tonalidad" style="width:110px">${f.stems ? ` · ${f.stems} stems` : ''}${f.ya ? ' · <span class="muted">ya importado</span>' : ''}</label>`).join('') || '<span class="muted">No se encontraron audios en esa carpeta.</span>'}</div>
+            <span class="mono">${esc(f.archivo)}</span> · <input data-scan-bpm="${i}" value="${f.bpm || ''}" placeholder="BPM" style="width:60px"> · <input data-scan-key="${i}" value="${esc(stdNormalize('tonalidad', f.tonalidad))}" placeholder="Tonalidad" style="width:150px" ${stdAttrs('tonalidad')}>${f.stems ? ` · ${f.stems} stems` : ''}${f.ya ? ' · <span class="muted">ya importado</span>' : ''}</label>`).join('') || '<span class="muted">No se encontraron audios en esa carpeta.</span>'}</div>
             <button class="btn-primary" onclick="importBeats().catch(report)">Importar seleccionados</button>` : ''}</section>`;
     } else if (comp.tab === 'lyrics') {
         holder.innerHTML = `<section class="card new-panel"><div class="cr-sub"><strong>Nueva letra</strong><button class="btn-ghost" onclick="compNew()">✕</button></div>
@@ -264,7 +264,7 @@ async function scanBeats() {
 async function importBeats() {
     const items = [...document.querySelectorAll('[data-scan]:checked')].map(box => {
         const i = box.dataset.scan, f = comp.scan.archivos[i];
-        return {...f, bpm: document.querySelector(`[data-scan-bpm="${i}"]`).value, tonalidad: document.querySelector(`[data-scan-key="${i}"]`).value};
+        return {...f, bpm: document.querySelector(`[data-scan-bpm="${i}"]`).value, tonalidad: stdNormalize('tonalidad', document.querySelector(`[data-scan-key="${i}"]`).value)};
     });
     const result = await api('/api/composicion/beats/importar', body({archivos: items, lista_id: $('scanList').value, etiquetas: $('scanTags').value.split(',')}));
     comp.panel = false; comp.scan = null;
@@ -305,7 +305,7 @@ function lyricEditor(doc) {
       <div class="lyr-head"><div><h2>${esc(comp.lyric.cancion.titulo)}</h2>
         <small class="muted">Letra: ${autores.length ? esc(autores.map(a => a.nombre).join(', ')) : '<button class="link warn-amber" onclick="openCreditsForSong()">sin autoría (completar en Créditos)</button>'} · versión V${doc.version} ·
           <select id="lyricState" class="inline-select" aria-label="Estado">${['Borrador', 'En revisión', 'Final'].map(s => `<option ${doc.estado === s ? 'selected' : ''}>${s.toLowerCase()}</option>`).join('')}</select> ·
-          <input id="lyricLang" class="inline-input" value="${esc(comp.lyric.idioma)}" placeholder="idioma" aria-label="Idioma"></small></div>
+          <input id="lyricLang" class="inline-input" value="${esc(comp.lyric.idioma)}" ${stdAttrs('idioma')} placeholder="idioma" aria-label="Idioma"></small></div>
         <div class="row-tight"><button class="mk-btn" onclick="openSong('${comp.song}').catch(report)">Ver en la canción</button>
           <button class="mk-btn" onclick="notify((comp.lyric.letra.historial||[]).map(h=>'V'+h.version+' · '+h.estado).join('  ·  ')||'Todavía no hay versiones anteriores.')">Historial</button></div></div>
       <div class="lyr-bar"><span class="muted">Forma de la canción</span><div class="seg">${schemes.map(([id, label]) => `<button class="${doc.esquema === id ? 'is-on' : ''}" onclick="setScheme('${id}')">${label}</button>`).join('')}</div>
