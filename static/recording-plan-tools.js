@@ -8,7 +8,7 @@ const rpStageSize = kind => RP_STAGE_SIZE[kind] || 22;
 function rpPerson(x = 0, y = 0) {
     return `<ellipse cx="${x}" cy="${y}" rx="17" ry="8" class="rp-ill-body"/><circle cx="${x}" cy="${y}" r="7.5" class="rp-ill-head"/>`;
 }
-function rpStageIcon(kind) {
+function rpStageIcon(kind, e = {}) {
     const drum = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}" class="rp-ill-drum"/><circle cx="${x}" cy="${y}" r="${r - 2.5}" class="rp-ill-head-drum"/>`;
     const cymbal = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}" class="rp-ill-metal"/><circle cx="${x}" cy="${y}" r="2" class="rp-ill-line"/>`;
     const keys = (x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" class="rp-ill-keys"/>` +
@@ -29,7 +29,7 @@ function rpStageIcon(kind) {
         case 'bajista': return `${rpPerson()}<line x1="-38" y1="-15" x2="2" y2="-9" class="rp-ill-neck"/><ellipse cx="9" cy="-8" rx="11" ry="7.5" class="rp-ill-wood"/>`;
         case 'atril': return `<rect x="-15" y="-3" width="30" height="5" rx="1" class="rp-ill-amp"/><circle cx="0" cy="6" r="2.5" class="rp-ill-stand-dot"/>`;
         case 'silla': return `<rect x="-10" y="-9" width="20" height="20" rx="4" class="rp-ill-wood"/><rect x="-10" y="9" width="20" height="4" rx="2" class="rp-ill-amp"/>`;
-        case 'tarima': return `<rect x="-60" y="-40" width="120" height="80" rx="4" class="rp-ill-riser"/>`;
+        case 'tarima': { const w = e.w || 120, h = e.h || 80; return `<rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="4" class="rp-ill-riser"/>`; }
         default: return rpPerson();
     }
 }
@@ -267,4 +267,98 @@ async function rpDocUpload(files) {
     }
     await rpLoadDocs();
     notify(files.length === 1 ? 'Ficha agregada a la etapa Grabación.' : `${files.length} archivos agregados a la etapa Grabación.`);
+}
+
+// ── Una toma con varios micrófonos: cada cápsula puede ser un modelo distinto (con alerta si es un par estéreo) ──
+function rpNewMicFields(key) {
+    const tech = rpTech(key);
+    if (key === 'di') return '<p class="insp-help">Caja directa: no lleva micrófono.</p>';
+    if (tech.mics.length === 1) return rpField('Micrófono (modelo)', `<input id="rpNewMic" list="rpMics" placeholder="SHURE SM57, AKG C414…">`);
+    return tech.mics.map((m, i) => rpField(`Micrófono ${esc(m.et || i + 1)}`, `<input id="${i ? 'rpNewMic' + i : 'rpNewMic'}" list="rpMics" placeholder="${i ? 'Igual al primero' : 'SHURE SM57, AKG C414…'}">`)).join('')
+        + '<p class="insp-help">Si no tenés dos iguales, poné otro modelo en el segundo: el plan te avisa para revisar nivel y fase.</p>';
+}
+function rpMemberMics(members) {
+    return `<div class="rp-member-mics"><span class="insp-kicker">Micrófono de cada cápsula</span>${members.map(m => rpField(`${esc(m.etiqueta || 'Mic')} · canal ${m.canal || '—'}`,
+        `<input list="rpMics" value="${esc(m.mic)}" placeholder="Modelo" onchange="rpSetMic('${m.id}',this.value)">`)).join('')}
+      ${rpMicCard(members[0].mic)}</div>`;
+}
+function rpSetMic(id, value) {
+    const s = rpSource(id); if (!s) return;
+    s.mic = value.trim().toUpperCase();
+    const info = rpMicInfo(s.mic);
+    if (info) { s.tipo = info.tipo; s.patron = info.patron; s.phantom = info.phantom; }
+    else if (s.mic) rpRememberMic(s.mic, {tipo: s.tipo, patron: s.patron, phantom: s.phantom});
+    rpChanged();
+}
+function rpPairWarnings() {
+    const seen = new Set(), out = [];
+    for (const s of rp.plan.fuentes) {
+        const key = rpGroupKey(s);
+        if (seen.has(key) || s.tecnica === 'doble' || s.tecnica === 'di') continue;
+        seen.add(key);
+        const members = rpGroup(s), models = [...new Set(members.map(m => m.mic).filter(Boolean))];
+        if (members.length > 1 && models.length > 1)
+            out.push(`${s.fuente || 'Toma'} (${rpTech(s.tecnica).nombre}): micrófonos distintos (${models.join(' y ')}). Lo ideal es un par igual; si no hay, igualá niveles y revisá la fase.`);
+    }
+    return out;
+}
+
+// ── Cables por el borde: cada cable sale a la pared más cercana de su sala, la recorre y llega al equipo.
+// Así el centro de la sala queda libre para ver músicos y micrófonos. Cada cable va en su propio carril. ──
+function rpRoute(a, b) {
+    const room = 'fuente' in a ? rpRoom(a.sala) : null;
+    if (!room || (b.x >= room.x && b.x <= room.x + room.w && b.y >= room.y && b.y <= room.y + room.h && !['patchbay', 'stagebox', 'consola', 'interfaz'].includes(b.tipo))) return [a, b];
+    rp._lanes = rp._lanes || {};
+    const lane = rp._lanes[room.id] = (rp._lanes[room.id] ?? -1) + 1;
+    const inset = 8 + (lane % 7) * 5;
+    const x0 = room.x + inset, x1 = room.x + room.w - inset, y0 = room.y + 30 + inset, y1 = room.y + room.h - inset;
+    if (x1 - x0 < 20 || y1 - y0 < 20) return [a, b];
+    const W = x1 - x0, H = y1 - y0, P = 2 * (W + H);
+    const onEdge = pt => {
+        const x = Math.min(x1, Math.max(x0, pt.x)), y = Math.min(y1, Math.max(y0, pt.y));
+        const d = [[y - y0, {x, y: y0}], [x1 - x, {x: x1, y}], [y1 - y, {x, y: y1}], [x - x0, {x: x0, y}]];
+        return d.sort((m, n) => m[0] - n[0])[0][1];
+    };
+    const at = q => q.y === y0 ? q.x - x0 : q.x === x1 ? W + q.y - y0 : q.y === y1 ? W + H + x1 - q.x : 2 * W + H + y1 - q.y;
+    const corners = [[0, {x: x0, y: y0}], [W, {x: x1, y: y0}], [W + H, {x: x1, y: y1}], [2 * W + H, {x: x0, y: y1}]];
+    const p1 = onEdge(a), p2 = onEdge(b), s1 = at(p1), s2 = at(p2);
+    const forward = ((s2 - s1) % P + P) % P, route = [a, p1];
+    const along = forward <= P - forward
+        ? corners.map(([s, c]) => [((s - s1) % P + P) % P, c]).filter(([d]) => d > 0 && d < forward).sort((m, n) => m[0] - n[0])
+        : corners.map(([s, c]) => [((s1 - s) % P + P) % P, c]).filter(([d]) => d > 0 && d < P - forward).sort((m, n) => m[0] - n[0]);
+    along.forEach(([, c]) => route.push(c));
+    route.push(p2, b);
+    return route;
+}
+const rpPathD = route => route.map((q, i) => `${i ? 'L' : 'M'}${Math.round(q.x * 10) / 10},${Math.round(q.y * 10) / 10}`).join('');
+function rpCablePath(a, b, cls, color) { return `<path class="${cls}" d="${rpPathD(rpRoute(a, b))}"${color ? ` stroke="${color}"` : ''}/>`; }
+
+// ── Etiquetas de micrófono legibles: canal, etiqueta y modelo en grande; técnica y fuente debajo.
+// Se ubican alrededor del micrófono donde no pisan a otra etiqueta ni a otro micrófono, con una línea guía. ──
+function rpMicLabels() {
+    rp._lanes = {};   // los carriles de cables se vuelven a contar en el próximo dibujo
+    const placed = [], [Wc, Hc] = rp.cat.lienzo, out = [], done = new Set();
+    const mics = rp.plan.fuentes.map(s => ({x: s.x - 12, y: s.y - 12, w: 24, h: 24}));
+    const hits = r => [...placed, ...mics].filter(o => r.x < o.x + o.w && r.x + r.w > o.x && r.y < o.y + o.h && r.y + r.h > o.y).length
+        + (r.x < 0 || r.y < 0 || r.x + r.w > Wc || r.y + r.h > Hc ? 5 : 0);
+    for (const s of rp.plan.fuentes) {
+        if (done.has(s.id)) continue;
+        const members = rpGroup(s), together = RP_COINCIDENT.has(s.tecnica) && members.length > 1 && members.every(m => Math.hypot(m.x - s.x, m.y - s.y) < 3);
+        const shown = together ? members : [s];
+        shown.forEach(m => done.add(m.id));
+        const models = [...new Set(shown.map(m => m.mic).filter(Boolean))];
+        const line1 = `${shown.map(m => m.canal || '?').join('·')}${!together && s.etiqueta && s.etiqueta !== 'DI' ? ' ' + s.etiqueta : ''} · ${s.tecnica === 'di' ? 'DI' : models.join(' / ') || 'sin micrófono'}`;
+        const line2 = `${rpTech(s.tecnica).nombre} · ${s.fuente || 'Fuente'}`;
+        const w = Math.round(Math.max(line1.length * 7.4, line2.length * 6.1) + 18), h = 36;
+        const options = [[18, -h - 6], [18, 8], [-18 - w, -h - 6], [-18 - w, 8], [-w / 2, 22], [-w / 2, -h - 24]]
+            .map(([dx, dy]) => ({x: s.x + dx, y: s.y + dy, w, h}));
+        const box = options.reduce((best, r) => hits(r) < hits(best) ? r : best, options[0]);
+        placed.push(box);
+        const lx = Math.max(box.x, Math.min(s.x, box.x + box.w)), ly = Math.max(box.y, Math.min(s.y, box.y + box.h));
+        const color = rpRoom(s.sala)?.color || '#E5484D';
+        out.push(`<g class="rp-label" pointer-events="none"><line x1="${s.x}" y1="${s.y}" x2="${lx}" y2="${ly}" class="rp-label-lead"/>
+          <rect x="${box.x}" y="${box.y}" width="${w}" height="${h}" rx="6" class="rp-label-box"/><rect x="${box.x}" y="${box.y}" width="4" height="${h}" rx="2" fill="${color}"/>
+          <text x="${box.x + 10}" y="${box.y + 15}" class="rp-label-1">${esc(line1)}</text><text x="${box.x + 10}" y="${box.y + 29}" class="rp-label-2">${esc(line2)}</text></g>`);
+    }
+    return out.join('');
 }

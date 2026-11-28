@@ -56,7 +56,7 @@ function rpMicInfo(model) { return rp.cat.microfonos[String(model || '').trim().
 function rpSorted() { return [...rp.plan.fuentes].sort((a, b) => (a.canal || 9999) - (b.canal || 9999) || a.fuente.localeCompare(b.fuente)); }
 function rpNextChannel() { return Math.max(0, ...rp.plan.fuentes.map(s => s.canal || 0)) + 1; }
 function rpWarnings() {
-    return [...rpSpacingWarnings(), ...rpPhantomWarnings()];
+    return [...rpSpacingWarnings(), ...rpPairWarnings(), ...rpPhantomWarnings()];
 }
 function rpPhantomWarnings() {
     return rp.plan.fuentes.filter(s => /cinta/i.test(s.tipo || rpMicInfo(s.mic)?.tipo || '')).map(s => s.phantom
@@ -135,15 +135,17 @@ function rpPaintSvg() {
         <rect class="rp-room-bar" data-kind="sala" data-id="${r.id}" x="${r.x}" y="${r.y}" width="${r.w}" height="30" rx="6" fill="${r.color}" fill-opacity=".22"><title>Arrastrá desde acá para mover la sala</title></rect>
         <text x="${r.x + 10}" y="${r.y + 20}" class="rp-room-name" fill="${r.color}">${esc(r.nombre.toUpperCase())}</text>
         <rect class="rp-handle" data-kind="resize" data-id="${r.id}" x="${r.x + r.w - 12}" y="${r.y + r.h - 12}" width="12" height="12"/></g>`).join('')}
-      ${p.equipos.filter(rpIsStage).map(e => `<g class="rp-stage${isSel('equipo', e.id)}${from === e.id ? ' is-from' : ''}" data-kind="equipo" data-id="${e.id}" transform="translate(${e.x} ${e.y}) rotate(${e.rot || 0})">
-          <title>${esc(e.nombre || rp.cat.equipos[e.tipo])}</title>${rpStageIcon(e.tipo)}</g>
-        <text x="${e.x}" y="${e.y + rpStageSize(e.tipo) + 12}" text-anchor="middle" class="rp-stage-name">${esc(e.nombre || rp.cat.equipos[e.tipo])}</text>`).join('')}
-      ${lines.map(([s, t]) => line(s, t, 'rp-cable', roomColor(s))).join('')}
+      ${p.equipos.filter(rpIsStage).sort((a, b) => (b.tipo === 'tarima') - (a.tipo === 'tarima')).map(e => `<g class="rp-stage${isSel('equipo', e.id)}${from === e.id ? ' is-from' : ''}" data-kind="equipo" data-id="${e.id}" transform="translate(${e.x} ${e.y}) rotate(${e.rot || 0})">
+          <title>${esc(e.nombre || rp.cat.equipos[e.tipo])}</title>${rpStageIcon(e.tipo, e)}
+          ${e.tipo === 'tarima' ? `<rect class="rp-handle" data-kind="gresize" data-id="${e.id}" x="${(e.w || 120) / 2 - 12}" y="${(e.h || 80) / 2 - 12}" width="12" height="12"><title>Arrastrá para cambiar el tamaño</title></rect>` : ''}</g>
+        <text x="${e.x}" y="${e.y + (e.tipo === 'tarima' ? (e.h || 80) / 2 - 6 : rpStageSize(e.tipo) + 12)}" text-anchor="middle" class="rp-stage-name">${esc(e.nombre || rp.cat.equipos[e.tipo])}</text>`).join('')}
+      ${lines.map(([s, t]) => rpCablePath(s, t, 'rp-cable', roomColor(s))).join('')}
       ${trunks.map(([a, b]) => line(a, b, 'rp-trunk')).join('')}
       ${pc ? line(pc[0], pc[1], 'rp-usb') : ''}
       ${phones.map(e => line(hub, e, 'rp-hp')).join('')}
-      ${links.map(([a, b, c]) => `<g class="rp-link${isSel('conexion', c.id)}" data-kind="conexion" data-id="${c.id}"><line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" class="rp-link-hit"/>
-        ${line(a, b, 'rp-manual' + (c.tipo === 'Auriculares' ? ' is-hp' : ''))}${c.punto ? `<text x="${(a.x + b.x) / 2}" y="${(a.y + b.y) / 2 - 4}" text-anchor="middle" class="rp-link-tag">${esc(c.punto)}</text>` : ''}</g>`).join('')}
+      ${links.map(([a, b, c]) => { const route = rpRoute(a, b); const tag = route.at(-2) || a;
+        return `<g class="rp-link${isSel('conexion', c.id)}" data-kind="conexion" data-id="${c.id}"><path d="${rpPathD(route)}" class="rp-link-hit"/>
+        <path d="${rpPathD(route)}" class="rp-manual${c.tipo === 'Auriculares' ? ' is-hp' : ''}"/>${c.punto ? `<text x="${tag.x}" y="${tag.y - 5}" text-anchor="middle" class="rp-link-tag">${esc(c.punto)}</text>` : ''}</g>`; }).join('')}
       ${rpSpacedDims()}
       ${p.equipos.filter(e => !rpIsStage(e)).map(e => { const label = e.nombre || rp.cat.equipos[e.tipo], w = Math.max(64, label.length * 7 + 18);
         return `<g class="rp-gear rp-${e.tipo}${isSel('equipo', e.id)}${from === e.id ? ' is-from' : ''}" data-kind="equipo" data-id="${e.id}"><rect x="${e.x - w / 2}" y="${e.y - 14}" width="${w}" height="28" rx="6"/>
@@ -158,9 +160,8 @@ function rpPaintSvg() {
         const selected = together ? members.some(m => sel.kind === 'fuente' && sel.id === m.id) : sel.kind === 'fuente' && sel.id === s.id;
         return `<g class="rp-mic${selected ? ' is-sel' : ''}${from === s.id ? ' is-from' : ''}${members.length > 1 && RP_LOCKED.has(s.tecnica) ? ' is-locked' : ''}" data-kind="fuente" data-id="${s.id}"><title>${esc(`${together ? channels : s.canal || '—'} · ${rpLabel(s)} · ${s.mic || 'sin micrófono'} · ${rpTech(s.tecnica).nombre}${members.length > 1 && RP_LOCKED.has(s.tecnica) ? ' · se mueven juntos' : ''}`)}</title>
           <circle cx="${s.x}" cy="${s.y}" r="20" class="rp-hit"/>${aims}<circle cx="${s.x}" cy="${s.y}" r="${together ? 10 : 8}" fill="${roomColor(s)}"/>
-          <text x="${s.x}" y="${s.y + 4}" text-anchor="middle" class="rp-ch${together ? ' is-pair' : ''}">${channels}</text>
-          ${together ? `<text x="${s.x}" y="${s.y - 14}" text-anchor="middle" class="rp-mic-tag">${esc(rpTech(s.tecnica).nombre.replace('Estéreo ', ''))}</text>` : s.etiqueta ? `<text x="${s.x}" y="${s.y - 12}" text-anchor="middle" class="rp-mic-tag">${esc(s.etiqueta)}</text>` : ''}
-          ${first ? `<text x="${s.x}" y="${s.y + 26}" text-anchor="middle" class="rp-mic-name">${esc(s.fuente || 'Fuente')}${s.mic ? ' · ' + esc(s.mic) : ''}</text>` : ''}</g>`; }).join('')}`;
+          <text x="${s.x}" y="${s.y + 4}" text-anchor="middle" class="rp-ch${together ? ' is-pair' : ''}">${channels}</text></g>`; }).join('')}
+      ${rpMicLabels()}`;
 }
 function rpBindSvg() {
     const svg = $('rpSvg'); if (!svg) return;
@@ -171,7 +172,7 @@ function rpBindSvg() {
         if (!target) { rp.sel = null; rp.adding = false; $('rpInspector').innerHTML = rpInspector(); rpPaintSvg(); return; }
         const kind = target.dataset.kind, id = target.dataset.id, at = point(event);
         if (kind === 'conexion') { rp.sel = {kind, id}; rp.adding = false; $('rpInspector').innerHTML = rpInspector(); rpPaintSvg(); return; }
-        const item = kind === 'sala' || kind === 'resize' ? rpRoom(id) : kind === 'equipo' ? rp.plan.equipos.find(e => e.id === id) : rp.plan.fuentes.find(s => s.id === id);
+        const item = kind === 'sala' || kind === 'resize' ? rpRoom(id) : kind === 'equipo' || kind === 'gresize' ? rp.plan.equipos.find(e => e.id === id) : rp.plan.fuentes.find(s => s.id === id);
         if (!item) return;
         // Mover una sala lleva consigo lo que tiene adentro.
         // Un par estéreo de geometría fija (XY, ORTF, M/S…) se mueve entero: no se separan las cápsulas.
@@ -179,13 +180,19 @@ function rpBindSvg() {
         const inside = kind === 'sala' ? [...rp.plan.equipos.filter(e => e.sala === id), ...rp.plan.fuentes.filter(s => s.sala === id)].map(o => [o, o.x, o.y]) : pair.map(o => [o, o.x, o.y]);
         rp.drag = {kind, item, start: at, x: item.x, y: item.y, w: item.w, h: item.h, inside, moved: false};
         svg.setPointerCapture(event.pointerId);
-        if (kind !== 'resize') { rp.sel = {kind, id}; rp.adding = false; }
+        if (kind === 'gresize') { rp.sel = {kind: 'equipo', id}; rp.adding = false; }
+        else if (kind !== 'resize') { rp.sel = {kind, id}; rp.adding = false; }
     };
     svg.onpointermove = event => {
         const d = rp.drag; if (!d) return;
         const at = point(event), dx = at.x - d.start.x, dy = at.y - d.start.y, [W, H] = rp.cat.lienzo;
         if (Math.abs(dx) + Math.abs(dy) > 2) d.moved = true;
         if (d.kind === 'resize') { d.item.w = Math.max(80, Math.min(W - d.item.x, d.w + dx)); d.item.h = Math.max(70, Math.min(H - d.item.y, d.h + dy)); }
+        else if (d.kind === 'gresize') {
+            // La tarima crece desde el centro; el arrastre se lleva a sus ejes aunque esté girada.
+            const a = (d.item.rot || 0) * Math.PI / 180, lx = dx * Math.cos(a) + dy * Math.sin(a), ly = -dx * Math.sin(a) + dy * Math.cos(a);
+            d.item.w = Math.round(Math.max(40, Math.min(900, (d.w || 120) + 2 * lx))); d.item.h = Math.round(Math.max(30, Math.min(600, (d.h || 80) + 2 * ly)));
+        }
         else {
             d.item.x = Math.max(0, Math.min(W - (d.item.w || 0), d.x + dx)); d.item.y = Math.max(0, Math.min(H - (d.item.h || 0), d.y + dy));
             d.inside.forEach(([o, x, y]) => { o.x = x + (d.item.x - d.x); o.y = y + (d.item.y - d.y); });
@@ -194,14 +201,14 @@ function rpBindSvg() {
     };
     svg.onpointerup = () => {
         const d = rp.drag; rp.drag = null; if (!d) return;
-        if (d.moved && d.kind !== 'sala' && d.kind !== 'resize') {
+        if (d.moved && d.kind !== 'sala' && d.kind !== 'resize' && d.kind !== 'gresize') {
             const room = rpRoomAt(d.item.x, d.item.y);   // al soltar en otra sala, pasa a esa sala (y a su patchbay)
             d.item.sala = room?.id || '';
             d.inside.forEach(([o]) => { o.sala = d.item.sala; });
         }
         $('rpInspector').innerHTML = rp.adding ? rpAddForm() : rpInspector();
         if (d.moved) rpChanged('none');
-        if (d.moved && d.kind !== 'sala' && d.kind !== 'resize') { rpTableRefresh(); rpPaintSvg(); }
+        if (d.moved && d.kind !== 'sala' && d.kind !== 'resize' && d.kind !== 'gresize') { rpTableRefresh(); rpPaintSvg(); }
     };
 }
 function rpTableRefresh() { const box = document.querySelector('.rp-inputs'); if (box && rp.plan.fuentes.length) box.querySelector('.rp-table-wrap').outerHTML = rpTable(); }
@@ -242,7 +249,7 @@ function rpInspector() {
       ${locked ? `<p class="insp-help">🔒 ${esc(tech.nombre)}: ${RP_COINCIDENT.has(s.tecnica) ? 'las dos cápsulas van en el mismo punto' : 'la separación y el ángulo son fijos'}; se mueven y giran juntas.</p>` : ''}
       ${spaced !== null ? `<p class="insp-help ${spaced < RP_SPACED_MIN[s.tecnica] ? 'warn-amber' : ''}">Separación entre cápsulas: <b>${spaced} cm</b> (mínimo recomendado ${RP_SPACED_MIN[s.tecnica]} cm; regla 3:1 respecto de la distancia a la fuente).</p>` : ''}
       <p class="insp-help"><b>${esc(tech.nombre)}</b>${tech.patron && tech.patron !== '—' ? ' · ' + esc(tech.patron) : ''}<br>${esc(tech.desc)}</p>
-      ${rpMicCard(s.mic)}
+      ${members.length > 1 ? rpMemberMics(members) : rpMicCard(s.mic)}
       ${rpLinksOf(s.id)}
       <p class="insp-help">Micrófono, canal, 48 V y notas se editan en la input list.</p>
       <button class="trash-permanent" onclick="${locked ? `rpRemoveGroup('${s.id}')` : `rpRemove('fuente','${s.id}')`}">${locked ? 'Quitar el par' : 'Quitar micrófono'}</button>`;
@@ -253,30 +260,34 @@ function rpAddForm() {
     const rooms = rp.plan.salas.filter(r => r.tipo !== 'Control').concat(rp.plan.salas.filter(r => r.tipo === 'Control'));
     return `<span class="insp-kicker">Nueva fuente</span>
       ${rpField('Fuente / instrumento', `<input id="rpNewSource" placeholder="Voz, guitarra acústica, batería…" ${stdAttrs('instrumento')}>`)}
-      ${rpField('Técnica de microfonía', `<select id="rpNewTech" onchange="$('rpTechHelp').textContent=rpTech(this.value).desc">${Object.entries(rp.cat.tecnicas).map(([k, t]) => `<option value="${k}">${esc(t.nombre)} · ${t.mics.length} ${t.mics.length === 1 ? 'mic' : 'mics'}</option>`).join('')}</select>`)}
+      ${rpField('Técnica de microfonía', `<select id="rpNewTech" onchange="$('rpTechHelp').textContent=rpTech(this.value).desc;$('rpNewMics').innerHTML=rpNewMicFields(this.value)">${Object.entries(rp.cat.tecnicas).map(([k, t]) => `<option value="${k}">${esc(t.nombre)} · ${t.mics.length} ${t.mics.length === 1 ? 'mic' : 'mics'}</option>`).join('')}</select>`)}
       <p class="insp-help" id="rpTechHelp">${esc(rpTech('puntual').desc)}</p>
-      ${rpField('Micrófono (modelo)', `<input id="rpNewMic" list="rpMics" placeholder="SHURE SM57, AKG C414…">`)}
+      <div id="rpNewMics">${rpNewMicFields('puntual')}</div>
       ${rpField('Sala', `<select id="rpNewRoom">${rooms.map(r => `<option value="${r.id}">${esc(r.nombre)}</option>`).join('')}</select>`)}
       ${rpField('Primer canal', `<input id="rpNewCh" inputmode="numeric" value="${rpNextChannel()}">`)}
       <div class="row-tight"><button class="btn-primary" onclick="rpAddSource()">Agregar</button><button class="alt" onclick="rp.adding=false;paintRecPlan()">Cancelar</button></div>`;
 }
 function rpAddSource() {
-    const name = $('rpNewSource').value.trim(), key = $('rpNewTech').value, tech = rpTech(key), model = $('rpNewMic').value.trim().toUpperCase();
+    const name = $('rpNewSource').value.trim(), key = $('rpNewTech').value, tech = rpTech(key), model = ($('rpNewMic')?.value || '').trim().toUpperCase();
+    // Cada cápsula puede llevar otro modelo (si no hay dos iguales); vacío = igual al primero.
+    const models = tech.mics.map((_, i) => ((i && $('rpNewMic' + i)?.value.trim()) || model).toUpperCase());
     if (!name) { $('rpNewSource').focus(); return; }
     const room = rpRoom($('rpNewRoom').value) || rp.plan.salas[0];
     const used = rp.plan.fuentes.filter(s => s.sala === room?.id).length;
     const slot = Math.floor(used / 2), cx = room ? room.x + 120 + (slot % 4) * Math.max(120, (room.w - 200) / 3) : 500, cy = room ? room.y + 90 + Math.floor(slot / 4) * 90 : 300;
     let channel = Number($('rpNewCh').value) || rpNextChannel();
-    const info = rpMicInfo(model), group = tech.mics.length > 1 ? rpId() : '';
+    const group = tech.mics.length > 1 ? rpId() : '';
     tech.mics.forEach((m, i) => {
+        const info = rpMicInfo(models[i]);
         // dx/dy en cm; en la planta 1 unidad ≈ 2 cm. Los coincidentes (XY, M/S, Blumlein) van en el mismo punto;
         // los demás respetan su separación real, con un mínimo para que se vean los dos micrófonos.
         const spread = RP_COINCIDENT.has(key) ? 0 : m.dx === 0 && tech.mics.length > 1 ? (i - (tech.mics.length - 1) / 2) * 30 : Math.sign(m.dx) * Math.max(Math.abs(m.dx) / RP_CM, RP_LOCKED.has(key) ? 5 : 18);
         rp.plan.fuentes.push({id: rpId(), grupo: group, canal: channel++, fuente: stdNormalize('instrumento', name), etiqueta: m.et, tecnica: key,
-            mic: key === 'di' ? '' : model, tipo: key === 'di' ? 'DI' : info?.tipo || '', patron: info?.patron || tech.patron, phantom: key === 'di' ? false : info ? info.phantom : true,
+            mic: key === 'di' ? '' : models[i], tipo: key === 'di' ? 'DI' : info?.tipo || '', patron: info?.patron || tech.patron, phantom: key === 'di' ? false : info ? info.phantom : true,
             patchbay: '', preamp: '', sala: room?.id || '', x: Math.round(cx + spread), y: Math.round(cy + (RP_COINCIDENT.has(key) ? 0 : m.dy / RP_CM)), ang: m.ang, aporta: '', notas: ''});
     });
-    if (model && key !== 'di' && !info) rpRememberMic(model, {});
+    if (key !== 'di') [...new Set(models)].filter(x => x && !rpMicInfo(x)).forEach(x => rpRememberMic(x, {}));
+    if (key !== 'di' && new Set(models.filter(Boolean)).size > 1 && key !== 'doble') notify('Micrófonos distintos en el par: lo ideal es un par igual. Quedó la alerta en el plan.');
     rp.adding = false; rp.sel = null;
     rpChanged();
 }

@@ -1436,3 +1436,16 @@ body.pl-folded .sidebar .pl-sub{display:none!important}
 @media (max-width:760px){.ml-layout{grid-template-columns:1fr}.ml-list{position:static;max-height:300px}}
 .ml-item{flex:none}
 .ml-box .section-head{flex-wrap:wrap;gap:6px}.ml-box .seg{flex-wrap:wrap}
+
+/* Plan de grabación: etiquetas legibles y cables por el borde */
+#rpSvg path.rp-cable,#rpSvg path.rp-manual,#rpSvg path.rp-link-hit{fill:none;stroke-linejoin:round}
+#rpSvg .rp-stage{opacity:.72}#rpSvg .rp-stage.is-sel{opacity:1}
+#rpSvg .rp-stage-name{font:italic 500 11px var(--font, Inter, sans-serif);fill:var(--at-text3)}
+#rpSvg .rp-label-box{fill:var(--at-bg, #08080A);fill-opacity:.92;stroke:var(--at-line3, #444);stroke-width:1}
+#rpSvg .rp-label-lead{stroke:var(--at-text2);stroke-width:1;stroke-dasharray:2 2}
+#rpSvg .rp-label-1{fill:var(--at-text);font:700 12.5px var(--font, Inter, sans-serif)}
+#rpSvg .rp-label-2{fill:var(--at-accent);font:600 10.5px var(--font, Inter, sans-serif)}
+#rpSvg .rp-mic circle:not(.rp-hit){stroke:#fff;stroke-width:2}
+#rpSvg .rp-stage .rp-handle{fill:var(--at-accent);cursor:nwse-resize}
+.rp-member-mics{display:flex;flex-direction:column;gap:4px;margin:6px 0}
+#rpSvg .rp-mic.is-sel circle:not(.rp-hit){stroke:var(--at-accent);stroke-width:3}

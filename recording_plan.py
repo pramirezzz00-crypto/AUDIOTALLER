@@ -117,6 +117,7 @@ def clean_plan(data):
     gear = [dict(id=ident(e.get('id')), tipo=e.get('tipo') if e.get('tipo') in EQUIP_KINDS else 'otro', nombre=clip(e.get('nombre'), 60),
                  x=num(e.get('x'), 0, CANVAS[0], 100), y=num(e.get('y'), 0, CANVAS[1], 100), sala=e.get('sala') if e.get('sala') in room_ids else '',
                  entradas=clip(e.get('entradas'), 40), salida=clip(e.get('salida'), 40), rot=num(e.get('rot'), -360, 360, 0),
+                 w=num(e.get('w'), 40, 900, 120), h=num(e.get('h'), 30, 600, 80),   # tamaño de la tarima
                  mezcla=clip(e.get('mezcla'), 40)) for e in items('equipos')]
     sources = []
     for s in items('fuentes'):

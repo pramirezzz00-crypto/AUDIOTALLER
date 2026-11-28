@@ -17,7 +17,7 @@ const STD = {
     idioma: ['Español', 'Inglés', 'Portugués', 'Italiano', 'Francés', 'Alemán', 'Guaraní', 'Quechua', 'Mapudungun', 'Instrumental'],
     instrumento: ['Voz', 'Coros', 'Guitarra', 'Guitarra eléctrica', 'Guitarra acústica', 'Guitarra criolla', 'Bajo', 'Contrabajo', 'Batería',
         'Percusión', 'Piano', 'Teclados', 'Sintetizador', 'Órgano', 'Violín', 'Viola', 'Violonchelo', 'Saxo', 'Trompeta', 'Trombón',
-        'Flauta', 'Clarinete', 'Bandoneón', 'Acordeón', 'Charango', 'Bombo legüero', 'Ukelele', 'Armónica', 'Programación', 'DJ'],
+        'Flauta', 'Clarinete', 'Bandoneón', 'Acordeón', 'Charango', 'Bombo legüero', 'Bombo', 'Redoblante', 'Toms', 'Overheads', 'Hi-hat', 'Ukelele', 'Armónica', 'Programación', 'DJ'],
     distribuidora: ['DistroKid', 'CD Baby', 'TuneCore', 'ONErpm', 'Altafonte', 'The Orchard', 'Believe', 'AWAL', 'Ditto Music', 'Amuse',
         'Symphonic', 'FUGA', 'Virgin Music', 'AMA'],
     tonalidad: [],
@@ -41,7 +41,7 @@ const STD_ALIAS = {
     instrumento: {'gtr': 'Guitarra', 'guit': 'Guitarra', 'electrica': 'Guitarra eléctrica', 'acustica': 'Guitarra acústica',
         'criolla': 'Guitarra criolla', 'bateria': 'Batería', 'drums': 'Batería', 'bass': 'Bajo', 'keys': 'Teclados', 'teclado': 'Teclados',
         'synth': 'Sintetizador', 'sintetizadores': 'Sintetizador', 'cello': 'Violonchelo', 'chelo': 'Violonchelo', 'saxofon': 'Saxo',
-        'saxo': 'Saxo', 'vox': 'Voz', 'vocals': 'Voz', 'canto': 'Voz', 'coro': 'Coros', 'bombo': 'Bombo legüero', 'uke': 'Ukelele'},
+        'saxo': 'Saxo', 'vox': 'Voz', 'vocals': 'Voz', 'canto': 'Voz', 'coro': 'Coros', 'uke': 'Ukelele'},
     distribuidora: {'distrokid': 'DistroKid', 'cdbaby': 'CD Baby', 'onerpm': 'ONErpm', 'one rpm': 'ONErpm', 'orchard': 'The Orchard', 'ama inamu': 'AMA'},
     tonalidad: {},
 };
