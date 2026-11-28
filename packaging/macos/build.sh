@@ -12,7 +12,8 @@ for SIZE in 16 32 128 256 512; do
   sips -z "$DOUBLE" "$DOUBLE" static/branding/AudioTaller.png --out "build/AudioTaller.iconset/icon_${SIZE}x${SIZE}@2x.png" >/dev/null
 done
 iconutil -c icns build/AudioTaller.iconset -o build/AudioTaller.icns
-if ! python -m unittest discover -s tests -v > "output/macos/pruebas-${ARCH}.txt" 2>&1; then
+# Las pruebas tienen un límite: si algo se cuelga (por ejemplo, el Llavero), se avisa y el instalador se compila igual.
+if ! python -c 'import subprocess,sys; sys.exit(subprocess.run([sys.executable,"-m","unittest","discover","-s","tests","-v"],timeout=900).returncode)' > "output/macos/pruebas-${ARCH}.txt" 2>&1; then
   grep -E '^(FAIL|ERROR):' "output/macos/pruebas-${ARCH}.txt" | while read -r line; do echo "::warning title=Prueba fallida (${ARCH})::$line"; done
   grep -E -A3 'Error:|Error\b' "output/macos/pruebas-${ARCH}.txt" | tail -40 | tr '\n' ' ' | cut -c1-900 | sed 's/^/::warning title=Detalle (${ARCH})::/'
   echo
