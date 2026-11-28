@@ -1260,3 +1260,21 @@ body.pl-folded .sidebar .pl-sub{display:none!important}
 .rp-table tr.is-sel td{background:var(--at-raised)}.rp-mix .center{text-align:center}.rp-mix th input{margin-bottom:4px}
 .rp-bottom{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:14px}.rp-extra{margin-bottom:6px}
 @media (max-width:1100px){.rp-layout,.rp-bottom{grid-template-columns:minmax(0,1fr)}.rp-inspector{position:static}}.rp-tools select,.rp-export select{width:auto;min-width:0}.rp-settings select,.rp-settings input{width:auto}
+
+/* Estudios: directorio, búsqueda afuera y compatibilidad con el plan */
+.st-pane{display:flex;flex-direction:column;gap:14px}
+.st-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:14px;align-items:start}
+.st-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
+.st-card{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;cursor:pointer;padding:12px 14px}
+.st-card.is-on{border-color:var(--at-accent)}.st-card-head{display:flex;flex-direction:column}
+.st-src{font-size:11px;color:var(--at-text3)}.st-src.ok{color:var(--at-accent)}
+.st-editor{display:flex;flex-direction:column;gap:10px}
+.st-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 14px}.st-form-grid .wide{grid-column:1/-1}
+.st-mic{margin-bottom:6px}.st-mic input:first-child{flex:1}.st-mic input:nth-child(2){width:70px}
+.st-ext{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
+.st-ext-card{display:flex;flex-direction:column;gap:4px;text-decoration:none;color:var(--at-text)}.st-ext-card:hover{border-color:var(--at-accent)}
+.st-results{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px}
+.st-result{display:flex;flex-direction:column;gap:8px}.st-result-head{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.st-rows{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px;font-size:13px}
+.st-rows b{display:inline-block;width:16px}.st-tiene b,.st-aporta b{color:#5ED17E}.st-reemplazo b,.st-desconocido b{color:#FFB547}.st-falta b{color:#E5484D}
+@media (max-width:1100px){.st-layout{grid-template-columns:minmax(0,1fr)}.st-form-grid{grid-template-columns:minmax(0,1fr)}}.st-form-grid .chk,.st-editor .chk{display:flex;flex-direction:row;align-items:center;gap:8px}.st-editor .chk input{width:auto}

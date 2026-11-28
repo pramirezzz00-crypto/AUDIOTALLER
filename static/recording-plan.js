@@ -70,7 +70,8 @@ function paintRecPlan() {
           <button class="mk-btn" onclick="rpDownload('excel').catch(report)">Excel (hoja de ruta)</button>
           <select id="rpDaw" aria-label="DAW"><option value="reaper">REAPER (con entradas y envíos)</option><option value="dawproject">Cubase / Studio One / Bitwig (DAWproject)</option></select>
           <button class="btn-primary" onclick="rpCreateSession().catch(report)">Crear sesión del DAW</button>
-          <button class="link" onclick="rpDownload('daw').catch(report)">o descargarla</button></div></header>
+          <button class="link" onclick="rpDownload('daw').catch(report)">o descargarla</button>
+          <button class="mk-btn" onclick="rpSaveNow().then(() => openStudios('compat', rp.sid)).catch(report)">Buscar estudio compatible</button></div></header>
       <div class="rp-settings card"><label class="fld">Frecuencia<select onchange="rp.plan.frecuencia=Number(this.value);rpChanged('none')">${RP_RATES.map(r => `<option value="${r}" ${p.frecuencia === r ? 'selected' : ''}>${r / 1000} kHz</option>`).join('')}</select></label>
         <label class="fld">Resolución<select onchange="rp.plan.bits=Number(this.value);rpChanged('none')">${[16, 24, 32].map(b => `<option value="${b}" ${p.bits === b ? 'selected' : ''}>${b === 32 ? '32 bits flotante' : b + ' bits'}</option>`).join('')}</select></label>
         <div class="fld"><span>Modo</span><div class="seg">${[['overdubs', 'Por overdubs'], ['simultanea', 'Simultánea']].map(([k, l]) => `<button class="${p.modo === k ? 'is-on' : ''}" onclick="rp.plan.modo='${k}';rpChanged()">${l}</button>`).join('')}</div></div>
