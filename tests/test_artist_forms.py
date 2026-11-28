@@ -93,6 +93,29 @@ class ArtistFormsTest(unittest.TestCase):
         self.assertEqual(listed[0]['estado'], 'importado')
         self.assertNotIn('respuesta', listed[0])
 
+    def test_solo_musico_foto_precarga_resumen_e_historial(self):
+        self.c.post(f'/api/artistas-rediseno/{self.aid}', json={'tipo_proyecto': 'Solista', 'relacion': 'Cliente', 'personas': [{'nombre': 'Luna', 'email': 'luna@example.com', 'roles': ['Intérprete']}]})
+        job = self.wait(self.c.post('/api/portal/formularios', json={'artista_id': self.aid, 'dias': 7, 'con_proyecto': False, 'precargar': True}))
+        identity = job['resultado']['id']
+        doc = self.store.docs['forms/' + identity]['fields']
+        self.assertFalse(doc['conProyecto']['booleanValue'])
+        self.assertEqual(json.loads(doc['precarga']['stringValue'])['personas'][0]['email'], 'luna@example.com')
+        summary = self.c.get('/api/portal/formularios/resumen').json
+        self.assertEqual([f['artista'] for f in summary['pendientes']], ['Luna Austral'])
+        foto = 'data:image/jpeg;base64,' + 'A' * 40
+        answer = {'version': 2, 'personas': [{'nombre': 'Luna', 'foto': foto, 'email': 'luna@example.com'}], 'ubicacion': {'localidad': 'Neuquén'}, 'contacto': {}}
+        self.store.docs['forms/' + identity]['fields'].update(respuesta={'stringValue': json.dumps(answer)}, estado={'stringValue': 'enviado'})
+        self.assertEqual(self.c.post('/api/portal/formularios/buscar-todas', json={}).json, {'revisados': 1, 'nuevos': 1})
+        summary = self.c.get('/api/portal/formularios/resumen').json
+        self.assertEqual((len(summary['pendientes']), len(summary['recibidos'])), (0, 1))
+        form = self.c.get(f'/api/portal/formularios/{identity}').json
+        r = form['respuesta']
+        self.assertEqual((r['con_proyecto'], r['personas'][0]['foto'], r['ubicacion']['localidad']), (False, foto, 'Neuquén'))
+        self.c.post(f'/api/portal/formularios/{identity}/cerrar', json={'importado': True})
+        self.assertEqual(self.c.get(f'/api/portal/formularios/{identity}').json['respuesta']['personas'][0]['nombre'], 'Luna')   # queda el registro
+        listed = self.c.get('/api/portal/formularios?artista_id=' + self.aid).json[0]
+        self.assertTrue(listed['tiene_respuesta']); self.assertNotIn('respuesta', listed)
+
     def test_vencimiento_valido_y_artista_existente(self):
         self.assertEqual(self.c.post('/api/portal/formularios', json={'artista_id': self.aid, 'dias': 99}).status_code, 400)
         self.assertIn(self.c.post('/api/portal/formularios', json={'artista_id': 'no-existe', 'dias': 7}).status_code, (400, 404))

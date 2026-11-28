@@ -39,6 +39,7 @@ function paintArtists() {
       <div class="ppl-layout">
         <div class="ppl-grid">${list.map(a => `<button class="ppl-card ${a.id === ppl.sel ? 'is-on' : ''}" onclick="if(ppl.sel!=='${a.id}'){ppl.sel='${a.id}';paintArtists()}" ondblclick="openArtist('${a.id}',true).catch(report)" title="Doble clic para ver todas sus producciones">
             ${avatar(a)}${a.alertas.length ? '<i class="ppl-alert" title="Tiene datos pendientes"></i>' : ''}
+            ${afStateOf(a.id) === 'recibido' ? '<span class="ppl-form ok">● Respondió el formulario</span>' : afStateOf(a.id) === 'pendiente' ? '<span class="ppl-form">○ Formulario enviado</span>' : ''}
             <strong>${esc(a.nombre)}</strong><small>${esc(a.tipo_proyecto)} · ${esc(a.relacion)}</small>
             <small class="muted">${countLabel(a.discos.length, 'disco', 'discos')} · ${countLabel(a.canciones, 'canción', 'canciones')}</small></button>`).join('')
             || `<p class="muted">${ppl.list.length ? 'Ningún artista coincide.' : 'Todavía no hay artistas. Creá el primero.'}</p>`}</div>
@@ -270,7 +271,7 @@ async function artistPhoto(id, file) {
 // ── Formulario para que el artista complete su ficha (portal del artista, enlace privado con vencimiento) ──
 const AF_STATE = {pendiente: ['Esperando respuesta', 'warn-amber'], recibido: ['Respondido: revisalo', 'ok-green'], importado: ['Importado', 'muted'],
     vencido: ['Venció sin respuesta', 'muted'], anulado: ['Anulado', 'muted']};
-ppl.af = {list: [], loadedFor: null, dias: 15, review: null};
+ppl.af = {list: [], loadedFor: null, dias: 15, review: null, withProject: true};
 function artistFormPanel() {
     const w = ppl.wizard, d = w.data, af = ppl.af;
     if (af.loadedFor !== (w.id || '')) { af.loadedFor = w.id || ''; af.list = []; af.review = null; if (w.id) afRefresh().catch(report); }
@@ -281,13 +282,17 @@ function artistFormPanel() {
         (proyecto, integrantes y autores, SADAIC/AADI, plataformas y contacto) y vos revisás e importás dato por dato. Se puede enviar una sola vez y vence.</p>
       ${w.id ? '' : `<label class="wz-f"><span>Nombre artístico (para crear la ficha)</span><input id="afName" value="${esc(d.nombre)}" placeholder="Luna Austral"></label>`}
       <div class="row-tight"><label class="wz-f"><span>El enlace vence en</span><select id="afDays" onchange="ppl.af.dias=Number(this.value)">${[3, 7, 15, 30].map(n => `<option value="${n}" ${af.dias === n ? 'selected' : ''}>${n} días (hasta el ${until(n)})</option>`).join('')}</select></label>
-        <button class="btn-primary" onclick="afCreate().catch(afError)">Crear enlace para el artista</button></div>
+        <button class="btn-primary" onclick="afCreate().catch(afError)">Crear enlace para el artista</button>
+        ${w.id && d.personas.some(p => p.nombre) ? '<button class="mk-btn" onclick="afCreate(true).catch(afError)" title="El enlace llega con los datos actuales para que el artista los revise y complete">Pedir actualización</button>' : ''}</div>
+      <label class="chk"><input type="checkbox" ${af.withProject ? 'checked' : ''} onchange="ppl.af.withProject=this.checked"> Incluir los datos del proyecto (nombre, tipo, género, biografía y logo).
+        Destildalo si solo querés registrar a un músico sin asociarlo a un proyecto.</label>
       <p id="afStatus" class="muted" role="status"></p>
       ${af.list.length ? `<span class="avx-lbl">Pedidos enviados</span><div class="af-list">${af.list.map(f => { const [label, cls] = AF_STATE[f.estado] || [f.estado, 'muted'];
         return `<div class="af-row"><span class="${cls}">${esc(label)}</span><small class="muted">creado ${esc(new Date(f.creado).toLocaleDateString('es-AR'))} · vence ${esc(new Date(f.vence).toLocaleDateString('es-AR'))}</small>
           <span class="row-tight">${f.estado === 'pendiente' ? `<button class="mk-btn" onclick="afInvite('${f.id}')">Copiar invitación</button><button class="mk-btn" onclick="afFetch('${f.id}').catch(afError)">Buscar respuesta</button><button class="link" onclick="afClose('${f.id}',false).catch(afError)">Anular</button>` : ''}
-            ${f.estado === 'recibido' ? `<button class="btn-primary" onclick="afFetch('${f.id}',true).catch(afError)">Revisar e importar</button>` : ''}</span></div>`; }).join('')}</div>` : ''}
-      <p class="insp-help">Necesita el portal del artista conectado (Playlist → Conectar portal web). Los datos viajan por tu propio proyecto de Firebase y se borran del portal al importarlos.</p>
+            ${f.estado === 'recibido' ? `<button class="btn-primary" onclick="afFetch('${f.id}',true).catch(afError)">Revisar e importar</button>` : ''}
+            ${f.estado === 'importado' && f.tiene_respuesta ? `<button class="mk-btn" onclick="afHistory('${f.id}').catch(afError)">Ver respuesta</button>` : ''}</span></div>`; }).join('')}</div>` : ''}
+      <p class="insp-help">Necesita el portal del artista conectado (Playlist → Conectar portal web). Los datos viajan por tu propio proyecto de Firebase y se borran del portal al importarlos; la respuesta queda como registro en AudioTaller.</p>
       <button class="btn-ghost" onclick="ppl.wizard.path='manual';paintArtists()">Prefiero cargar los datos yo</button>`;
 }
 function afError(error) {
@@ -302,7 +307,7 @@ async function afRefresh() {
     ppl.af.list = await api('/api/portal/formularios?artista_id=' + encodeURIComponent(id));
     afRepaint();
 }
-async function afCreate() {
+async function afCreate(update = false) {
     const w = ppl.wizard;
     if (!w.id) {
         const name = ($('afName')?.value || '').trim();
@@ -311,7 +316,8 @@ async function afCreate() {
         await saveWizard(true);
     }
     const status = $('afStatus'); status.className = 'muted'; status.textContent = 'Preparando el enlace…';
-    const result = await cloudOperation('/api/portal/formularios', {artista_id: w.id, dias: ppl.af.dias}, status);
+    const result = await cloudOperation('/api/portal/formularios', {artista_id: w.id, dias: ppl.af.dias, con_proyecto: ppl.af.withProject, precargar: update}, status);
+    afRefreshAlerts().catch(() => {});
     await afRefresh();
     afInvite(result.id, result);
 }
@@ -348,28 +354,38 @@ async function afFetch(id, review) {
 async function afClose(id, imported) {
     if (!imported && !await appConfirm({title: 'Anular pedido', message: '¿Anular este enlace?', detail: 'El artista ya no va a poder abrirlo.', confirmLabel: 'Anular', danger: true})) return;
     await api('/api/portal/formularios/' + id + '/cerrar', body({importado: !!imported}));
-    await afRefresh();
+    await afRefresh(); afRefreshAlerts().catch(() => {});
+}
+// Historial: lo que mandó el artista en un pedido ya importado, de solo lectura.
+async function afHistory(id) {
+    const form = await api('/api/portal/formularios/' + id);
+    ppl.af.review = {...form, historial: true}; afRepaint();
 }
 // Revisión: cada dato del artista se compara con la ficha y se elige cuál importar.
 function afRows(form) {
-    const d = ppl.wizard.data, r = form.respuesta, p = r.proyecto || {}, rows = [];
+    const d = ppl.wizard.data, r = form.respuesta, p = r.proyecto || {}, rows = [], place = r.con_proyecto === false ? (r.ubicacion || {}) : p;
     const add = (group, label, path, current, incoming) => {
         incoming = String(incoming || '').trim(); current = String(current || '').trim();
         if (!incoming || incoming === current) return;
         rows.push({group, label, path, current, incoming, use: !current});
     };
-    add('Proyecto', 'Nombre artístico', 'nombre', d.nombre, p.nombre);
+    if (r.con_proyecto !== false) add('Proyecto', 'Nombre artístico', 'nombre', d.nombre, p.nombre);
     add('Proyecto', 'Tipo', 'tipo_proyecto', d.tipo_proyecto, PROJECT_TYPES.includes(p.tipo_proyecto) ? p.tipo_proyecto : '');
     add('Proyecto', 'Género', 'genero', d.genero, stdNormalize('genero', p.genero));
-    add('Proyecto', 'Localidad', 'localidad', d.localidad, stdOne('localidad', p.localidad));
-    add('Proyecto', 'Provincia', 'provincia', d.provincia, stdNormalize('provincia', p.provincia));
-    add('Proyecto', 'País', 'pais', d.pais, stdNormalize('pais', p.pais));
+    add('Proyecto', 'Localidad', 'localidad', d.localidad, stdOne('localidad', place.localidad));
+    add('Proyecto', 'Provincia', 'provincia', d.provincia, stdNormalize('provincia', place.provincia));
+    add('Proyecto', 'País', 'pais', d.pais, stdNormalize('pais', place.pais));
     add('Proyecto', 'Sello', 'sello', d.sello, p.sello);
     add('Proyecto', 'Biografía', 'bio', d.bio, p.bio);
-    if (p.imagen && p.imagen !== d.imagen) rows.push({group: 'Proyecto', label: 'Foto o logo', path: 'imagen', current: d.imagen ? '(tiene foto)' : '', incoming: p.imagen, use: !d.imagen, image: true});
+    // Foto: el logo del proyecto o, si no mandó, la foto de la persona (un músico solo no tiene logo de proyecto).
+    const photo = p.imagen || (r.personas || []).find(x => x.foto)?.foto || '';
+    if (photo && photo !== d.imagen) rows.push({group: 'Proyecto', label: p.imagen ? 'Foto o logo' : 'Foto', path: 'imagen', current: d.imagen ? '(tiene foto)' : '', incoming: photo, use: !d.imagen, image: true});
     for (const [key, value] of Object.entries(r.plataformas || {})) add('Plataformas', PLATFORM_LABELS[key] || key, 'plataformas.' + key, d.plataformas[key], value);
     if (r.primer_lanzamiento && !d.primer_lanzamiento) rows.push({group: 'Plataformas', label: 'Primer lanzamiento', path: 'primer_lanzamiento', current: 'No', incoming: 'Sí', use: true});
-    for (const key of ['nombre', 'whatsapp', 'email']) add('Contacto', {nombre: 'Persona de contacto', whatsapp: 'WhatsApp', email: 'Mail'}[key], 'contacto.' + key, d.contacto[key], r.contacto?.[key]);
+    // Si no completó el contacto, se propone el de la persona (el portal y las invitaciones usan este mail y WhatsApp).
+    const lead = (r.personas || [])[0] || {};
+    const contact = {nombre: r.contacto?.nombre || (r.personas?.length === 1 ? lead.nombre : ''), whatsapp: r.contacto?.whatsapp || lead.telefono, email: r.contacto?.email || lead.email};
+    for (const key of ['nombre', 'whatsapp', 'email']) add('Contacto', {nombre: 'Persona de contacto', whatsapp: 'WhatsApp', email: 'Mail'}[key], 'contacto.' + key, d.contacto[key], contact[key]);
     (r.personas || []).forEach((person, i) => {
         const match = d.personas.find(x => stdKey(x.nombre) === stdKey(person.nombre));
         const fields = {nombre_legal: 'Nombre legal', cuit: 'CUIT / CUIL', nacionalidad: 'Nacionalidad', email: 'Mail', telefono: 'Teléfono', instrumentos: 'Instrumentos',
@@ -386,6 +402,7 @@ function afReviewPanel() {
     const form = ppl.af.review;
     form.rows ||= afRows(form);
     const when = form.recibido ? new Date(form.recibido).toLocaleString('es-AR', {dateStyle: 'medium', timeStyle: 'short'}) : '';
+    if (form.historial) return afHistoryPanel(form, when);
     return `<div class="avx-cardhead"><strong>Revisá lo que mandó el artista</strong><span class="muted">${when ? 'Recibido el ' + esc(when) + '. ' : ''}Marcá lo que querés pasar a la ficha.
         Lo que ya tenías y no coincide queda sin marcar: revisalo antes de reemplazar.</span></div>
       ${form.rows.length ? `<table class="mk-table af-table"><thead><tr><th></th><th>Dato</th><th>En la ficha</th><th>Mandó el artista</th></tr></thead><tbody>
@@ -419,3 +436,55 @@ async function afImport() {
     ppl.af.review = null; ppl.af.loadedFor = null;
     notify('Datos del artista importados. Revisá la ficha y guardá si cambiás algo.');
 }
+function afHistoryPanel(form, when) {
+    const r = form.respuesta || {}, p = r.proyecto || {}, place = r.con_proyecto === false ? (r.ubicacion || {}) : p;
+    const kv = (label, value) => value ? `<div class="af-kv"><span class="muted">${esc(label)}</span><span>${esc(value)}</span></div>` : '';
+    return `<div class="avx-cardhead"><strong>Respuesta del artista</strong><span class="muted">Recibida el ${esc(when || '—')}${form.actualizacion ? ' · pedido de actualización' : ''}. Registro de solo lectura.</span></div>
+      ${r.con_proyecto === false ? '' : kv('Proyecto', [p.nombre, p.tipo_proyecto, p.genero].filter(Boolean).join(' · ')) + kv('Biografía', p.bio)}
+      ${kv('Ubicación', [place.localidad, place.provincia, place.pais].filter(Boolean).join(', '))}
+      ${(r.personas || []).map(x => kv(x.nombre, [x.nombre_legal, x.roles?.join(', '), x.email, x.telefono, x.instrumentos, x.sadaic && 'SADAIC ' + x.sadaic, x.ipi && 'IPI ' + x.ipi, x.aadi && 'AADI ' + x.aadi].filter(Boolean).join(' · '))).join('')}
+      ${kv('Plataformas', Object.entries(r.plataformas || {}).map(([k, v]) => (PLATFORM_LABELS[k] || k) + ': ' + v).join(' · '))}
+      ${kv('Contacto', [r.contacto?.nombre, r.contacto?.whatsapp, r.contacto?.email].filter(Boolean).join(' · '))}
+      <div class="row-tight"><button class="alt" onclick="ppl.af.review=null;afRepaint()">Volver</button></div>`;
+}
+
+// ── Avisos de formularios: Inicio, Artistas y el menú ──
+// Se revisa solo al abrir la app y cada 15 minutos si hay pedidos esperando; también con «Buscar respuestas» en Inicio.
+const afAlerts = {pendientes: [], recibidos: []};
+async function afRefreshAlerts() {
+    Object.assign(afAlerts, await api('/api/portal/formularios/resumen'));
+    const badge = $('sideArtistsCount');
+    if (badge) { badge.hidden = !afAlerts.recibidos.length; badge.textContent = afAlerts.recibidos.length; }
+    homeForms();
+    if (trail.at(-1) === 'artistsPane' && !ppl.wizard) paintArtists();
+}
+async function afCheckAll(manual) {
+    if (!manual && !afAlerts.pendientes.length) return;
+    const before = new Set(afAlerts.recibidos.map(f => f.id));
+    const result = await api('/api/portal/formularios/buscar-todas', body({}));
+    await afRefreshAlerts();
+    const fresh = afAlerts.recibidos.filter(f => !before.has(f.id));
+    if (fresh.length) notify(`${[...new Set(fresh.map(f => f.artista))].join(', ')} ${fresh.length === 1 ? 'respondió' : 'respondieron'} el formulario: revisalo en Artistas.`);
+    else if (manual) notify(result.revisados ? 'Todavía no hay respuestas nuevas.' : 'No hay formularios esperando respuesta.');
+}
+function afStateOf(artistId) {
+    if (afAlerts.recibidos.some(f => f.artista_id === artistId)) return 'recibido';
+    return afAlerts.pendientes.some(f => f.artista_id === artistId) ? 'pendiente' : '';
+}
+function homeForms() {
+    const box = $('homeForms'); if (!box) return;
+    const {pendientes, recibidos} = afAlerts;
+    if (!pendientes.length && !recibidos.length) { box.innerHTML = ''; return; }
+    box.innerHTML = `<section class="card home-forms"><div class="section-head"><h2>Formularios de artistas</h2>
+        <button class="mk-btn" onclick="afCheckAll(true).catch(report)">Buscar respuestas</button></div>
+      ${recibidos.map(f => `<div class="home-form-row"><span class="ok-green">● Respondió</span><strong>${esc(f.artista)}</strong>
+        <button class="btn-primary" onclick="afOpenFor('${f.artista_id}').catch(report)">Revisar e importar</button></div>`).join('')}
+      ${pendientes.map(f => `<div class="home-form-row"><span class="warn-amber">○ Esperando</span><strong>${esc(f.artista)}</strong>
+        <small class="muted">vence el ${esc(new Date(f.vence).toLocaleDateString('es-AR', {day: 'numeric', month: 'short'}))}</small></div>`).join('')}</section>`;
+}
+async function afOpenFor(artistId) {
+    if (!ppl.list.length) ppl.list = await api('/api/artistas-rediseno');
+    startWizard(artistId); ppl.wizard.path = 'form'; paintArtists();
+}
+setTimeout(() => afRefreshAlerts().then(() => afCheckAll(false)).catch(() => {}), 8000);
+setInterval(() => afCheckAll(false).catch(() => {}), 15 * 60 * 1000);

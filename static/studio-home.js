@@ -70,6 +70,7 @@ async function renderHome() {
               </details>
             </div>
           </header>
+          <div id="homeForms"></div>
           ${empty ? `<section class="home-empty card"><h2>Empezá tu biblioteca</h2>
               <p class="muted">Creá un artista y organizá sus canciones, discos y producciones audiovisuales desde “Crear Proyecto”. Después vas a poder cargar demos, sesiones de DAW y mezclas en cada etapa.</p>
               </section>` : ''}
@@ -169,7 +170,7 @@ function studioDisplayHook(page) {
     if (page !== 'catalogPane' && typeof cat !== 'undefined') cat.audio.pause();
     if (page !== 'playlistsPane' && typeof plAudio !== 'undefined' && !plAudio.paused) plStop();
     if (page !== 'projectManager' && typeof prodAudio !== 'undefined') prodAudio.pause();
-    if (page === 'home') renderHome().then(() => typeof homeUpcoming === 'function' && homeUpcoming());
+    if (page === 'home') renderHome().then(() => { if (typeof homeUpcoming === 'function') homeUpcoming(); if (typeof homeForms === 'function') homeForms(); });
     else if (page !== 'songPane') api('/api/inicio').then(data => renderSideRecents(data.recientes)).catch(() => {});
     if (page !== 'songPane' && typeof stopTransport === 'function') stopTransport();
 }

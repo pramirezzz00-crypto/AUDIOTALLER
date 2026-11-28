@@ -98,3 +98,8 @@ select{width:100%;font:16px var(--font);color:var(--text);background:var(--deep)
 .loop{display:flex;gap:6px;align-items:center}.loop .on{border-color:var(--accent);color:var(--accent)}
 .wave .loopzone{position:absolute;top:0;bottom:0;background:rgba(255,255,255,.06);border-left:2px solid var(--text3);border-right:2px solid var(--text3);pointer-events:none}
 .wave .loopzone.on{background:color-mix(in srgb,var(--accent) 16%,transparent);border-color:var(--accent)}
+
+/* Formulario: sugerencias propias, fotos por persona */
+.f-combo{position:relative}.f-suggest{position:absolute;left:0;right:0;top:100%;z-index:20;background:var(--panel);border:1px solid var(--line2);border-radius:8px;margin-top:4px;max-height:260px;overflow:auto;box-shadow:0 8px 24px rgba(0,0,0,.4)}
+.f-suggest button{display:block;width:100%;text-align:left;border:0;border-radius:0;background:none;min-height:42px;padding:10px 12px}.f-suggest button:hover,.f-suggest button:focus{background:var(--deep)}
+.f-photo-field{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:8px}.f-photo-field .f-field{flex:1;min-width:200px}

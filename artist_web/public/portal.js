@@ -373,18 +373,44 @@ const FORM_LISTS = {
     provincia: ['Buenos Aires', 'Ciudad Autónoma de Buenos Aires', 'Catamarca', 'Chaco', 'Chubut', 'Córdoba', 'Corrientes', 'Entre Ríos', 'Formosa', 'Jujuy',
         'La Pampa', 'La Rioja', 'Mendoza', 'Misiones', 'Neuquén', 'Río Negro', 'Salta', 'San Juan', 'San Luis', 'Santa Cruz', 'Santa Fe', 'Santiago del Estero',
         'Tierra del Fuego, Antártida e Islas del Atlántico Sur', 'Tucumán'],
-    pais: ['Argentina', 'Uruguay', 'Chile', 'Paraguay', 'Bolivia', 'Brasil', 'Perú', 'Ecuador', 'Colombia', 'Venezuela', 'México', 'Cuba', 'España', 'Italia',
-        'Estados Unidos', 'Reino Unido', 'Francia', 'Alemania', 'Portugal', 'Canadá'],
-    genero: ['Rock', 'Rock nacional', 'Pop', 'Pop alternativo', 'Pop latino', 'Indie', 'Folklore', 'Tango', 'Cumbia', 'Cuarteto', 'Chamamé', 'Folk', 'Cantautor',
-        'Trap', 'Hip hop', 'R&B', 'Reggaetón', 'Urbano latino', 'Electrónica', 'Jazz', 'Blues', 'Funk', 'Soul', 'Metal', 'Punk', 'Reggae', 'Ska', 'Música clásica'],
-    instrumento: ['Voz', 'Coros', 'Guitarra eléctrica', 'Guitarra acústica', 'Guitarra criolla', 'Bajo', 'Batería', 'Percusión', 'Piano', 'Teclados',
-        'Sintetizador', 'Violín', 'Violonchelo', 'Saxo', 'Trompeta', 'Flauta', 'Bandoneón', 'Charango', 'Programación'],
+    pais: ['Argentina', 'Uruguay', 'Chile', 'Paraguay', 'Bolivia', 'Brasil', 'Perú', 'Ecuador', 'Colombia', 'Venezuela', 'México', 'Cuba', 'Puerto Rico',
+        'República Dominicana', 'Costa Rica', 'Panamá', 'España', 'Italia', 'Portugal', 'Francia', 'Alemania', 'Reino Unido', 'Estados Unidos', 'Canadá'],
+    genero: ['Rock', 'Rock nacional', 'Pop', 'Pop alternativo', 'Pop latino', 'Indie', 'Alternativo', 'Folklore', 'Tango', 'Cumbia', 'Cuarteto', 'Chamamé', 'Folk',
+        'Cantautor', 'Trap', 'Hip hop', 'R&B', 'Reggaetón', 'Urbano latino', 'Electrónica', 'House', 'Techno', 'Jazz', 'Blues', 'Funk', 'Soul', 'Metal', 'Punk',
+        'Reggae', 'Ska', 'Bossa nova', 'Candombe', 'Murga', 'Salsa', 'Balada', 'Música clásica', 'Infantil', 'Música cristiana'],
+    localidad: ['Ciudad de Buenos Aires', 'La Plata', 'Mar del Plata', 'Bahía Blanca', 'Quilmes', 'Lanús', 'Lomas de Zamora', 'Avellaneda', 'Morón', 'San Isidro',
+        'Tigre', 'Pilar', 'Tandil', 'Olavarría', 'Junín', 'Necochea', 'Córdoba', 'Río Cuarto', 'Villa María', 'Villa Carlos Paz', 'Rosario', 'Santa Fe', 'Rafaela',
+        'Venado Tuerto', 'Mendoza', 'San Rafael', 'Godoy Cruz', 'San Juan', 'San Luis', 'Villa Mercedes', 'Neuquén', 'San Martín de los Andes', 'Cipolletti',
+        'General Roca', 'Bariloche', 'Viedma', 'Santa Rosa', 'General Pico', 'Rawson', 'Trelew', 'Puerto Madryn', 'Comodoro Rivadavia', 'Esquel', 'Río Gallegos',
+        'El Calafate', 'Ushuaia', 'Río Grande', 'Salta', 'San Salvador de Jujuy', 'San Miguel de Tucumán', 'Santiago del Estero', 'San Fernando del Valle de Catamarca',
+        'La Rioja', 'Resistencia', 'Formosa', 'Corrientes', 'Posadas', 'Oberá', 'Paraná', 'Concordia', 'Gualeguaychú', 'Concepción del Uruguay', 'Montevideo'],
+    instrumento: ['Voz', 'Coros', 'Guitarra', 'Guitarra eléctrica', 'Guitarra acústica', 'Guitarra criolla', 'Bajo', 'Contrabajo', 'Batería', 'Percusión', 'Piano',
+        'Teclados', 'Sintetizador', 'Violín', 'Violonchelo', 'Saxo', 'Trompeta', 'Trombón', 'Flauta', 'Bandoneón', 'Acordeón', 'Charango', 'Bombo legüero',
+        'Ukelele', 'Armónica', 'Programación', 'DJ'],
 };
+// Las abreviaturas más comunes se corrigen solas al salir del campo, igual que en AudioTaller.
+const FORM_ALIAS = {
+    provincia: {'caba': 'Ciudad Autónoma de Buenos Aires', 'capital federal': 'Ciudad Autónoma de Buenos Aires', 'bs as': 'Buenos Aires', 'pba': 'Buenos Aires',
+        'tierra del fuego': 'Tierra del Fuego, Antártida e Islas del Atlántico Sur'},
+    pais: {'arg': 'Argentina', 'eeuu': 'Estados Unidos', 'ee uu': 'Estados Unidos', 'usa': 'Estados Unidos', 'uk': 'Reino Unido', 'espana': 'España', 'peru': 'Perú'},
+    genero: {'hiphop': 'Hip hop', 'hip hop': 'Hip hop', 'rap': 'Hip hop', 'rnb': 'R&B', 'reggaeton': 'Reggaetón', 'electronica': 'Electrónica', 'folclore': 'Folklore'},
+    localidad: {'caba': 'Ciudad de Buenos Aires', 'capital': 'Ciudad de Buenos Aires', 'mdq': 'Mar del Plata', 'mdp': 'Mar del Plata', 'tucuman': 'San Miguel de Tucumán', 'jujuy': 'San Salvador de Jujuy'},
+    instrumento: {'bateria': 'Batería', 'drums': 'Batería', 'bass': 'Bajo', 'keys': 'Teclados', 'synth': 'Sintetizador', 'cello': 'Violonchelo', 'canto': 'Voz'},
+};
+const formKey = value => String(value || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9&]+/g, ' ').trim();
+function formNormalize(list, value, multi) {
+    const one = v => {
+        const text = String(v || '').replace(/\s+/g, ' ').trim(); if (!text) return '';
+        const key = formKey(text);
+        return FORM_LISTS[list].find(x => formKey(x) === key) || FORM_ALIAS[list]?.[key] || (text === text.toLowerCase() ? text[0].toUpperCase() + text.slice(1) : text);
+    };
+    return multi ? String(value || '').split(/[,;/]+/).map(one).filter(Boolean).join(', ') : one(value);
+}
 const FORM_TYPES = ['Solista', 'Banda', 'Dúo', 'Agrupación / colectivo', 'Ensamble / orquesta', 'Proyecto o alias'];
 const FORM_ROLES = ['Intérprete', 'Autor/a de letra', 'Autor/a de música', 'Producción / arreglos'];
 const FORM_PLATFORMS = [['spotify', 'Spotify (enlace del perfil)'], ['apple', 'Apple Music'], ['youtube', 'YouTube (canal)'], ['instagram', 'Instagram'],
     ['tiktok', 'TikTok'], ['bandcamp', 'Bandcamp'], ['soundcloud', 'SoundCloud'], ['web', 'Sitio web']];
-const formState = {doc: null, photo: '', people: [], sending: false};
+const formState = {doc: null, logo: '', sending: false, withProject: true};
 const formDraftKey = () => 'audiotaller-form-' + portalId;
 
 function formDocUrl() {
@@ -393,12 +419,33 @@ function formDocUrl() {
 function formField(label, input, wide) {
     const box = node('label', 'f-field' + (wide ? ' wide' : '')); box.append(node('span', '', label), input); return box;
 }
-function formInput(name, placeholder, list, type) {
+// Sugerencias propias (no datalist): se ven igual en cualquier celular, también en iPhone.
+function formSuggest(input, list, multi) {
+    input.dataset.list = list; if (multi) input.dataset.multi = '1';
+    const box = node('div', 'f-suggest'); box.hidden = true; box.setAttribute('role', 'listbox');
+    const show = () => {
+        const parts = input.value.split(','), last = multi ? parts.pop().trim() : input.value.trim(), key = formKey(last);
+        const matches = FORM_LISTS[list].filter(v => !key || formKey(v).includes(key)).slice(0, 8);
+        box.replaceChildren(...matches.map(v => {
+            const option = node('button', '', v); option.type = 'button'; option.setAttribute('role', 'option');
+            option.onmousedown = event => event.preventDefault();   // que no se pierda el foco antes del clic
+            option.onclick = () => { input.value = multi ? [...parts.map(p => p.trim()).filter(Boolean), v].join(', ') : v; box.hidden = true; input.dispatchEvent(new Event('input', {bubbles: true})); input.focus(); };
+            return option;
+        }));
+        box.hidden = !matches.length || (matches.length === 1 && formKey(matches[0]) === key);
+    };
+    input.addEventListener('focus', show); input.addEventListener('input', show);
+    input.addEventListener('blur', () => { setTimeout(() => { box.hidden = true; }, 150); const v = formNormalize(list, input.value, multi); if (v !== input.value) { input.value = v; saveFormDraft(); } });
+    input.addEventListener('keydown', event => { if (event.key === 'Escape') box.hidden = true; });
+    return box;
+}
+function formInput(name, placeholder, list, type, multi) {
     const input = node('input'); input.name = name; input.placeholder = placeholder || ''; input.autocomplete = 'off';
     if (type) input.type = type;
-    if (list) input.setAttribute('list', 'fl-' + list);
-    input.maxLength = name === 'bio' ? 2000 : 200;
-    return input;
+    input.maxLength = 200;
+    if (!list) return input;
+    const wrap = node('div', 'f-combo'); wrap.append(input, formSuggest(input, list, multi)); wrap.input = input;
+    return wrap;
 }
 function formSelect(name, options, empty) {
     const select = node('select'); select.name = name;
@@ -406,127 +453,153 @@ function formSelect(name, options, empty) {
     options.forEach(o => select.append(new Option(o, o)));
     return select;
 }
-function formPerson(person = {}) {
+async function formImage(file, size) {
+    if (!file || !/^image\/(png|jpeg)$/.test(file.type)) throw Error('Elegí una imagen JPG o PNG.');
+    const url = URL.createObjectURL(file);
+    try {
+        const img = await new Promise((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => bad(Error('No se pudo leer la imagen.')); i.src = url; });
+        const k = Math.min(1, size / Math.max(img.width, img.height)), canvas = document.createElement('canvas');
+        canvas.width = Math.round(img.width * k); canvas.height = Math.round(img.height * k);
+        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+        return canvas.toDataURL('image/jpeg', 0.82);
+    } finally { URL.revokeObjectURL(url); }
+}
+// Control de foto: muestra la elegida y guarda el JPEG achicado en el elemento.
+function formPhoto(label, value, size, onChange) {
+    const box = node('div', 'f-photo-field'), preview = node('img', 'f-photo'), file = node('input');
+    preview.alt = label; preview.hidden = !value; if (value) preview.src = value;
+    file.type = 'file'; file.accept = 'image/jpeg,image/png';
+    file.onchange = () => formImage(file.files[0], size).then(data => { preview.src = data; preview.hidden = false; onChange(data); saveFormDraft(); }).catch(error => showError(error.message));
+    box.append(formField(label, file), preview);
+    return box;
+}
+function formPerson(person = {}, solo = false) {
     const card = node('fieldset', 'f-person');
-    card.append(node('legend', '', 'Persona'));
+    card.photo = person.foto || '';
+    if (!solo) card.append(node('legend', '', 'Persona'));
+    card.append(formPhoto('Tu foto (JPG o PNG)', card.photo, 600, data => { card.photo = data; }));
     const grid = node('div', 'f-grid');
     grid.append(formField('Nombre artístico *', formInput('nombre', 'Como figura en los créditos')),
         formField('Nombre y apellido legal', formInput('nombre_legal', 'Para registros y SADAIC')),
         formField('CUIT / CUIL', formInput('cuit', 'Solo números')), formField('Nacionalidad', formInput('nacionalidad', 'Argentina', 'pais')),
         formField('Mail', formInput('email', '', '', 'email')), formField('Teléfono / WhatsApp', formInput('telefono', '+54 9 …', '', 'tel')),
-        formField('Instrumentos', formInput('instrumentos', 'Voz, guitarra criolla', 'instrumento')));
+        formField('Instrumentos', formInput('instrumentos', 'Voz, guitarra criolla', 'instrumento', '', true)));
     const roles = node('div', 'f-roles'); roles.append(node('span', 'f-label', 'Roles'));
     FORM_ROLES.forEach(role => { const l = node('label', 'f-check'); const c = node('input'); c.type = 'checkbox'; c.value = role; c.dataset.role = '1'; l.append(c, document.createTextNode(' ' + role)); roles.append(l); });
     const rights = node('div', 'f-grid');
     rights.append(formField('¿Socia/o de SADAIC?', formSelect('sadaic_estado', ['Sí', 'No', 'En trámite', 'No sé'], 'Elegir…')), formField('N.º de socio SADAIC', formInput('sadaic', '')),
         formField('Código IPI (autor)', formInput('ipi', '9 a 11 dígitos')), formField('¿Asociada/o a AADI?', formSelect('aadi_estado', ['Sí', 'No', 'En trámite', 'No sé'], 'Elegir…')),
         formField('N.º AADI', formInput('aadi', '')));
-    const remove = node('button', 'link', 'Quitar persona'); remove.type = 'button'; remove.onclick = () => { card.remove(); saveFormDraft(); };
-    card.append(grid, roles, node('p', 'fine', 'SADAIC e IPI solo si escribe letra o música; AADI si toca o canta. «No sé» está bien: se completa después.'), rights, remove);
+    card.append(grid, roles, node('p', 'fine', 'SADAIC e IPI solo si escribe letra o música; AADI si toca o canta. «No sé» está bien: se completa después.'), rights);
+    if (!solo) { const remove = node('button', 'link', 'Quitar persona'); remove.type = 'button'; remove.onclick = () => { card.remove(); saveFormDraft(); }; card.append(remove); }
     for (const [key, value] of Object.entries(person)) {
         if (key === 'roles') card.querySelectorAll('[data-role]').forEach(c => { c.checked = (value || []).includes(c.value); });
-        else { const input = card.querySelector('[name="' + key + '"]'); if (input) input.value = value || ''; }
+        else if (key !== 'foto') { const input = card.querySelector('[name="' + key + '"]'); if (input) input.value = value || ''; }
     }
     return card;
 }
+// Campo del proyecto (no de una persona): las personas repiten nombres como «nombre» o «email».
+function formTop(form, name) { return [...form.querySelectorAll('[name="' + name + '"]')].find(i => !i.closest('.f-person')); }
 function readArtistForm() {
     const form = el('artistForm'), val = name => (formTop(form, name)?.value || '').trim();
     const people = [...form.querySelectorAll('.f-person')].map(card => {
-        const p = {roles: [...card.querySelectorAll('[data-role]:checked')].map(c => c.value)};
+        const p = {roles: [...card.querySelectorAll('[data-role]:checked')].map(c => c.value), foto: card.photo || ''};
         card.querySelectorAll('input[name],select[name]').forEach(i => { p[i.name] = i.value.trim(); });
         return p;
     }).filter(p => p.nombre);
     const platforms = {};
     FORM_PLATFORMS.forEach(([key]) => { const v = val('plat_' + key); if (v) platforms[key] = v; });
-    return {version: 1, proyecto: {nombre: val('nombre'), tipo_proyecto: val('tipo_proyecto'), genero: val('genero'), localidad: val('localidad'),
-        provincia: val('provincia'), pais: val('pais'), sello: val('sello'), bio: val('bio'), imagen: formState.photo},
-        personas: people, plataformas: platforms, primer_lanzamiento: !!form.querySelector('[name="primer_lanzamiento"]').checked,
+    const project = formState.withProject ? {nombre: val('nombre'), tipo_proyecto: val('tipo_proyecto'), genero: val('genero'), localidad: val('localidad'),
+        provincia: val('provincia'), pais: val('pais'), sello: val('sello'), bio: val('bio'), imagen: formState.logo} : null;
+    const out = {version: 2, personas: people, plataformas: platforms, primer_lanzamiento: !!form.querySelector('[name="primer_lanzamiento"]').checked,
         contacto: {nombre: val('contacto_nombre'), whatsapp: val('contacto_whatsapp'), email: val('contacto_email')}};
+    if (project) out.proyecto = project;
+    else out.ubicacion = {localidad: val('localidad'), provincia: val('provincia'), pais: val('pais')};
+    return out;
 }
-// Campo del proyecto (no de una persona): las personas repiten nombres como «nombre» o «email».
-function formTop(form, name) { return [...form.querySelectorAll('[name="' + name + '"]')].find(i => !i.closest('.f-person')); }
-function saveFormDraft() { if (!formState.sending && el('artistForm')) store.set(formDraftKey(), JSON.stringify(readArtistForm())); }
-async function formPhoto(file) {
-    if (!file || !/^image\/(png|jpeg)$/.test(file.type)) throw Error('Elegí una imagen JPG o PNG.');
-    const url = URL.createObjectURL(file);
-    try {
-        const img = await new Promise((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => bad(Error('No se pudo leer la imagen.')); i.src = url; });
-        const k = Math.min(1, 700 / Math.max(img.width, img.height)), canvas = document.createElement('canvas');
-        canvas.width = Math.round(img.width * k); canvas.height = Math.round(img.height * k);
-        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
-        formState.photo = canvas.toDataURL('image/jpeg', 0.85);
-        el('formPhotoPreview').src = formState.photo; el('formPhotoPreview').hidden = false;
-        saveFormDraft();
-    } finally { URL.revokeObjectURL(url); }
+function saveFormDraft() {
+    if (formState.sending || !el('artistForm')) return;
+    try { store.set(formDraftKey(), JSON.stringify(readArtistForm())); }
+    catch { /* sin espacio para las fotos en el borrador: se guardan al enviar */ }
 }
 function buildArtistForm(doc) {
+    formState.withProject = doc.conProyecto !== false;
+    const solo = !formState.withProject;
     const section = node('section', 'f-wrap');
     const head = node('div', 'f-head');
     head.append(node('p', 'eyebrow', 'Ficha del artista'), node('h1', '', doc.artistName ? 'Datos de ' + doc.artistName : 'Tus datos de artista'),
         node('p', 'muted', (doc.producerName || 'Tu productor') + ' te pide estos datos para tus créditos, registros (SADAIC, AADI) y lanzamientos. '
-            + 'Completá lo que sepas: lo que falte se puede ver después. El enlace vence el ' + new Date(doc.expiresAt).toLocaleDateString('es-AR', {day: 'numeric', month: 'long'}) + '.'));
+            + (doc.precarga ? 'Ya están cargados los que tiene: revisalos y completá o corregí lo que haga falta. ' : 'Completá lo que sepas: lo que falte se puede ver después. ')
+            + 'El enlace vence el ' + new Date(doc.expiresAt).toLocaleDateString('es-AR', {day: 'numeric', month: 'long'}) + '.'));
     const form = node('form', 'f-form'); form.id = 'artistForm'; form.noValidate = true;
-    Object.entries(FORM_LISTS).forEach(([key, values]) => { const dl = node('datalist'); dl.id = 'fl-' + key; values.forEach(v => dl.append(new Option(v))); form.append(dl); });
-    // Proyecto
-    const project = node('fieldset', 'f-card'); project.append(node('legend', '', '1 · Proyecto artístico'));
-    const pg = node('div', 'f-grid');
-    const nameInput = formInput('nombre', 'Luna Austral'); nameInput.value = doc.artistName || '';
-    const photo = node('input'); photo.type = 'file'; photo.accept = 'image/jpeg,image/png';
-    photo.onchange = () => formPhoto(photo.files[0]).catch(error => showError(error.message));
-    const preview = node('img', 'f-photo'); preview.id = 'formPhotoPreview'; preview.alt = 'Foto elegida'; preview.hidden = true;
-    const bio = node('textarea'); bio.name = 'bio'; bio.rows = 3; bio.maxLength = 2000; bio.placeholder = 'Dos o tres líneas sobre el proyecto';
-    const country = formInput('pais', 'Argentina', 'pais'); country.value = 'Argentina';
-    pg.append(formField('Nombre artístico *', nameInput, true), formField('Tipo de proyecto', formSelect('tipo_proyecto', FORM_TYPES)),
-        formField('Género principal', formInput('genero', 'Elegí o escribí', 'genero')), formField('Localidad', formInput('localidad', 'Mar del Plata')),
-        formField('Provincia', formInput('provincia', 'Buenos Aires', 'provincia')), formField('País', country), formField('Sello (si tiene)', formInput('sello', 'Independiente')),
-        formField('Foto o logo (JPG o PNG)', photo), preview, formField('Biografía corta', bio, true));
-    project.append(pg);
+    let n = 0; const legend = text => (++n) + ' · ' + text;
+    // Proyecto (opcional: el productor puede pedir solo los datos de un músico)
+    const project = node('fieldset', 'f-card');
+    if (formState.withProject) {
+        project.append(node('legend', '', legend('Proyecto artístico')));
+        const pg = node('div', 'f-grid');
+        const nameInput = formInput('nombre', 'Luna Austral'); nameInput.value = doc.artistName || '';
+        const bio = node('textarea'); bio.name = 'bio'; bio.rows = 3; bio.maxLength = 2000; bio.placeholder = 'Dos o tres líneas sobre el proyecto';
+        const country = formInput('pais', 'Argentina', 'pais'); country.input.value = 'Argentina';
+        pg.append(formField('Nombre del proyecto *', nameInput, true), formField('Tipo de proyecto', formSelect('tipo_proyecto', FORM_TYPES)),
+            formField('Género principal', formInput('genero', 'Elegí o escribí', 'genero')), formField('Localidad', formInput('localidad', 'Mar del Plata', 'localidad')),
+            formField('Provincia', formInput('provincia', 'Buenos Aires', 'provincia')), formField('País', country), formField('Sello (si tiene)', formInput('sello', 'Independiente')),
+            formField('Biografía corta', bio, true));
+        project.append(pg, formPhoto('Logo o foto del proyecto (opcional)', '', 700, data => { formState.logo = data; }));
+    }
     // Personas
-    const people = node('fieldset', 'f-card'); people.append(node('legend', '', '2 · Integrantes y autores'));
+    const people = node('fieldset', 'f-card'); people.append(node('legend', '', legend(solo ? 'Tus datos' : 'Integrantes y autores')));
     const list = node('div', 'f-people'); list.id = 'formPeople';
-    const add = node('button', 'ghost', '+ Agregar persona'); add.type = 'button'; add.onclick = () => { list.append(formPerson()); };
-    people.append(node('p', 'muted', 'Cargá a cada persona una vez: integrantes, quienes escriben letra o música y quien produce. No se piden datos bancarios.'), list, add);
+    people.append(node('p', 'muted', solo ? 'Tus datos como músico/a. No se piden datos bancarios.' : 'Cargá a cada persona una vez: integrantes, quienes escriben letra o música y quien produce. No se piden datos bancarios.'), list);
+    if (solo) {
+        const where = node('div', 'f-grid'); const country = formInput('pais', 'Argentina', 'pais'); country.input.value = 'Argentina';
+        where.append(formField('Localidad', formInput('localidad', 'Mar del Plata', 'localidad')), formField('Provincia', formInput('provincia', 'Buenos Aires', 'provincia')), formField('País', country));
+        people.append(where);
+    } else { const add = node('button', 'ghost', '+ Agregar persona'); add.type = 'button'; add.onclick = () => { list.append(formPerson()); }; people.append(add); }
     // Plataformas
-    const plat = node('fieldset', 'f-card'); plat.append(node('legend', '', '3 · Plataformas'));
+    const plat = node('fieldset', 'f-card'); plat.append(node('legend', '', legend('Plataformas')));
     const platGrid = node('div', 'f-grid');
     FORM_PLATFORMS.forEach(([key, label]) => platGrid.append(formField(label, formInput('plat_' + key, 'https://…'))));
     const first = node('label', 'f-check'); const firstBox = node('input'); firstBox.type = 'checkbox'; firstBox.name = 'primer_lanzamiento';
     first.append(firstBox, document.createTextNode(' Es mi primer lanzamiento: todavía no tengo perfiles'));
     plat.append(platGrid, first);
     // Contacto
-    const contact = node('fieldset', 'f-card'); contact.append(node('legend', '', '4 · Contacto'));
+    const contact = node('fieldset', 'f-card'); contact.append(node('legend', '', legend('Contacto')));
     const cg = node('div', 'f-grid');
-    cg.append(formField('Persona de contacto', formInput('contacto_nombre', 'Manager o integrante')), formField('WhatsApp', formInput('contacto_whatsapp', '+54 9 …', '', 'tel')),
+    cg.append(formField('Persona de contacto', formInput('contacto_nombre', solo ? 'Vos o quien te representa' : 'Manager o integrante')), formField('WhatsApp', formInput('contacto_whatsapp', '+54 9 …', '', 'tel')),
         formField('Mail', formInput('contacto_email', '', '', 'email')));
     contact.append(cg);
     const send = node('button', 'primary', 'Enviar mis datos'); send.id = 'formSend';
     const status = node('p', 'muted'); status.id = 'formStatus'; status.setAttribute('role', 'status');
-    form.append(project, people, plat, contact,
-        node('p', 'fine', 'Tus datos llegan solo a ' + (doc.producerName || 'tu productor') + '. Se pueden enviar una vez; cuando los importa a AudioTaller se borran del portal.'),
+    form.append(...(formState.withProject ? [project] : []), people, plat, contact,
+        node('p', 'fine', 'Tus datos llegan solo a ' + (doc.producerName || 'tu productor') + ' y se pueden enviar una vez. Si después hace falta corregir algo, te puede mandar un enlace nuevo.'),
         send, status);
     section.append(head, form);
-    // Borrador guardado en este dispositivo
-    let draft = null; try { draft = JSON.parse(store.get(formDraftKey()) || 'null'); } catch { draft = null; }
-    const persons = draft?.personas?.length ? draft.personas : [{nombre: doc.artistName || '', roles: ['Intérprete']}];
-    persons.forEach(p => list.append(formPerson(p)));
-    if (draft) {
-        const p = draft.proyecto || {};
+    // Borrador de este dispositivo (gana) o datos precargados por el productor
+    let saved = null; try { saved = JSON.parse(store.get(formDraftKey()) || 'null'); } catch { saved = null; }
+    if (!saved && doc.precarga) { try { saved = JSON.parse(doc.precarga); } catch { saved = null; } }
+    const persons = saved?.personas?.length ? (solo ? saved.personas.slice(0, 1) : saved.personas) : [{nombre: solo ? doc.artistName || '' : '', roles: ['Intérprete']}];
+    persons.forEach(p => list.append(formPerson(p, solo)));
+    if (saved) {
+        const p = {...(saved.proyecto || {}), ...(saved.ubicacion || {})};
         for (const [k, v] of Object.entries(p)) { const i = formTop(form, k); if (i && k !== 'imagen' && v) i.value = v; }
-        if (p.imagen) { formState.photo = p.imagen; preview.src = p.imagen; preview.hidden = false; }
-        for (const [k, v] of Object.entries(draft.plataformas || {})) { const i = form.querySelector('[name="plat_' + k + '"]'); if (i) i.value = v; }
-        for (const [k, v] of Object.entries(draft.contacto || {})) { const i = form.querySelector('[name="contacto_' + k + '"]'); if (i) i.value = v; }
-        firstBox.checked = !!draft.primer_lanzamiento;
+        if (saved.proyecto?.imagen) formState.logo = saved.proyecto.imagen;
+        for (const [k, v] of Object.entries(saved.plataformas || {})) { const i = form.querySelector('[name="plat_' + k + '"]'); if (i) i.value = v; }
+        for (const [k, v] of Object.entries(saved.contacto || {})) { const i = form.querySelector('[name="contacto_' + k + '"]'); if (i) i.value = v; }
+        firstBox.checked = !!saved.primer_lanzamiento;
     }
     form.addEventListener('input', saveFormDraft); form.addEventListener('change', saveFormDraft);
     form.onsubmit = event => { event.preventDefault(); submitArtistForm().catch(error => { formState.sending = false; send.disabled = false; status.textContent = ''; showError(error.message); }); };
     return section;
 }
 async function submitArtistForm() {
+    // Normaliza lo que haya quedado escrito sin salir del campo.
+    el('artistForm').querySelectorAll('input[data-list]').forEach(i => { i.value = formNormalize(i.dataset.list, i.value, i.dataset.multi); });
     const data = readArtistForm();
-    if (!data.proyecto.nombre) throw Error('Escribí el nombre artístico del proyecto.');
-    if (!data.personas.length) throw Error('Cargá al menos una persona (nombre artístico).');
+    if (formState.withProject && !data.proyecto.nombre) throw Error('Escribí el nombre del proyecto.');
+    if (!data.personas.length) throw Error(formState.withProject ? 'Cargá al menos una persona (nombre artístico).' : 'Escribí tu nombre artístico.');
     const text = JSON.stringify(data);
-    if (text.length > 680000) throw Error('La foto es muy pesada. Elegí otra más chica.');
+    if (text.length > 680000) throw Error('Las fotos son muy pesadas. Elegí otras más chicas o sacá alguna.');
     formState.sending = true; el('formSend').disabled = true; el('formStatus').textContent = 'Enviando…'; showError('');
     const name = 'projects/' + config.projectId + '/databases/(default)/documents/forms/' + portalId;
     const response = await fetch('https://firestore.googleapis.com/v1/projects/' + encodeURIComponent(config.projectId) + '/databases/(default)/documents:commit?key=' + encodeURIComponent(config.apiKey),

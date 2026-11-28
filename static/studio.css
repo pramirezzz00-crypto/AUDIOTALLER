@@ -1278,3 +1278,9 @@ body.pl-folded .sidebar .pl-sub{display:none!important}
 .st-rows{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px;font-size:13px}
 .st-rows b{display:inline-block;width:16px}.st-tiene b,.st-aporta b{color:#5ED17E}.st-reemplazo b,.st-desconocido b{color:#FFB547}.st-falta b{color:#E5484D}
 @media (max-width:1100px){.st-layout{grid-template-columns:minmax(0,1fr)}.st-form-grid{grid-template-columns:minmax(0,1fr)}}.st-form-grid .chk,.st-editor .chk{display:flex;flex-direction:row;align-items:center;gap:8px}.st-editor .chk input{width:auto}
+
+/* Avisos de formularios de artistas (Inicio, tarjetas e historial) */
+.home-forms{margin-bottom:14px;display:flex;flex-direction:column;gap:8px}.home-forms .section-head{display:flex;justify-content:space-between;align-items:center}
+.home-form-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--at-line)}.home-form-row .btn-primary{margin-left:auto}
+.ppl-form{font-size:11px;color:var(--at-text3)}.ppl-form.ok{color:#5ED17E;font-weight:600}
+.af-kv{display:grid;grid-template-columns:160px minmax(0,1fr);gap:10px;padding:6px 0;border-bottom:1px solid var(--at-line)}
