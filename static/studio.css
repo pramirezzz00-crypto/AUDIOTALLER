@@ -1290,3 +1290,15 @@ body.pl-folded .sidebar .pl-sub{display:none!important}
 .web-members legend { padding: 0 6px; font-weight: 600; }
 .web-member-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .web-member-row > span { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
+
+/* Vista del proyecto: carriles con alto ajustable e inspector que acompaña al bajar por las etapas */
+.lane{position:relative}
+.lane .lane-body{height:calc(var(--rows) * (var(--clip-h, 58px) + 8px) + 16px)}
+.lane .clip{height:var(--clip-h, 58px)}
+.lane .clip-wave{flex:1 1 auto;height:auto;min-height:12px}
+.lane-grip{position:absolute;left:0;right:0;bottom:-4px;height:8px;cursor:ns-resize;z-index:3}
+.lane-grip::after{content:"";position:absolute;left:50%;top:3px;width:36px;height:2px;margin-left:-18px;border-radius:2px;background:var(--at-line3);opacity:0;transition:opacity .15s}
+.lane:hover .lane-grip::after,.lane.is-resizing .lane-grip::after{opacity:1}
+.lane.is-resizing{user-select:none}
+.lane.is-resizing .lane-body{background-color:color-mix(in srgb,var(--stage) 6%,transparent)}
+.inspector{position:sticky;top:var(--insp-top, 72px);align-self:flex-start;max-height:calc(100vh - var(--insp-top, 72px) - 8px);overflow-y:auto}

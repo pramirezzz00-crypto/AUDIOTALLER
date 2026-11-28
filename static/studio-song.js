@@ -104,7 +104,7 @@ function clipMarkup(item) {
     if (item.kind === 'session') {
         const s = item.ref;
         return `<button class="clip clip-session ${selected ? 'is-selected' : ''} ${s.disponible ? '' : 'is-missing'} ${s.vigente ? 'is-vigente' : ''} ${s.validada ? 'is-validada' : ''}" draggable="true" data-clip="session:${s.id}"
-            style="left:min(${item.left}%, calc(100% - 96px));width:max(${item.width}%, 92px);top:${8 + item.row * 66}px" title="${esc(s.nombre)} · ${esc(s.ruta || '')}"
+            style="left:min(${item.left}%, calc(100% - 96px));width:max(${item.width}%, 92px);top:calc(8px + ${item.row} * (var(--clip-h, 58px) + 8px))" title="${esc(s.nombre)} · ${esc(s.ruta || '')}"
             aria-pressed="${selected}" aria-label="Sesión ${esc(s.nombre)}">
             <span class="clip-head"><span class="clip-daw">${esc(DAW_SIGLAS[s.daw] || (s.daw || 'DAW').slice(0, 4).toUpperCase())}</span>
               <span class="clip-name">${esc(s.nombre)}</span>${s.vigente ? '<span class="clip-badge vig" title="Última vigente de la etapa">VIGENTE</span>' : s.validada ? '<span class="clip-badge val" title="Sesión validada">✓</span>' : ''}${s.notas_total ? `<span class="clip-notes-n" title="${s.notas_total} nota(s)">✎${s.notas_total}</span>` : ''}</span>
@@ -115,7 +115,7 @@ function clipMarkup(item) {
     const shared = (f.compartido || [])[0];
     const audio = isAudio(f);
     return `<button class="clip ${audio ? 'clip-audio' : 'clip-doc'} ${selected ? 'is-selected' : ''} ${f.disponible ? '' : 'is-missing'}" draggable="true" data-clip="file:${f.id}"
-        style="left:min(${item.left}%, calc(100% - 96px));width:max(${item.width}%, 92px);top:${8 + item.row * 66}px" title="${esc(f.nombre)}"
+        style="left:min(${item.left}%, calc(100% - 96px));width:max(${item.width}%, 92px);top:calc(8px + ${item.row} * (var(--clip-h, 58px) + 8px))" title="${esc(f.nombre)}"
         aria-pressed="${selected}" aria-label="${audio ? 'Audio' : 'Archivo'} ${esc(f.nombre)}">
         <span class="clip-head">${audio ? '' : `<span class="clip-daw">${esc(f.nombre.split('.').pop().toUpperCase().slice(0, 4))}</span>`}
           <span class="clip-name">${esc(fileLabel(f))}</span>${f.favorito ? '<span class="clip-star" title="Favorito">★</span>' : ''}${shared ? `<span class="clip-shared" title="El artista lo escuchó en «${esc(shared)}»">↗ ${esc(shared)}</span>` : ''}${notes ? `<span class="clip-notes" title="Devoluciones abiertas">${notes}</span>` : ''}</span>
@@ -145,7 +145,7 @@ function renderWorkflow() {
         const selected = studioSel.kind === 'stage' && studioSel.id === stage.clave;
         const sub = (label, list, rows, empty) => `<div class="sublane" style="--rows:${rows}"><span class="sublane-label">${label}</span>
             <div class="lane-body" data-drop-stage="${stage.clave}">${list.length ? list.map(clipMarkup).join('') : `<div class="lane-empty">${empty}</div>`}</div></div>`;
-        return `<div class="lane st-${stage.clave}">
+        return `<div class="lane st-${stage.clave}" data-lane="${stage.clave}" style="--clip-h:${laneHeight(stage.clave)}px">
           <div class="lane-head ${selected ? 'is-selected' : ''}">
             <button class="lane-select" data-stage-select="${stage.clave}" aria-pressed="${selected}">
               <span class="lane-macro">${stage.macro === 'pre' ? 'PREPRODUCCIÓN' : 'PRODUCCIÓN'}</span>
@@ -158,6 +158,7 @@ function renderWorkflow() {
             ${sub('Sesión', sessionItems, sessionRows, 'Sin sesiones · soltá el proyecto del DAW acá')}
             ${sub('Audios', audioItems, audioRows, 'Sin audios · soltá bounces, mezclas o masters acá')}
           </div>
+          <div class="lane-grip" data-lane-grip="${stage.clave}" title="Arrastrá para agrandar o achicar el carril · doble clic: tamaño normal" aria-hidden="true"></div>
         </div>`;
     }).join('');
     const cover = artBox(song.portada, song.disco_id || song.id, stageKey, 'song-art');
@@ -200,8 +201,10 @@ function renderWorkflow() {
         <aside id="inspector" class="inspector" aria-label="Inspector"></aside>
       </div>`;
     bindLanes();
+    bindLaneGrips();
     renderInspector();
     renderTransport();
+    stickInspector();
     drawClipWaves();
     if (pendingSeek && fileById(pendingSeek.id)) {
         const {id, at} = pendingSeek; pendingSeek = null;
@@ -794,3 +797,53 @@ async function submitAdd() {
     if (last) studioSel = last;
     if (currentSong?.id === songId) await openSong(songId);
 }
+
+// ── Carriles con alto ajustable (se recuerda por etapa) e inspector que acompaña al bajar ──
+const LANE_SIZES_KEY = 'at.laneHeights';
+function laneSizes() { try { return JSON.parse(localStorage.getItem(LANE_SIZES_KEY) || '{}') || {}; } catch { return {}; } }
+function laneHeight(stage) { const value = Number(laneSizes()[stage]); return value >= 40 && value <= 240 ? Math.round(value) : 58; }
+function saveLaneHeight(stage, value) {
+    const sizes = laneSizes();
+    if (value === 58) delete sizes[stage]; else sizes[stage] = value;
+    try { localStorage.setItem(LANE_SIZES_KEY, JSON.stringify(sizes)); } catch {}
+}
+function bindLaneGrips() {
+    document.querySelectorAll('[data-lane-grip]').forEach(grip => {
+        const lane = grip.closest('.lane'), stage = grip.dataset.laneGrip;
+        grip.onpointerdown = event => {
+            event.preventDefault();
+            grip.setPointerCapture(event.pointerId);
+            const startY = event.clientY, start = laneHeight(stage);
+            // Cada carril tiene filas en «Sesión» y «Audios»: el borde sigue al mouse repartiendo entre todas.
+            const rows = [...lane.querySelectorAll('.sublane')].reduce((sum, sub) => sum + Number(sub.style.getPropertyValue('--rows') || 1), 0) || 1;
+            let value = start;
+            lane.classList.add('is-resizing');
+            grip.onpointermove = move => {
+                value = Math.round(Math.min(240, Math.max(40, start + (move.clientY - startY) / rows)));
+                lane.style.setProperty('--clip-h', value + 'px');
+            };
+            grip.onpointerup = grip.onpointercancel = () => {
+                grip.onpointermove = grip.onpointerup = grip.onpointercancel = null;
+                lane.classList.remove('is-resizing');
+                saveLaneHeight(stage, value);
+                redrawLaneWaves(lane);
+            };
+        };
+        grip.ondblclick = () => { lane.style.setProperty('--clip-h', '58px'); saveLaneHeight(stage, 58); redrawLaneWaves(lane); };
+    });
+}
+function redrawLaneWaves(lane) {
+    // Las ondas se dibujan al tamaño del clip: se vuelven a dibujar con el alto nuevo.
+    lane.querySelectorAll('canvas.clip-wave').forEach(canvas => { delete canvas.dataset.drawn; });
+    drawClipWaves();
+}
+// El inspector se pega debajo de la barra de transporte, que cambia de alto al cargar un audio o al angostar la ventana.
+let transportWatch;
+function stickInspector() {
+    const bar = $('transport'); if (!bar) return;
+    const apply = () => $('inspector')?.style.setProperty('--insp-top', (bar.offsetHeight + 8) + 'px');
+    transportWatch?.disconnect();
+    transportWatch = new ResizeObserver(apply); transportWatch.observe(bar); apply();
+    setTimeout(apply, 60); setTimeout(apply, 600);   // por si el navegador demora el observador
+}
+window.addEventListener('resize', () => { if (document.body.dataset.page === 'songPane') stickInspector(); });
