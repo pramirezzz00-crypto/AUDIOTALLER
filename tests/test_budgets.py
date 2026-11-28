@@ -9,7 +9,7 @@ class BudgetsTest(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         base = Path(self.temp.name)
-        self.patch = mock.patch.dict(os.environ, {'HOME': str(base), 'XDG_DATA_HOME': str(base / 'd')})
+        self.patch = mock.patch.dict(os.environ, {'HOME': str(base), 'XDG_DATA_HOME': str(base / 'd'), 'LOCALAPPDATA': str(base / 'd')})
         self.patch.start()
         import importlib, app
         self.A = importlib.reload(app)

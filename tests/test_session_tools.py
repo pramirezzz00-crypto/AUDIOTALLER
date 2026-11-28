@@ -9,7 +9,7 @@ class SessionToolsTest(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         base = Path(self.temp.name)
-        self.patch = mock.patch.dict(os.environ, {'HOME': str(base), 'XDG_DATA_HOME': str(base / 'd')})
+        self.patch = mock.patch.dict(os.environ, {'HOME': str(base), 'XDG_DATA_HOME': str(base / 'd'), 'LOCALAPPDATA': str(base / 'd')})
         self.patch.start()
         import importlib, app
         self.A = importlib.reload(app)
@@ -72,7 +72,7 @@ class PluginManagerTest(unittest.TestCase):
             with zipfile.ZipFile(base / 'SPAN.zip', 'w') as z:
                 z.writestr('SPAN/SPAN.vst3/Contents/x', 'x')
             with mock.patch.object(plugin_inventory, 'plugin_roots', return_value=roots), \
-                 mock.patch('plugin_manager.sys.platform', 'linux'), mock.patch.dict(os.environ, {'XDG_DATA_HOME': str(base / 'd'), 'HOME': str(base)}):
+                 mock.patch('plugin_manager.sys.platform', 'linux'), mock.patch.dict(os.environ, {'XDG_DATA_HOME': str(base / 'd'), 'HOME': str(base), 'LOCALAPPDATA': str(base / 'd')}):
                 import importlib, app
                 A = importlib.reload(app)
                 c = A.app.test_client()

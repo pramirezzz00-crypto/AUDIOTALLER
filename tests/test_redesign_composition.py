@@ -92,12 +92,12 @@ class ArrangementBusesTest(unittest.TestCase):
         self.assertEqual((buses['Kick In.wav'], buses['Bajo DI.wav'], buses['Voz Lead.wav'], buses['Fx raro.wav']), ('Batería', 'Bajo', 'Voces', ''))
         items = [dict(token=t['token'], bus=t['bus'] or 'Efectos') for t in result]
         rpp = self.c.post(f'/api/arreglos/{self.sid}/crear-sesion', json={'daw': 'reaper', 'nombre': 'Base', 'pistas': items, 'aprender': {'fx': 'Efectos'}}).json
-        text = Path(rpp['ruta']).read_text()
+        text = Path(rpp['ruta']).read_text(encoding='utf-8')   # REAPER usa UTF-8; sin esto Windows lee cp1252
         self.assertIn('ISBUS 1 1', text); self.assertIn('NAME "Batería"', text); self.assertIn('Kick In.wav', text)
         dawproject = self.c.post(f'/api/arreglos/{self.sid}/crear-sesion', json={'daw': 'dawproject', 'nombre': 'Base', 'pistas': items}).json
         project = zipfile.ZipFile(dawproject['ruta']).read('project.xml').decode()
         self.assertIn('role="submix"', project); self.assertIn('Voz Lead.wav', project)
-        self.assertEqual((self.session / 'Mareas.rpp').read_text(), '<REAPER_PROJECT\n>\n')
+        self.assertEqual((self.session / 'Mareas.rpp').read_text(encoding='utf-8'), '<REAPER_PROJECT\n>\n')
         sessions = self.c.get(f'/api/produccion/{self.sid}').json['sesiones']
         self.assertEqual(len(sessions), 3)
         relearned = self.c.post(f'/api/arreglos/{self.sid}/clasificar', json={'perfil_id': 'mezcla', 'pistas': takes}).json['pistas']

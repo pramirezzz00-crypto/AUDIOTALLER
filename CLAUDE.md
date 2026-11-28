@@ -10,7 +10,7 @@ App de escritorio para productores musicales (Windows y Mac). Python 3.12+ · Fl
 
 ## Comandos
 
-- Pruebas: `python -m unittest discover -s tests -q` (113 pruebas actuales; este entorno Windows tiene un fallo conocido de codificación en `test_clasifica_y_crea_sesiones_nuevas_sin_tocar_la_original`; Linux puede tener además el fallo conocido del almacén seguro).
+- Pruebas: `python -m unittest discover -s tests -q`. Tienen que pasar todas, también en Windows. `tests/test_00_aislamiento.py` manda la suite a una carpeta temporal: ninguna prueba puede tocar la biblioteca real (en Windows la carpeta de datos sale de `LOCALAPPDATA`, no de `HOME`). Con SQLite usá `migration.opened` o `contextlib.closing`: `with sqlite3.connect()` no cierra y en Windows deja el archivo bloqueado.
 - App de escritorio: `python desktop.py`. Solo interfaz en navegador: `python app.py` → http://127.0.0.1:5000.
 - Sintaxis JS: `node --check static/<archivo>.js`.
 

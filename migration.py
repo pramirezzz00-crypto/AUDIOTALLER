@@ -25,6 +25,23 @@ from datetime import datetime
 from pathlib import Path, PurePath
 
 import plugin_inventory
+from contextlib import contextmanager
+
+
+@contextmanager
+def opened(path):
+    """Como `with sqlite3.connect(...)` (confirma al salir), pero además CIERRA la conexión.
+
+    El `with` de sqlite3 no cierra: en Windows el archivo queda abierto y no se puede borrar ni mover,
+    así que la exportación fallaba al limpiar su carpeta temporal («El proceso no tiene acceso al archivo»).
+    """
+    db = sqlite3.connect(path)
+    try:
+        with db:
+            yield db
+    finally:
+        db.close()
+
 
 FORMAT = 'audiotaller-migracion'
 VERSION = 1
@@ -304,7 +321,7 @@ def export(job, db_file, destination, include_projects, copy_plugins, app_versio
     if inside(destination, data_dir):
         raise ValueError('Guardá la migración fuera de la carpeta de datos de AudioTaller (por ejemplo en Descargas o en un disco externo).')
     job.update(fase='Revisando qué hay para exportar')
-    with sqlite3.connect(db_file) as db:
+    with opened(db_file) as db:
         plan = build_plan(db, data_dir, db_file)
     chosen = [p for p in plan['proyectos'] if p['id'] in set(include_projects)]
     plugins = [p for p in plan['plugins'] if p['id'] in set(copy_plugins) and p['copiable']]
@@ -319,7 +336,7 @@ def export(job, db_file, destination, include_projects, copy_plugins, app_versio
     try:
         with tempfile.TemporaryDirectory() as temp:
             snapshot = Path(temp) / 'audiotaller.sqlite3'
-            with sqlite3.connect(db_file) as source, sqlite3.connect(snapshot) as copy:
+            with opened(db_file) as source, opened(snapshot) as copy:
                 source.backup(copy)
             with zipfile.ZipFile(partial, 'w', allowZip64=True) as archive:
                 add_file(archive, snapshot, 'datos/audiotaller.sqlite3', job)
@@ -420,7 +437,7 @@ def inspect(path, db_file):
     existing = 0
     if Path(db_file).exists():
         try:
-            with sqlite3.connect(db_file) as db:
+            with opened(db_file) as db:
                 existing = db.execute('SELECT COUNT(*) FROM canciones').fetchone()[0]
         except sqlite3.Error:
             existing = 0
@@ -455,7 +472,7 @@ def build_mappings(pairs):
 def rewrite_database(db_path, pairs):
     mappings = build_mappings(pairs)
     changed = 0
-    with sqlite3.connect(db_path) as db:
+    with opened(db_path) as db:
         db.execute('PRAGMA foreign_keys=OFF')
         tables = [row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")]
         for table in tables:
@@ -564,9 +581,9 @@ def import_archive(job, path, db_file, install_plugins=True):
         # 5. reemplazar la base (la anterior queda respaldada)
         if db_file.exists():
             backup.mkdir(parents=True, exist_ok=True)
-            with sqlite3.connect(db_file) as current, sqlite3.connect(backup / 'audiotaller.sqlite3') as copy:
+            with opened(db_file) as current, opened(backup / 'audiotaller.sqlite3') as copy:
                 current.backup(copy)
-        with sqlite3.connect(new_db) as source, sqlite3.connect(db_file) as target_db:
+        with opened(new_db) as source, opened(db_file) as target_db:
             source.backup(target_db)
         # 6. plugins copiables
         installed = dict(instalados=0, existentes=0, pendientes=[])
@@ -702,7 +719,7 @@ def register_migration(app, connect, db_path, app_version=''):
     def migration_plan():
         with connect() as db:
             pass  # asegura el esquema
-        with sqlite3.connect(db_path()) as db:
+        with opened(db_path()) as db:
             plan = build_plan(db, Path(db_path()).parent, db_path())
         plan['nombre_sugerido'] = f'AudioTaller migración {datetime.now():%Y-%m-%d}.zip'
         plan['carpeta_sugerida'] = str(Path.home() / 'Downloads') if (Path.home() / 'Downloads').is_dir() else str(Path.home())
