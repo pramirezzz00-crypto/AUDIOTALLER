@@ -113,6 +113,7 @@ async function publishWebDialog(){
       ${existing?`<p>La publicación se actualizará conservando su dirección:</p><a href="${esc(existing.url)}" target="_blank" rel="noopener noreferrer">${esc(existing.url)}</a>`:'<p>Se creará un enlace nuevo para esta playlist.</p>'}
       <label>Artista de tu agenda<select id="webRecipient"><option value="">Elegir artista o ingresar otro correo</option>${recipients.map(person=>`<option value="${esc(person.id)}">${esc(person.nombre)}${person.correos.length?'':' · sin correo registrado'}</option>`).join('')}</select></label>
       <label>Correo del artista<input name="email" type="email" value="${esc(existing?.email)}" required></label>
+      <div id="webMembers"></div>
       <label>Contraseña del artista<input name="password" type="password" minlength="8" maxlength="128" autocomplete="new-password" placeholder="Primera publicación: elegir una contraseña"></label>
       <button type="button" id="generateArtistPassword" class="alt">Generar contraseña segura</button><p class="muted">La cuenta se crea al publicar. Al actualizar dejá la contraseña vacía para conservarla. Si el correo ya tiene cuenta, usá su contraseña actual. La invitación se guarda cifrada en esta PC para volver a copiarla.</p>
       <label>Vigencia en días<input name="dias" type="number" min="1" max="365" value="7" required></label>
@@ -121,17 +122,32 @@ async function publishWebDialog(){
       ${existing?'<button type="button" class="alt" id="webRevoke">Revocar la página publicada</button><p class="muted">Revocar la página no retira los enlaces directos de Drive.</p>':''}`,async data=>{
         data.audios_publicos=$('iterationForm').elements.audios_publicos.checked;
         data.descarga=false;
+        data.miembros=[...$('iterationForm').querySelectorAll('[data-member]:checked')].map(box=>box.value);
+        delete data.miembro;
         const result=await cloudOperation('/api/playlists/'+playlist.id+'/publicar-web',data,$('webPublishProgress'));
         $('iterationDialog').addEventListener('close',()=>cloudResultDialog(result),{once:true});
     },form=>{
         $('iterationSubmit').textContent='Publicar / actualizar';
         const email=form.elements.email;
-        $('webRecipient').onchange=()=>{const person=recipients.find(person=>person.id===$('webRecipient').value);if(person)email.value=person.correos[0] || '';};
-        if(!existing){const person=recipients.find(person=>person.id===playlist.audios[0]?.artista_id);if(person){$('webRecipient').value=person.id;email.value=person.correos[0] || '';}}
+        // Bandas: además del correo principal, cada integrante con mail recibe su propio acceso al mismo portal.
+        const paintMembers=person=>{
+            const others=(person?.integrantes || []).filter(member=>member.email!==email.value.trim().toLowerCase());
+            $('webMembers').innerHTML=others.length?`<fieldset class="web-members"><legend>Dar acceso también a los integrantes</legend>
+              ${others.map(member=>`<label class="chk"><input type="checkbox" name="miembro" data-member value="${esc(member.email)}" checked> ${esc(member.nombre || member.email)} <small class="muted">${esc(member.email)}</small></label>`).join('')}
+              <p class="muted">Cada integrante entra con su correo y una contraseña generada; las invitaciones quedan listas para WhatsApp al publicar.</p></fieldset>`:'';
+        };
+        for(const person of recipients){
+            for(const member of person.integrantes || [])portalPeople[member.email]=member;
+            if(person.correos[0] && person.whatsapp)portalPeople[person.correos[0]]={nombre:person.nombre,...portalPeople[person.correos[0]],telefono:person.whatsapp};
+        }
+        $('webRecipient').onchange=()=>{const person=recipients.find(person=>person.id===$('webRecipient').value);if(person)email.value=person.correos[0] || '';paintMembers(person);};
+        email.addEventListener('change',()=>paintMembers(recipients.find(person=>person.id===$('webRecipient').value)));
+        {const person=recipients.find(person=>person.id===playlist.audios[0]?.artista_id);if(person){$('webRecipient').value=person.id;if(!existing)email.value=person.correos[0] || '';paintMembers(person);}}
         $('generateArtistPassword').onclick=()=>{
             if(existing?.email===email.value.trim().toLowerCase()){$('iterationError').textContent='Este artista ya tiene acceso. Dejá la contraseña vacía para conservarla; este formulario no cambia contraseñas.';return;}
             const bytes=crypto.getRandomValues(new Uint8Array(18));form.elements.password.value=Array.from(bytes,value=>value.toString(16).padStart(2,'0')).join('');};
-        if(existing){const access=document.createElement('button');access.type='button';access.className='alt';access.textContent='Copiar datos de acceso';access.onclick=async()=>{try{const value=await api('/api/portal/publicaciones/'+existing.id+'/acceso');await copyPortalInvitation(value,access);}catch(error){$('iterationError').textContent=error.message;}};$('webRevoke').before(access);}
+        if(existing){const access=document.createElement('button');access.type='button';access.className='alt';access.textContent='Copiar datos de acceso';access.onclick=async()=>{try{const value=await api('/api/portal/publicaciones/'+existing.id+'/acceso');await copyPortalInvitation(value,access);
+            if(value.miembros?.length && !$('webMemberInvites')){const box=document.createElement('div');box.id='webMemberInvites';box.innerHTML=memberInvitesHtml(value);access.after(box);bindMemberInvites(value);}}catch(error){$('iterationError').textContent=error.message;}};$('webRevoke').before(access);}
         if(existing)$('webRevoke').onclick=async()=>{
             try{const result=await api('/api/portal/publicaciones/'+existing.id+'/revocar',body({}));$('webPublishProgress').textContent=result.mensaje;}
             catch(error){$('iterationError').textContent=error.message;}
@@ -142,13 +158,31 @@ function cloudResultDialog(result){
     formDialog('Playlist publicada',`<p>${esc(result.mensaje)}</p><label>Enlace del artista<input readonly value="${esc(result.url)}" id="cloudPublishedUrl"></label>
       <p>Usuario: <b>${esc(result.email)}</b></p>${result.password?`<label>Contraseña elegida (guardala ahora)<input readonly value="${esc(result.password)}"></label>`:'<p>Se conserva la contraseña del acceso existente.</p>'}
       <a href="${esc(result.url)}" target="_blank" rel="noopener noreferrer">Abrir el portal</a><button type="button" id="copyPublishedUrl" class="alt">Copiar enlace</button><button type="button" id="copyPortalInvitation" class="alt">Copiar invitación para WhatsApp</button>
+      ${String(portalPeople[result.email]?.telefono || '').replace(/\D/g,'')?`<a class="mk-btn" target="_blank" rel="noopener noreferrer" href="https://wa.me/${esc(String(portalPeople[result.email].telefono).replace(/\D/g,''))}?text=${encodeURIComponent(portalInvitation(result))}">Abrir WhatsApp de ${esc(portalPeople[result.email].nombre || result.email)}</a>`:''}
+      ${memberInvitesHtml(result)}
       <p class="muted">Los enlaces directos de audio son públicos. No se enviaron mensajes al artista.</p>`,async()=>{});
     $('iterationSubmit').textContent='Listo';
+    bindMemberInvites(result);
     $('copyPublishedUrl').onclick=async()=>{try{await navigator.clipboard.writeText(result.url);$('copyPublishedUrl').textContent='Copiado';}catch{$('cloudPublishedUrl').focus();$('cloudPublishedUrl').select();}};
     $('copyPortalInvitation').onclick=()=>copyPortalInvitation(result,$('copyPortalInvitation')).catch(report);
 }
 
 function portalInvitation(value){return 'Te comparto tu playlist de AudioTaller:\n'+value.url+'\nUsuario: '+value.email+'\n'+(value.password?'Contraseña: '+value.password:'Contraseña: la que ya usabas (no está guardada en esta PC).')+'\nPodés escuchar y enviar tus devoluciones debajo de cada audio. Si actualizo la selección, usá este mismo enlace.';}
+// Integrantes de la banda: una invitación por persona (su correo y su contraseña), para copiar o abrir en WhatsApp.
+const portalPeople={};
+function memberInvitesHtml(result){
+    const members=result.miembros || [];
+    if(!members.length)return '';
+    return `<fieldset class="web-members"><legend>Accesos de los integrantes</legend>${members.map((member,index)=>{
+        const person=portalPeople[member.email] || {},phone=String(person.telefono || '').replace(/\D/g,'');
+        return `<div class="web-member-row"><span><b>${esc(person.nombre || member.email)}</b> <small class="muted">${esc(member.email)}</small></span>
+          <button type="button" class="alt" data-member-copy="${index}">Copiar invitación</button>
+          ${phone?`<a class="mk-btn" data-member-wa="${index}" target="_blank" rel="noopener noreferrer" href="https://wa.me/${esc(phone)}?text=${encodeURIComponent(portalInvitation({...result,...member}))}">WhatsApp</a>`:''}</div>`;}).join('')}
+      ${(result.omitidos || []).length?`<p class="warn-amber">Sin acceso nuevo (ya tienen una cuenta con otra contraseña): ${esc(result.omitidos.join(', '))}. Pediles que entren con su contraseña de siempre o publicá con su correo como principal.</p>`:''}</fieldset>`;
+}
+function bindMemberInvites(result){
+    document.querySelectorAll('[data-member-copy]').forEach(button=>button.onclick=()=>copyPortalInvitation({...result,...result.miembros[Number(button.dataset.memberCopy)]},button).catch(report));
+}
 async function copyPortalInvitation(value,button){
     const message=portalInvitation(value);
     try{await navigator.clipboard.writeText(message);button.textContent='Invitación copiada';}

@@ -1284,3 +1284,9 @@ body.pl-folded .sidebar .pl-sub{display:none!important}
 .home-form-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--at-line)}.home-form-row .btn-primary{margin-left:auto}
 .ppl-form{font-size:11px;color:var(--at-text3)}.ppl-form.ok{color:#5ED17E;font-weight:600}
 .af-kv{display:grid;grid-template-columns:160px minmax(0,1fr);gap:10px;padding:6px 0;border-bottom:1px solid var(--at-line)}
+
+/* Publicar playlist: accesos de los integrantes de una banda */
+.web-members { border: 1px solid var(--line, rgba(255,255,255,.12)); border-radius: 10px; padding: 10px 12px; margin: 8px 0; display: grid; gap: 6px; }
+.web-members legend { padding: 0 6px; font-weight: 600; }
+.web-member-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.web-member-row > span { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }

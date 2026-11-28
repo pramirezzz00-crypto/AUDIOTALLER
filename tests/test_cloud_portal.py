@@ -88,6 +88,41 @@ class CloudPortalTest(unittest.TestCase):
         doc=decode(remote[first['id']]);self.assertEqual(doc['title'],'Otra selección')
         self.assertNotIn('Privado',str(doc));self.assertNotIn('ruta',str(doc));self.assertNotIn('password',str(doc))
 
+    def test_banda_correos_de_la_ficha_y_un_acceso_por_integrante(self):
+        with app.db_open() as db:
+            aid=db.execute('SELECT artista_id FROM canciones WHERE id=?',(self.sid,)).fetchone()[0]
+        # Ficha nueva (como la deja el formulario): sin «correos» del perfil viejo.
+        self.c.post('/api/artistas-rediseno/'+aid,json={'tipo_proyecto':'Banda','relacion':'Cliente','contacto':{'email':'Fede@Example.com','whatsapp':'2995172620'},
+            'personas':[{'nombre':'Federico Rojas','email':'fede@example.com','roles':['Intérprete']},{'nombre':'Ana','email':'ana@example.com','telefono':'+54 9 11 1234','roles':['Intérprete']}]})
+        person=next(r for r in self.c.get('/api/portal/destinatarios').json if r['id']==aid)
+        self.assertEqual(person['correos'],['fede@example.com','ana@example.com'])   # antes: «sin correo registrado»
+        self.assertEqual([m['nombre'] for m in person['integrantes']],['Federico Rojas','Ana'])
+        remote={};uids=iter(['uid-fede','uid-ana'])
+        def save(identity,payload,previous=None):
+            from cloud_portal import fields
+            remote[identity]={'fields':fields(payload)};return remote[identity]
+        def account(url,method,data):
+            if 'signUp' in url and data['email']=='ya@example.com':raise CloudError('EMAIL_EXISTS',400)
+            return 200,{},dict(localId=next(uids))
+        with patch.object(self.publisher,'check_ready'),patch.object(self.publisher,'ensure_site_current'),patch.object(self.publisher,'get_document',side_effect=lambda i:remote.get(i)),\
+             patch.object(self.publisher,'save_document',side_effect=save),patch.object(self.publisher,'upload_audio',return_value=dict(id='drive-file')),patch('cloud_portal.http_request',side_effect=account):
+            result=self.publisher.publish(self.pid,dict(email='fede@example.com',password='Prueba123',miembros=['ana@example.com','FEDE@example.com','ya@example.com']),lambda m:None)
+            again=self.publisher.publish(self.pid,dict(email='fede@example.com',miembros=['ana@example.com']),lambda m:None)
+        doc=decode(remote[result['id']])
+        self.assertEqual(doc['memberEmails'],{'uid-ana':'ana@example.com'})
+        self.assertEqual([m['email'] for m in result['miembros']],['ana@example.com']);self.assertTrue(result['miembros'][0]['password'])
+        self.assertEqual(result['omitidos'],['ya@example.com'])
+        self.assertEqual(again['miembros'],[{'email':'ana@example.com','password':''}])   # al actualizar no crea otra cuenta
+        # Las devoluciones de cada integrante llegan con su correo.
+        self.c.post('/api/portal/config',json=CONFIG)
+        from cloud_portal import fields
+        note=dict(artistUid='uid-ana',audioId=self.file,songId=self.sid,driveId='drive-file',revision=2,audioLabel='Mix',body='Más voz',positionSeconds=3,createdAt='2026-11-28T10:00:00Z')
+        with patch.object(Publisher,'google',return_value=(200,{},{'documents':[dict(name='projects/t/portals/x/feedback/m1',fields=fields(note))]})):
+            self.c.post('/api/portal/devoluciones/sincronizar',json={'playlist_id':self.pid})
+        self.assertEqual(self.c.get('/api/portal/devoluciones?playlist_id='+self.pid).json[0]['email'],'ana@example.com')
+        rules=(Path(__file__).resolve().parents[1]/'artist_web'/'firestore.rules').read_text(encoding='utf-8')
+        self.assertEqual(rules.count("request.auth.uid in "),2)
+
     def test_instalar_solo_static_auth_rules_sin_servicios_pagos(self):
         calls=[];uploaded=[]
         def google(url,method='GET',data=None,headers=None,raw=False):

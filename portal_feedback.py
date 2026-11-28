@@ -15,14 +15,28 @@ from cloud_auth import CredentialStore
 def register_feedback(app,connect,publisher_factory,data_folder):
     @app.get('/api/portal/destinatarios')
     def feedback_recipients():
+        from redesign import doc_list
+        valid=lambda mail:bool(re.fullmatch(r'[^@\s]+@[^@\s]+\.[^@\s]+',mail))
         with connect() as db:
+            sheets=doc_list(db,'artista')
             result=[]
             for row in db.execute('SELECT a.id,a.nombre,p.datos FROM artistas a LEFT JOIN perfiles_artista p ON p.id=a.id ORDER BY a.nombre'):
                 profile=json.loads(row['datos'] or '{}')
                 emails=profile.get('correos','')
                 if isinstance(emails,list):emails=','.join(map(str,emails))
-                emails=re.split(r'[,;\s]+',str(emails))
-                result.append(dict(id=row['id'],nombre=row['nombre'],correos=[mail for mail in emails if re.fullmatch(r'[^@\s]+@[^@\s]+\.[^@\s]+',mail)]))
+                emails=[mail.lower() for mail in re.split(r'[,;\s]+',str(emails)) if valid(mail)]
+                # La ficha nueva (formulario del artista): mail de contacto e integrantes de la banda.
+                sheet=sheets.get(row['id']) or {}
+                contact=sheet.get('contacto') if isinstance(sheet.get('contacto'),dict) else {}
+                members=[]
+                for person in sheet.get('personas') if isinstance(sheet.get('personas'),list) else []:
+                    mail=str(person.get('email','') if isinstance(person,dict) else '').strip().lower()
+                    if valid(mail):members.append(dict(nombre=str(person.get('nombre','')),email=mail,telefono=str(person.get('telefono',''))))
+                lead=str(contact.get('email','')).strip().lower()
+                if valid(lead) and lead not in emails:emails.insert(0,lead)
+                for member in members:
+                    if member['email'] not in emails:emails.append(member['email'])
+                result.append(dict(id=row['id'],nombre=row['nombre'],correos=emails,integrantes=members,whatsapp=str(contact.get('whatsapp',''))))
         return jsonify(result)
 
     @app.get('/api/portal/devoluciones')
@@ -48,8 +62,11 @@ def register_feedback(app,connect,publisher_factory,data_folder):
                 (' AND playlist_id=?' if data.get('playlist_id') else ''),
                 [publisher.config['projectId']]+([data['playlist_id']] if data.get('playlist_id') else []))]
         count=0
+        from redesign import doc_get
         for publication in publications:
             token='';seen=set()
+            with connect() as db:
+                members=(doc_get(db,'portal_miembros',publication['id']) or {}).get('miembros',{})
             while True:
                 from urllib.parse import urlencode
                 page=publisher.google(publisher.document_url(publication['id'])+'/feedback?'+urlencode(dict(pageSize=100,**({'pageToken':token} if token else {}))))[2]
@@ -66,7 +83,7 @@ def register_feedback(app,connect,publisher_factory,data_folder):
                         cursor=db.execute('''INSERT INTO portal_devoluciones
                             (id,publicacion_id,playlist_id,email,archivo_id,cancion_id,drive_id,revision,etiqueta,texto,segundo,creado)
                             VALUES(?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING''',
-                            (publication['id']+':'+identity,publication['id'],publication['playlist_id'],publication['email'],
+                            (publication['id']+':'+identity,publication['id'],publication['playlist_id'],members.get(note.get('artistUid'),publication['email']),
                              note.get('audioId',''),note.get('songId',''),note.get('driveId',''),int(note.get('revision',0)),
                              str(note.get('audioLabel',''))[:1000],text,second,str(note.get('createdAt',''))))
                         count+=cursor.rowcount
@@ -155,4 +172,7 @@ def register_feedback(app,connect,publisher_factory,data_folder):
         with connect() as db:publication=dict(required_row(db,'portal_publicaciones',identity))
         vault=CredentialStore(Path(data_folder())/'portal-accesos.dpapi').read()
         key=publication['proyecto']+':'+publication['email']
-        return jsonify(url=publication['url'],email=publication['email'],password=vault.get(key,''))
+        from redesign import doc_get
+        with connect() as db:members=(doc_get(db,'portal_miembros',identity) or {}).get('miembros',{})
+        return jsonify(url=publication['url'],email=publication['email'],password=vault.get(key,''),
+                       miembros=[dict(email=mail,password=vault.get(publication['proyecto']+':'+mail,'')) for mail in members.values()])

@@ -20,6 +20,7 @@ from flask import jsonify,request
 from catalog import playlist_data
 from cloud_auth import CredentialStore,GoogleSession,http_request,CloudError
 from management import required_row
+from redesign import doc_put
 
 ASSETS=Path(__file__).parent/'artist_web'
 
@@ -357,6 +358,7 @@ class Publisher:
                     'POST',{'email':email,'password':password,'returnSecureToken':True})[2]
                 created_password=password
             artist_uid=account['localId']
+        members,member_passwords,skipped=self.member_accounts(data,email,existing,progress)
         items=[]
         for index,audio in enumerate(playlist['audios']):
             progress(f'Audio {index+1} de {len(playlist["audios"])}: {audio["nombre"]}')
@@ -367,7 +369,7 @@ class Publisher:
                 clase=audio['clase'],version=audio['version'],cancionId=audio['cancion_id'],duracion=audio['tecnica'].get('duracion',0),
                 peaks=audio_peaks(audio['ruta'])))
         payload=dict(title=playlist['nombre'],producerName=self.config['producerName'],color=self.config['color'],
-            artistEmail=email,artistUid=artist_uid,expiresAt=datetime.fromtimestamp(time.time()+days*86400,timezone.utc),
+            artistEmail=email,artistUid=artist_uid,memberEmails=members,expiresAt=datetime.fromtimestamp(time.time()+days*86400,timezone.utc),
             revoked=False,allowDownload=bool(data.get('descarga',False)),items=json.dumps(items,ensure_ascii=False),
             updatedAt=datetime.now(timezone.utc),publicAudio=True,
             revision=int(existing.get('revision',0))+1,
@@ -384,8 +386,44 @@ class Publisher:
                 VALUES(?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET email=excluded.email,artist_uid=excluded.artist_uid,
                 url=excluded.url,estado=excluded.estado,actualizado=CURRENT_TIMESTAMP''',
                 (identity,pid,project,email,artist_uid,url,'Publicado'))
-        return dict(id=identity,url=url,email=email,password=created_password,
-                    mensaje='Playlist publicada. El enlace conserva su dirección al actualizarla.')
+            doc_put(db,'portal_miembros',identity,dict(miembros=members))
+        message='Playlist publicada. El enlace conserva su dirección al actualizarla.'
+        if skipped:message+=' Sin acceso nuevo (ya tienen cuenta con otra contraseña): '+', '.join(skipped)+'.'
+        return dict(id=identity,url=url,email=email,password=created_password,mensaje=message,
+                    miembros=[dict(email=mail,password=member_passwords.get(mail,'')) for mail in members.values()],omitidos=skipped)
+
+    def member_accounts(self,data,main_email,existing,progress):
+        """Integrantes de una banda: cada uno entra al mismo portal con su propio correo.
+
+        Devuelve {uid: correo} para Firestore (las reglas buscan el uid en ese mapa), las contraseñas
+        nuevas para la invitación y los correos que no se pudieron sumar porque ya tienen otra clave.
+        """
+        wanted=[]
+        for mail in data.get('miembros') or []:
+            mail=str(mail).strip().lower()
+            if re.fullmatch(r'[^\s@]+@[^\s@]+\.[^\s@]+',mail) and len(mail)<=254 and mail!=main_email and mail not in wanted:wanted.append(mail)
+        known=existing.get('memberEmails') if isinstance(existing.get('memberEmails'),dict) else {}
+        uid_of={mail:uid for uid,mail in known.items()}
+        saved=data.get('claves_miembros') if isinstance(data.get('claves_miembros'),dict) else {}
+        members,passwords,skipped={},{},[]
+        for mail in wanted[:20]:
+            if mail in uid_of:
+                members[uid_of[mail]]=mail;continue
+            progress('Preparando el acceso de '+mail+'…')
+            key=self.config['apiKey'];candidate=saved.get(mail) or secrets.token_hex(9)
+            try:
+                account=http_request('https://identitytoolkit.googleapis.com/v1/accounts:signUp?key='+key,'POST',
+                                     {'email':mail,'password':candidate,'returnSecureToken':True})[2]
+            except CloudError:
+                if not saved.get(mail):
+                    skipped.append(mail);continue
+                try:
+                    account=http_request('https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key='+key,'POST',
+                                         {'email':mail,'password':candidate,'returnSecureToken':True})[2]
+                except CloudError:
+                    skipped.append(mail);continue
+            members[account['localId']]=mail;passwords[mail]=candidate
+        return members,passwords,skipped
 
 
 def register_cloud_portal(app,connect,data_folder):
@@ -491,9 +529,16 @@ def register_cloud_portal(app,connect,data_folder):
             values=vault.read();key=publisher.config['projectId']+':'+str(data.get('email','')).strip().lower()
             prepared=dict(data)
             if not prepared.get('password') and values.get(key):prepared['password']=values[key]
+            project=publisher.config['projectId']
+            prepared['claves_miembros']={str(m).strip().lower():values[project+':'+str(m).strip().lower()]
+                                         for m in (data.get('miembros') or []) if values.get(project+':'+str(m).strip().lower())}
             result=publisher.publish(pid,prepared,progress)
             password=result.get('password')
-            if password:values[key]=password;vault.write(values)
+            if password:values[key]=password
+            for member in result.get('miembros',[]):
+                if member['password']:values[project+':'+member['email']]=member['password']
+                member['password']=member['password'] or values.get(project+':'+member['email'],'')
+            vault.write(values)
             result['password']=password or values.get(key,'')
             return result
         return run('publicar',publish_and_remember)

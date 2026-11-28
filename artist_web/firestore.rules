@@ -4,13 +4,16 @@ service cloud.firestore {
     match /portals/{portalId} {
       function activePortal() {
         let portal = get(/databases/$(database)/documents/portals/$(portalId)).data;
-        return request.auth != null && request.auth.uid == portal.artistUid
+        return request.auth != null
+          && (request.auth.uid == portal.artistUid || request.auth.uid in portal.get('memberEmails', {}))
           && portal.revoked == false && request.time < portal.expiresAt;
       }
       // La lectura se valida en Firestore, no únicamente ocultando la pantalla.
       // El productor publica con OAuth/IAM de su propio proyecto desde escritorio.
+      // Bandas: cada integrante entra con su propio correo (memberEmails = {uid: correo}).
       allow get: if request.auth != null
-        && request.auth.uid == resource.data.artistUid
+        && (request.auth.uid == resource.data.artistUid
+          || request.auth.uid in resource.data.get('memberEmails', {}))
         && resource.data.revoked == false
         && request.time < resource.data.expiresAt;
       allow list, create, update, delete: if false;
