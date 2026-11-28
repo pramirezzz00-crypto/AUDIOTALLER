@@ -158,6 +158,7 @@ const albumPlayer = {
         if (!this.queue.length) return;
         transport.audio.pause();
         this.ensureGraph(); this.ctx?.resume();
+        this.cancelScheduled();   // un salto de pista no debe disparar el avance que quedó agendado
         this.players.forEach(p => { p.pause(); p.onended = null; p.ontimeupdate = null; });
         this.index = Math.max(0, Math.min(index, this.queue.length - 1));
         this.active = 0;
@@ -189,13 +190,18 @@ const albumPlayer = {
         if (!this.queue[this.index + 1]) { this.stop(); return; }
         this.index += 1;
         this.active = 1 - this.active;
+        // La ganancia se recalcula al sonar: si se cambió «Igualar volumen», la pista precargada tenía la anterior.
+        if (this.gains[this.active]) this.gains[this.active].gain.value = this.gainFor(this.queue[this.index].id);
         this.players[this.active].play().catch(() => {});
         this.prepareNext();
         this.render();
     },
     toggle() { const p = this.players[this.active]; p.paused ? p.play().catch(() => {}) : p.pause(); this.render(); },
     step(delta) { this.start(this.index + delta); },
-    stop() { this.players.forEach(p => p.pause()); this.current = ''; this.index = -1; this.render(); },
+    // Cerrar en el último medio segundo dejaba agendado el avance y el disco seguía sonando con la pista siguiente.
+    cancelScheduled() { clearTimeout(this.scheduled); this.scheduled = 0; },
+    // Al pausar, el navegador emite un último «timeupdate» que volvía a agendar el avance: se desconectan antes.
+    stop() { this.cancelScheduled(); this.players.forEach(p => { p.ontimeupdate = null; p.onended = null; p.pause(); }); this.current = ''; this.index = -1; this.render(); },
     paintProgress() {
         const p = this.players[this.active], bar = $('albumPlayerProgress');
         if (bar && p.duration) bar.style.width = (p.currentTime / p.duration * 100) + '%';
