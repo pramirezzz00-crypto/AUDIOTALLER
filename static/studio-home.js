@@ -163,6 +163,10 @@ function studioDisplayHook(page) {
     if (page !== 'composition' && typeof comp !== 'undefined') { comp.audio.pause(); comp.sync?.audio.pause(); }
     if (page === 'exportPane') renderExport();
     if (page !== 'albumPane' && typeof albumPlayer !== 'undefined' && albumPlayer.index >= 0) albumPlayer.stop();
+    // Las vistas previas de Catálogo, Playlist y Producciones se cortan al salir: fuera de su sección no hay botón para pararlas.
+    if (page !== 'catalogPane' && typeof cat !== 'undefined') cat.audio.pause();
+    if (page !== 'playlistsPane' && typeof plAudio !== 'undefined' && !plAudio.paused) plStop();
+    if (page !== 'projectManager' && typeof prodAudio !== 'undefined') prodAudio.pause();
     if (page === 'home') renderHome().then(() => typeof homeUpcoming === 'function' && homeUpcoming());
     else if (page !== 'songPane') api('/api/inicio').then(data => renderSideRecents(data.recientes)).catch(() => {});
     if (page !== 'songPane' && typeof stopTransport === 'function') stopTransport();

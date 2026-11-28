@@ -529,3 +529,21 @@ function togglePlaylistFold(force) {
     try { localStorage.setItem('audiotaller-playlist-plegada', folded ? '1' : '0'); } catch {}
 }
 try { if (localStorage.getItem('audiotaller-playlist-plegada') === '1') document.addEventListener('DOMContentLoaded', () => togglePlaylistFold(true)); } catch {}
+
+// Un solo audio a la vez en toda la app: cuando un reproductor empieza, se pausan los demás
+// (canción, catálogo, playlist, disco, beats, devoluciones y el multipista de Arreglos).
+// Antes podían sonar dos a la vez y el catálogo o la playlist seguían sonando en otra sección sin forma de pararlos.
+const audioInUse = new Set();
+function isMultitrackPlayer(media) {   // las pistas del multipista viejo de Arreglos suenan juntas a propósito
+    return typeof arr !== 'undefined' && arr.players instanceof Map && [...arr.players.values()].includes(media);
+}
+function pauseOtherMedia(except) {
+    for (const media of audioInUse) if (media !== except && !media.paused && !(isMultitrackPlayer(media) && isMultitrackPlayer(except))) media.pause();
+}
+const nativeMediaPlay = HTMLMediaElement.prototype.play;
+HTMLMediaElement.prototype.play = function (...args) {
+    pauseOtherMedia(this);
+    if (!isMultitrackPlayer(this) && typeof arr !== 'undefined' && arr.playing && typeof arrStop === 'function') arrStop();
+    audioInUse.add(this);
+    return nativeMediaPlay.apply(this, args);
+};
