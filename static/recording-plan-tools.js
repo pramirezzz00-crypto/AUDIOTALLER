@@ -3,7 +3,7 @@
 // Usa el estado `rp` y las funciones de recording-plan.js (se carga después).
 
 // ── Escenario: dibujos propios, simples, vistos desde arriba. El frente (hacia donde mira el músico) es arriba. ──
-const RP_STAGE_SIZE = {bateria: 56, piano: 62, tarima: 44, tecladista: 34, piano_vertical: 26, amp_bajo: 26};
+const RP_STAGE_SIZE = {bateria: 56, piano: 62, tarima: 44, tecladista: 34, piano_vertical: 26, amp_bajo: 26, chelista: 26, contrabajista: 26, percusionista: 26};
 const rpStageSize = kind => RP_STAGE_SIZE[kind] || 22;
 function rpPerson(x = 0, y = 0) {
     return `<ellipse cx="${x}" cy="${y}" rx="17" ry="8" class="rp-ill-body"/><circle cx="${x}" cy="${y}" r="7.5" class="rp-ill-head"/>`;
@@ -27,6 +27,18 @@ function rpStageIcon(kind, e = {}) {
         case 'cantante': return `${rpPerson()}<line x1="0" y1="-24" x2="0" y2="-11" class="rp-ill-stand"/><circle cx="0" cy="-25" r="3.5" class="rp-ill-metal"/>`;
         case 'guitarrista': return `${rpPerson()}<line x1="-30" y1="-14" x2="2" y2="-9" class="rp-ill-neck"/><ellipse cx="8" cy="-8" rx="10" ry="7" class="rp-ill-wood"/><circle cx="8" cy="-8" r="2.4" class="rp-ill-line"/>`;
         case 'bajista': return `${rpPerson()}<line x1="-38" y1="-15" x2="2" y2="-9" class="rp-ill-neck"/><ellipse cx="9" cy="-8" rx="11" ry="7.5" class="rp-ill-wood"/>`;
+        // Cuerdas frotadas: el violín y la viola apoyados en el hombro izquierdo; chelo y contrabajo delante, parados en el piso.
+        case 'violinista': return `${rpPerson()}<line x1="-6" y1="-4" x2="-24" y2="-22" class="rp-ill-neck"/><ellipse cx="-9" cy="-6" rx="8" ry="4.5" transform="rotate(45 -9 -6)" class="rp-ill-wood"/><line x1="-26" y1="-4" x2="6" y2="-16" class="rp-ill-bow"/>`;
+        case 'violista': return `${rpPerson()}<line x1="-6" y1="-4" x2="-27" y2="-25" class="rp-ill-neck"/><ellipse cx="-10" cy="-7" rx="10" ry="5.5" transform="rotate(45 -10 -7)" class="rp-ill-wood"/><line x1="-28" y1="-4" x2="6" y2="-18" class="rp-ill-bow"/>`;
+        case 'chelista': return `<rect x="-11" y="2" width="22" height="16" rx="4" class="rp-ill-wood-chair"/>${rpPerson(0, 8)}<ellipse cx="0" cy="-12" rx="10" ry="12" class="rp-ill-wood"/><line x1="0" y1="-24" x2="0" y2="-34" class="rp-ill-neck"/><line x1="-20" y1="-10" x2="18" y2="-14" class="rp-ill-bow"/>`;
+        case 'contrabajista': return `${rpPerson(0, 10)}<ellipse cx="0" cy="-14" rx="13" ry="16" class="rp-ill-wood"/><line x1="0" y1="-30" x2="0" y2="-44" class="rp-ill-neck"/>`;
+        // Vientos: el instrumento sale hacia adelante (arriba) desde la boca.
+        case 'trompetista': return `${rpPerson()}<line x1="0" y1="-8" x2="0" y2="-28" class="rp-ill-brass-line"/><circle cx="0" cy="-30" r="5" class="rp-ill-metal"/>`;
+        case 'trombonista': return `${rpPerson()}<rect x="-4" y="-48" width="8" height="40" rx="2" class="rp-ill-slide"/><circle cx="7" cy="-26" r="6" class="rp-ill-metal"/>`;
+        case 'saxofonista': return `${rpPerson()}<path d="M0 -8 C 2 -16, 10 -16, 10 -22" class="rp-ill-brass-line"/><circle cx="10" cy="-24" r="5" class="rp-ill-metal"/>`;
+        case 'flautista': return `${rpPerson()}<line x1="-4" y1="-9" x2="30" y2="-12" class="rp-ill-brass-line"/>`;
+        case 'clarinetista': return `${rpPerson()}<line x1="0" y1="-8" x2="0" y2="-28" class="rp-ill-reed"/><circle cx="0" cy="-29" r="3.5" class="rp-ill-reed-bell"/>`;
+        case 'percusionista': return `${rpPerson(0, 10)}${drum(-12, -14, 10)}${drum(12, -14, 10)}`;
         case 'atril': return `<rect x="-15" y="-3" width="30" height="5" rx="1" class="rp-ill-amp"/><circle cx="0" cy="6" r="2.5" class="rp-ill-stand-dot"/>`;
         case 'silla': return `<rect x="-10" y="-9" width="20" height="20" rx="4" class="rp-ill-wood"/><rect x="-10" y="9" width="20" height="4" rx="2" class="rp-ill-amp"/>`;
         case 'tarima': { const w = e.w || 120, h = e.h || 80; return `<rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="4" class="rp-ill-riser"/>`; }
@@ -272,7 +284,7 @@ async function rpDocUpload(files) {
 // ── Una toma con varios micrófonos: cada cápsula puede ser un modelo distinto (con alerta si es un par estéreo) ──
 function rpNewMicFields(key) {
     const tech = rpTech(key);
-    if (key === 'di') return '<p class="insp-help">Caja directa: no lleva micrófono.</p>';
+    if (rpIsDI(key)) return `<p class="insp-help">${key === 'di_estereo' ? 'Caja directa estéreo: dos canales de línea (L y R), sin micrófono.' : 'Caja directa: no lleva micrófono.'}</p>`;
     if (tech.mics.length === 1) return rpField('Micrófono (modelo)', `<input id="rpNewMic" list="rpMics" placeholder="SHURE SM57, AKG C414…">`);
     return tech.mics.map((m, i) => rpField(`Micrófono ${esc(m.et || i + 1)}`, `<input id="${i ? 'rpNewMic' + i : 'rpNewMic'}" list="rpMics" placeholder="${i ? 'Igual al primero' : 'SHURE SM57, AKG C414…'}">`)).join('')
         + '<p class="insp-help">Si no tenés dos iguales, poné otro modelo en el segundo: el plan te avisa para revisar nivel y fase.</p>';
@@ -294,7 +306,7 @@ function rpPairWarnings() {
     const seen = new Set(), out = [];
     for (const s of rp.plan.fuentes) {
         const key = rpGroupKey(s);
-        if (seen.has(key) || s.tecnica === 'doble' || s.tecnica === 'di') continue;
+        if (seen.has(key) || s.tecnica === 'doble' || rpIsDI(s.tecnica)) continue;
         seen.add(key);
         const members = rpGroup(s), models = [...new Set(members.map(m => m.mic).filter(Boolean))];
         if (members.length > 1 && models.length > 1)
@@ -347,7 +359,7 @@ function rpMicLabels() {
         const shown = together ? members : [s];
         shown.forEach(m => done.add(m.id));
         const models = [...new Set(shown.map(m => m.mic).filter(Boolean))];
-        const line1 = `${shown.map(m => m.canal || '?').join('·')}${!together && s.etiqueta && s.etiqueta !== 'DI' ? ' ' + s.etiqueta : ''} · ${s.tecnica === 'di' ? 'DI' : models.join(' / ') || 'sin micrófono'}`;
+        const line1 = `${shown.map(m => m.canal || '?').join('·')}${!together && s.etiqueta && s.etiqueta !== 'DI' ? ' ' + s.etiqueta : ''} · ${rpIsDI(s.tecnica) ? (s.tecnica === 'di_estereo' ? 'DI estéreo' : 'DI') : models.join(' / ') || 'sin micrófono'}`;
         const line2 = `${rpTech(s.tecnica).nombre} · ${s.fuente || 'Fuente'}`;
         const w = Math.round(Math.max(line1.length * 7.4, line2.length * 6.1) + 18), h = 36;
         const options = [[18, -h - 6], [18, 8], [-18 - w, -h - 6], [-18 - w, 8], [-w / 2, 22], [-w / 2, -h - 24]]

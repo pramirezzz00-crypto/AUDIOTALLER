@@ -153,7 +153,7 @@ async function stQuote(id) {
     const text = `Hola${s.nombre ? ' ' + s.nombre : ''}! Quería pedir una cotización para grabar «${cancion.titulo}»${cancion.artista ? ' de ' + cancion.artista : ''}.
 ${plan.fecha ? 'Fecha tentativa: ' + plan.fecha + '. ' : ''}Grabación ${plan.modo === 'simultanea' ? 'simultánea' : 'por overdubs'} a ${plan.frecuencia / 1000} kHz / ${plan.bits} bits.
 Entradas (${sources.length}):
-${sources.map(f => `${f.canal || '-'}. ${f.fuente}${f.etiqueta ? ' (' + f.etiqueta + ')' : ''} · ${f.mic || (f.tecnica === 'di' ? 'DI' : 'micrófono a definir')}`).join('\n')}
+${sources.map(f => `${f.canal || '-'}. ${f.fuente}${f.etiqueta ? ' (' + f.etiqueta + ')' : ''} · ${f.mic || (String(f.tecnica).startsWith('di') ? 'DI' : 'micrófono a definir')}`).join('\n')}
 ${plan.mezclas.length ? `Mezclas de auriculares: ${plan.mezclas.length}.\n` : ''}${mine.length ? `Llevo: ${[...new Set(mine)].join(', ')}.\n` : ''}${pending.length ? `Para confirmar:\n${pending.join('\n')}\n` : ''}¿Qué disponibilidad y tarifa tendrían? ¡Gracias!`;
     let copied = false;
     try { copied = window.pywebview?.api?.copy_text ? await window.pywebview.api.copy_text(text) : (await navigator.clipboard.writeText(text), true); } catch { copied = false; }

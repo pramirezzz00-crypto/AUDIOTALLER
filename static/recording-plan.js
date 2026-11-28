@@ -3,7 +3,8 @@
 // Se abre desde la etapa Grabación de la canción. Se guarda solo (rediseno_datos · plan_grabacion).
 const rp = {sid: '', song: null, plan: null, cat: null, sel: null, drag: null, timer: 0, status: '', adding: false, linking: null, micQ: '', micEdit: null, docs: []};
 // Pares que se mueven juntos (geometría fija) y los coincidentes (cápsulas en el mismo punto).
-const RP_LOCKED = new Set(['xy', 'ms', 'blumlein', 'ortf', 'nos', 'decca', 'doble']);
+const RP_LOCKED = new Set(['xy', 'ms', 'blumlein', 'ortf', 'nos', 'decca', 'doble', 'di_estereo']);
+const rpIsDI = key => String(key || '').startsWith('di');   // caja directa mono o estéreo: sin micrófono ni phantom
 const RP_COINCIDENT = new Set(['xy', 'ms', 'blumlein']);
 const RP_SPACED_MIN = {ab: 40, spaced_oh: 40};   // separación mínima en cm entre cápsulas de un par espaciado
 const RP_CM = 2;                                 // 1 unidad de la planta ≈ 2 cm
@@ -249,7 +250,7 @@ function rpInspector() {
       ${locked ? `<p class="insp-help">🔒 ${esc(tech.nombre)}: ${RP_COINCIDENT.has(s.tecnica) ? 'las dos cápsulas van en el mismo punto' : 'la separación y el ángulo son fijos'}; se mueven y giran juntas.</p>` : ''}
       ${spaced !== null ? `<p class="insp-help ${spaced < RP_SPACED_MIN[s.tecnica] ? 'warn-amber' : ''}">Separación entre cápsulas: <b>${spaced} cm</b> (mínimo recomendado ${RP_SPACED_MIN[s.tecnica]} cm; regla 3:1 respecto de la distancia a la fuente).</p>` : ''}
       <p class="insp-help"><b>${esc(tech.nombre)}</b>${tech.patron && tech.patron !== '—' ? ' · ' + esc(tech.patron) : ''}<br>${esc(tech.desc)}</p>
-      ${members.length > 1 ? rpMemberMics(members) : rpMicCard(s.mic)}
+      ${rpIsDI(s.tecnica) ? "" : members.length > 1 ? rpMemberMics(members) : rpMicCard(s.mic)}
       ${rpLinksOf(s.id)}
       <p class="insp-help">Micrófono, canal, 48 V y notas se editan en la input list.</p>
       <button class="trash-permanent" onclick="${locked ? `rpRemoveGroup('${s.id}')` : `rpRemove('fuente','${s.id}')`}">${locked ? 'Quitar el par' : 'Quitar micrófono'}</button>`;
@@ -283,11 +284,11 @@ function rpAddSource() {
         // los demás respetan su separación real, con un mínimo para que se vean los dos micrófonos.
         const spread = RP_COINCIDENT.has(key) ? 0 : m.dx === 0 && tech.mics.length > 1 ? (i - (tech.mics.length - 1) / 2) * 30 : Math.sign(m.dx) * Math.max(Math.abs(m.dx) / RP_CM, RP_LOCKED.has(key) ? 5 : 18);
         rp.plan.fuentes.push({id: rpId(), grupo: group, canal: channel++, fuente: stdNormalize('instrumento', name), etiqueta: m.et, tecnica: key,
-            mic: key === 'di' ? '' : models[i], tipo: key === 'di' ? 'DI' : info?.tipo || '', patron: info?.patron || tech.patron, phantom: key === 'di' ? false : info ? info.phantom : true,
+            mic: rpIsDI(key) ? '' : models[i], tipo: rpIsDI(key) ? 'DI' : info?.tipo || '', patron: info?.patron || tech.patron, phantom: rpIsDI(key) ? false : info ? info.phantom : true,
             patchbay: '', preamp: '', sala: room?.id || '', x: Math.round(cx + spread), y: Math.round(cy + (RP_COINCIDENT.has(key) ? 0 : m.dy / RP_CM)), ang: m.ang, aporta: '', notas: ''});
     });
-    if (key !== 'di') [...new Set(models)].filter(x => x && !rpMicInfo(x)).forEach(x => rpRememberMic(x, {}));
-    if (key !== 'di' && new Set(models.filter(Boolean)).size > 1 && key !== 'doble') notify('Micrófonos distintos en el par: lo ideal es un par igual. Quedó la alerta en el plan.');
+    if (!rpIsDI(key)) [...new Set(models)].filter(x => x && !rpMicInfo(x)).forEach(x => rpRememberMic(x, {}));
+    if (!rpIsDI(key) && new Set(models.filter(Boolean)).size > 1 && key !== 'doble') notify('Micrófonos distintos en el par: lo ideal es un par igual. Quedó la alerta en el plan.');
     rp.adding = false; rp.sel = null;
     rpChanged();
 }

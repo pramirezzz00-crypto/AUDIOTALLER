@@ -1,4 +1,7 @@
 Flask
 pywebview
+# Leer curvas de micrófonos desde imágenes y PDF de manuales
+Pillow>=11,<13
+pypdf>=5,<7
 
 keyring>=25,<26; sys_platform == "darwin"

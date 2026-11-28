@@ -64,6 +64,40 @@ class RecordingPlanTest(unittest.TestCase):
         self.assertIn('Conexiones', book.read('xl/workbook.xml').decode())
         self.assertEqual(self.c.get(f'/api/plan-grabacion/{self.sid}/pdf').status_code, 200)
 
+    def test_curva_leida_de_un_pdf_y_ejes_corregibles(self):
+        try:
+            from PIL import Image, ImageDraw
+        except ImportError:
+            self.skipTest('Pillow no está instalado')
+        import math
+        W, H, x0, x1, y0, y1 = 800, 450, 60, 770, 30, 400
+        img = Image.new('RGB', (W, H), 'white'); d = ImageDraw.Draw(img)
+        X = lambda f: x0 + (math.log10(f) - math.log10(20)) / 3 * (x1 - x0)
+        Y = lambda db: y0 + (10 - db) / 30 * (y1 - y0)
+        for db in range(-20, 11, 5):
+            d.line([(x0, Y(db)), (x1, Y(db))], fill=(185, 185, 185))
+        for f in (20, 100, 1000, 10000, 20000):
+            d.line([(X(f), y0), (X(f), y1)], fill=(185, 185, 185))
+        d.rectangle([x0, y0, x1, y1], outline=(80, 80, 80), width=2)
+        shape = lambda f: 5 * math.exp(-(math.log10(f) - 3.7) ** 2 / 0.05) - 8 * math.exp(-(math.log10(f) - 1.4) ** 2 / 0.1)
+        d.line([(X(10 ** (1.30103 + i * 3 / 400)), Y(shape(10 ** (1.30103 + i * 3 / 400)))) for i in range(401)], fill=(30, 60, 200), width=3)
+        pdf = io.BytesIO(); img.save(pdf, 'PDF')
+        mic = self.c.post('/api/microfonos', json={'modelo': 'Manual 1', 'tipo': 'Condensador', 'patron': 'Cardioide'}).json
+        read = self.c.post(f"/api/microfonos/{mic['key']}/ficha?tipo=curva", data={'file': (io.BytesIO(pdf.getvalue()), 'manual.pdf')}).json
+        self.assertTrue(read['lectura']['ok'], read['lectura'])
+        self.assertTrue(read['curva'].endswith('.png') and read['archivo'].endswith('.pdf'))   # la imagen de la curva y el manual como ficha
+        self.assertEqual((read['ejes']['top'], read['ejes']['bottom']), (10.0, -20.0))
+        worst = max(abs(db - (shape(f) - shape(1000))) for f, db in read['puntos'])
+        self.assertLess(worst, 1.0)
+        moved = self.c.post(f"/api/microfonos/{mic['key']}/ejes", json={'f0': 20, 'f1': 20000, 'top': 20, 'bottom': -40}).json
+        self.assertGreater(max(db for _, db in moved['puntos']), max(db for _, db in read['puntos']))   # el doble de escala
+        self.assertEqual(self.c.post(f"/api/microfonos/{mic['key']}/ejes", json={'top': -5, 'bottom': 5}).status_code, 400)
+        # Ilegible: queda la imagen del usuario y se avisa
+        noise = io.BytesIO(); Image.effect_noise((500, 300), 100).convert('RGB').save(noise, 'PNG')
+        bad = self.c.post(f"/api/microfonos/{mic['key']}/ficha?tipo=curva", data={'file': (io.BytesIO(noise.getvalue()), 'borrosa.png')}).json
+        self.assertFalse(bad['lectura']['ok']); self.assertTrue(bad['curva'].endswith('.png')); self.assertFalse(bad['curva_auto'])
+        self.c.post(f"/api/microfonos/{mic['key']}/borrar", json={})
+
     def test_biblioteca_de_microfonos_con_ficha(self):
         self.assertEqual(self.c.post('/api/microfonos', json={'modelo': '', 'tipo': 'Cinta'}).status_code, 400)
         self.assertEqual(self.c.post('/api/microfonos', json={'modelo': 'x', 'ficha_url': 'javascript:alert(1)'}).status_code, 400)

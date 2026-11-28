@@ -54,6 +54,8 @@ TECHNIQUES = {
                        desc='Par dentro de la cola, sobre graves y agudos a 20-30 cm de las cuerdas, con la tapa abierta.'),
     'di': dict(nombre='Caja directa (DI)', mics=[dict(et='DI', dx=0, dy=0, ang=0)], patron='—',
                desc='Señal de línea del instrumento (bajo, teclado, guitarra) por caja directa. No lleva micrófono; phantom solo si la DI es activa.'),
+    'di_estereo': dict(nombre='Caja directa estéreo (DI L/R)', mics=[dict(et='L', dx=-6, dy=0, ang=0), dict(et='R', dx=6, dy=0, ang=0)], patron='—',
+                       desc='Dos canales de línea, izquierdo y derecho, para teclados, sintes, pistas o pedaleras estéreo. Cada lado va a una caja directa (o a una DI doble). No lleva micrófono.'),
 }
 # Micrófonos comunes: tipo, patrón y si necesita phantom. Las cintas pasivas NO llevan 48 V.
 MICS = {
@@ -75,13 +77,15 @@ MICS = {
 }
 ROOM_KINDS = ('Sala', 'Control', 'Aislación', 'Otro')
 EQUIP_KINDS = ('consola', 'pc', 'interfaz', 'patchbay', 'stagebox', 'auriculares', 'musico', 'cantante', 'guitarrista', 'bajista', 'tecladista',
+               'violinista', 'violista', 'chelista', 'contrabajista', 'trompetista', 'trombonista', 'saxofonista', 'flautista', 'clarinetista', 'percusionista',
                'bateria', 'piano', 'piano_vertical', 'teclado', 'amplificador', 'amp_bajo', 'monitor', 'monitor_piso', 'atril', 'silla', 'tarima', 'otro')
 EQUIP_LABELS = dict(consola='Consola', pc='Computadora', interfaz='Interfaz', patchbay='Patchbay', stagebox='Stagebox', auriculares='Auriculares',
                     musico='Músico', cantante='Cantante', guitarrista='Guitarrista', bajista='Bajista', tecladista='Tecladista',
+                    violinista='Violinista', violista='Violista', chelista='Violonchelista', contrabajista='Contrabajista', trompetista='Trompetista', trombonista='Trombonista', saxofonista='Saxofonista', flautista='Flautista', clarinetista='Clarinetista', percusionista='Percusionista',
                     bateria='Batería', piano='Piano de cola', piano_vertical='Piano vertical', teclado='Teclado', amplificador='Amplificador de guitarra',
                     amp_bajo='Amplificador de bajo', monitor='Monitores de estudio', monitor_piso='Monitor de piso', atril='Atril', silla='Silla', tarima='Tarima', otro='Otro')
 # Lo que se dibuja como ilustración vista desde arriba (músicos, instrumentos y muebles); el resto son equipos de la cadena de señal.
-STAGE_KINDS = ('musico', 'cantante', 'guitarrista', 'bajista', 'tecladista', 'bateria', 'piano', 'piano_vertical', 'teclado', 'amplificador', 'amp_bajo',
+STAGE_KINDS = ('musico', 'cantante', 'guitarrista', 'bajista', 'tecladista', 'violinista', 'violista', 'chelista', 'contrabajista', 'trompetista', 'trombonista', 'saxofonista', 'flautista', 'clarinetista', 'percusionista', 'bateria', 'piano', 'piano_vertical', 'teclado', 'amplificador', 'amp_bajo',
                'monitor_piso', 'atril', 'silla', 'tarima')
 CONN_KINDS = ('Señal', 'Línea', 'Auriculares', 'Digital', 'Alimentación')
 LIMITS = dict(salas=12, equipos=80, fuentes=128, mezclas=16, pistas_extra=16, conexiones=200)
@@ -299,7 +303,7 @@ def build_xlsx(plan, song_title):
         consola.put(3, c, h, 1)
     for i, s in enumerate(sources):
         r = 4 + i
-        for c, v in enumerate([s['canal'] or '', source_label(s), s['patchbay'] or '', s['mic'] or ('DI' if s['tecnica'] == 'di' else ''),
+        for c, v in enumerate([s['canal'] or '', source_label(s), s['patchbay'] or '', s['mic'] or ('DI' if s['tecnica'].startswith('di') else ''),
                                s['tipo'], 'Sí' if s['phantom'] else '—', '-'], 2):
             consola.put(r, c, v, 3 if c in (2, 4, 7, 8) else 5)
         for k, m in enumerate(mixes):
@@ -647,6 +651,9 @@ def register_recording_plan(app, connect, data_folder=None):
             previous = doc_get(db, MIC_KIND, key) or {}
             mic['archivo'] = previous.get('archivo', '')   # la ficha y la curva subidas se conservan al editar
             mic['curva'] = previous.get('curva', '')
+            for k in ('traza', 'marco', 'tam', 'ejes', 'curva_auto'):
+                if k in previous:
+                    mic[k] = previous[k]
             doc_put(db, MIC_KIND, key, mic)
         return jsonify(dict(mic, propio=True, key=key))
 
@@ -674,12 +681,51 @@ def register_recording_plan(app, connect, data_folder=None):
         if target.stat().st_size > 25 * 1024 * 1024:
             target.unlink()
             raise ValueError('La ficha supera los 25 MB.')
-        old = mic.get(field)
+        replaced = [mic.get(field)]
         mic[field] = target.name
+        reading = None
+        # La curva se vuelca sola: de la imagen o de las imágenes del PDF del manual. Si no se entiende, queda el archivo subido.
+        if field == 'curva' or not mic.get('puntos'):
+            from mic_curves import read_curve
+            reading, png = read_curve(target.read_bytes(), suffix == '.pdf')
+            if reading['ok']:
+                mic.update(puntos=reading['puntos'], traza=reading['traza'], marco=reading['marco'], tam=reading['tam'], ejes=reading['ejes'], curva_auto=True)
+                if png:   # del PDF se guarda la imagen donde estaba la curva, para verla y comparar
+                    image = mic_folder() / f"{key}-{uuid.uuid4().hex[:8]}.png"
+                    image.write_bytes(png)
+                    replaced.append(mic.get('curva') if field == 'archivo' else None)
+                    if field == 'curva' and not mic.get('archivo'):
+                        mic['archivo'] = target.name   # el manual en PDF queda como ficha
+                    elif field == 'curva':
+                        replaced.append(target.name)
+                    mic['curva'] = image.name
+            elif field == 'curva':
+                for k in ('traza', 'marco', 'tam', 'ejes'):
+                    mic.pop(k, None)
+                mic['curva_auto'] = False
         with connect() as db:
             doc_put(db, MIC_KIND, key, mic)
-        if old and old != target.name:
-            (mic_folder() / Path(old).name).unlink(missing_ok=True)   # la copia anterior era nuestra
+        for old in replaced:
+            if old and old not in (mic.get('archivo'), mic.get('curva')):
+                (mic_folder() / Path(old).name).unlink(missing_ok=True)   # la copia anterior era nuestra
+        return jsonify(dict(mic, propio=True, key=key, lectura=dict(ok=reading['ok'], mensaje=reading['mensaje']) if reading else None))
+
+    @app.post('/api/microfonos/<key>/ejes')
+    def mic_axes(key):
+        """El productor corrige la escala del gráfico: se recalculan los puntos desde la traza guardada."""
+        from mic_curves import points_from
+        with connect() as db:
+            mic = doc_get(db, MIC_KIND, key)
+        if not mic or not mic.get('traza'):
+            raise ValueError('Ese micrófono no tiene una curva leída de imagen.')
+        data = request.get_json() or {}
+        axes = dict(f0=num(data.get('f0'), 1, 100000, 20), f1=num(data.get('f1'), 1, 100000, 20000), top=num(data.get('top'), -100, 100, 10),
+                    bottom=num(data.get('bottom'), -100, 100, -20))
+        if axes['f0'] >= axes['f1'] or axes['top'] <= axes['bottom']:
+            raise ValueError('Revisá los ejes: la frecuencia inicial va antes que la final y el dB de arriba es mayor que el de abajo.')
+        mic.update(ejes=axes, puntos=points_from(mic['traza'], axes))
+        with connect() as db:
+            doc_put(db, MIC_KIND, key, mic)
         return jsonify(dict(mic, propio=True, key=key))
 
     @app.get('/api/microfonos/<key>/ficha')

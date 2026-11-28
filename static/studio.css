@@ -1449,3 +1449,14 @@ body.pl-folded .sidebar .pl-sub{display:none!important}
 #rpSvg .rp-stage .rp-handle{fill:var(--at-accent);cursor:nwse-resize}
 .rp-member-mics{display:flex;flex-direction:column;gap:4px;margin:6px 0}
 #rpSvg .rp-mic.is-sel circle:not(.rp-hit){stroke:var(--at-accent);stroke-width:3}
+#rpSvg .rp-ill-bow{stroke:#D8C9A8;stroke-width:1.2;stroke-linecap:round}
+#rpSvg .rp-ill-brass-line{stroke:#C9A54A;stroke-width:3;stroke-linecap:round;fill:none}
+#rpSvg .rp-ill-slide{fill:#C9A54A;fill-opacity:.4;stroke:#9C7C2C;stroke-width:1}
+#rpSvg .rp-ill-reed{stroke:#2A2A30;stroke-width:3.5;stroke-linecap:round}
+#rpSvg .rp-ill-reed-bell{fill:#2A2A30;stroke:#C9A54A;stroke-width:1}
+#rpSvg .rp-ill-wood-chair{fill:#4E3322;opacity:.7}
+.ml-overlay{width:100%;border-radius:6px;background:#fff}
+.ml-overlay .ml-frame{fill:none;stroke:#2FD8BF;stroke-width:2;stroke-dasharray:6 4}
+.ml-overlay .ml-trace{fill:none;stroke:#00B386;stroke-width:4;stroke-opacity:.85;stroke-linejoin:round}
+.ml-axes{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:6px;align-items:end}
+.ml-axes input{width:100%}

@@ -61,15 +61,17 @@ function mlDetail(m) {
           <small class="muted">${polar ? `${esc(polar)} teórico (rechazo en dB). En la práctica cambia con la frecuencia: mirá la ficha del fabricante.` : ''}</small></div>
         <div class="ml-box"><div class="section-head"><h3>Curva de respuesta</h3></div>
           ${m.puntos?.length ? mlCurveSvg(m.puntos) : ''}
-          ${curveFile ? (/\.pdf$/i.test(m.curva) ? `<a class="btn-link" href="${curveFile}" target="_blank" rel="noopener noreferrer">Ver la curva (PDF) ↗</a>` : `<img class="ml-curve-img" src="${curveFile}" alt="Curva de respuesta de ${esc(m.modelo)}">`) : ''}
-          ${!m.puntos?.length && !curveFile ? `<p class="muted">Todavía no tiene curva. Subí la imagen de la ficha o copiá los puntos (por ejemplo «50:-3, 1k:0, 6k:+4, 15k:-2») en «${m.propio ? 'Editar' : 'Completar'}».</p>` : ''}</div>
+          ${m.curva_auto && m.traza && curveFile ? mlOverlay(m, curveFile, key)
+            : curveFile ? (/\.pdf$/i.test(m.curva) ? `<a class="btn-link" href="${curveFile}" target="_blank" rel="noopener noreferrer">Ver la curva (PDF) ↗</a>` : `<img class="ml-curve-img" src="${curveFile}" alt="Curva de respuesta de ${esc(m.modelo)}">`) : ''}
+          ${m.curva && m.curva_auto === false ? '<p class="muted">No se pudo leer la curva automáticamente: queda tu archivo para consultarlo.</p>' : ''}
+          ${!m.puntos?.length && !curveFile ? `<p class="muted">Todavía no tiene curva. Subí la imagen o el PDF del manual (AudioTaller la lee sola) o copiá los puntos (por ejemplo «50:-3, 1k:0, 6k:+4, 15k:-2») en «${m.propio ? 'Editar' : 'Completar'}».</p>` : ''}</div>
       </div>
       <div class="ml-box"><div class="section-head"><h3>Ficha técnica</h3></div>
         <div class="row-tight ml-files">${m.ficha_url ? `<a class="btn-link" href="${esc(m.ficha_url)}" target="_blank" rel="noopener noreferrer">Ficha del fabricante ↗</a>` : ''}
           ${m.archivo ? `<a class="btn-link" href="/api/microfonos/${esc(key)}/ficha" target="_blank" rel="noopener noreferrer">Abrir la ficha guardada</a>` : ''}
           <a class="btn-link" href="${esc(rpMicSearchUrl(m.modelo))}" target="_blank" rel="noopener noreferrer">Buscar la ficha en la web ↗</a></div>
         <div class="row-tight"><label class="mk-btn ml-upload">${m.archivo ? 'Reemplazar ficha' : 'Asociar ficha (PDF o imagen)'}<input type="file" accept=".pdf,.png,.jpg,.jpeg,.webp" hidden onchange="mlUpload(${esc(JSON.stringify(m.modelo))},'ficha',this.files[0]).catch(report)"></label>
-          <label class="mk-btn ml-upload">${m.curva ? 'Reemplazar curva' : 'Asociar imagen de la curva'}<input type="file" accept=".png,.jpg,.jpeg,.webp,.pdf" hidden onchange="mlUpload(${esc(JSON.stringify(m.modelo))},'curva',this.files[0]).catch(report)"></label></div>
+          <label class="mk-btn ml-upload">${m.curva ? 'Reemplazar curva' : 'Subir curva (imagen o PDF del manual)'}<input type="file" accept=".png,.jpg,.jpeg,.webp,.pdf" hidden onchange="mlUpload(${esc(JSON.stringify(m.modelo))},'curva',this.files[0]).catch(report)"></label></div>
         <p class="muted">Las fichas se guardan como copia dentro de AudioTaller; el archivo que elegís no se mueve ni se modifica.</p></div>`;
 }
 function mlPolarSvg(pattern) {
@@ -120,15 +122,35 @@ async function mlUpload(model, kind, file) {
     let m = mlib.list.find(x => x.modelo === model);
     if (!m.propio) m = await api('/api/microfonos', body({...m}));   // un micrófono conocido pasa a tu biblioteca para guardarle la ficha
     const data = new FormData(); data.append('file', file);
+    notify(kind === 'curva' || /\.pdf$/i.test(file.name) ? 'Leyendo la curva…' : 'Guardando la ficha…');
     const response = await fetch(`/api/microfonos/${encodeURIComponent(m.key)}/ficha?tipo=${kind}`, {method: 'POST', body: data});
     const saved = await response.json();
     if (!response.ok) throw Error(saved.error || 'No se pudo guardar el archivo.');
     if (typeof rp !== 'undefined' && rp.cat) rp.cat.microfonos[saved.modelo] = saved;
     mlib.sel = saved.modelo; await openMicLibrary();
-    notify(kind === 'curva' ? 'Curva asociada.' : 'Ficha asociada.');
+    notify(saved.lectura ? saved.lectura.mensaje : kind === 'curva' ? 'Curva asociada.' : 'Ficha asociada.');
 }
 async function mlDelete(key) {
     if (!await appConfirm({title: 'Quitar micrófono', message: '¿Lo quitás de tu biblioteca?', detail: 'Se borran también la ficha y la curva que le asociaste en AudioTaller. Los planes que lo usan conservan el modelo escrito.', confirmLabel: 'Quitar', danger: true})) return;
     await api('/api/microfonos/' + encodeURIComponent(key) + '/borrar', body({}));
     mlib.sel = ''; await openMicLibrary();
+}
+
+// La imagen de la ficha con la curva leída encima (para verificar) y los ejes para corregir la escala.
+function mlOverlay(m, src, key) {
+    const [W, H] = m.tam || [1000, 600], [mx0, my0, mx1, my1] = m.marco || [0, 0, 1, 1], e = m.ejes || {};
+    const pts = m.traza.map(([xf, yf]) => `${((mx0 + xf * (mx1 - mx0)) * W).toFixed(1)},${((my0 + yf * (my1 - my0)) * H).toFixed(1)}`).join(' ');
+    return `<svg class="ml-overlay" viewBox="0 0 ${W} ${H}" role="img" aria-label="Imagen de la ficha con la curva leída"><image href="${src}" width="${W}" height="${H}"/>
+        <rect x="${mx0 * W}" y="${my0 * H}" width="${(mx1 - mx0) * W}" height="${(my1 - my0) * H}" class="ml-frame"/><polyline points="${pts}" class="ml-trace"/></svg>
+      <small class="muted">En verde, lo que leyó AudioTaller sobre tu imagen. Si la escala del gráfico es otra, corregila:</small>
+      <div class="ml-axes"><label class="fld">Hz desde<input id="mlF0" inputmode="decimal" value="${e.f0 ?? 20}"></label><label class="fld">Hz hasta<input id="mlF1" inputmode="decimal" value="${e.f1 ?? 20000}"></label>
+        <label class="fld">dB arriba<input id="mlTop" inputmode="decimal" value="${e.top ?? 10}"></label><label class="fld">dB abajo<input id="mlBottom" inputmode="decimal" value="${e.bottom ?? -20}"></label>
+        <button class="mk-btn" onclick="mlAxes(${esc(JSON.stringify(key))}).catch(report)">Recalcular</button></div>`;
+}
+async function mlAxes(key) {
+    const read = id => Number(String($(id).value).replace(',', '.'));
+    const saved = await api('/api/microfonos/' + encodeURIComponent(key) + '/ejes', body({f0: read('mlF0'), f1: read('mlF1'), top: read('mlTop'), bottom: read('mlBottom')}));
+    if (typeof rp !== 'undefined' && rp.cat) rp.cat.microfonos[saved.modelo] = saved;
+    mlib.sel = saved.modelo; await openMicLibrary();
+    notify('Curva recalculada con los ejes nuevos.');
 }
