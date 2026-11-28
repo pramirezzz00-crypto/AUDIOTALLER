@@ -20,6 +20,7 @@ function renderGlobalProjects() {
     const root = $('globalProjects');
     if (!root) return;
     if (prod.media === 'audiovisual' && typeof renderAvLibrary === 'function') return renderAvLibrary(root);
+    if (prod.media === 'masters' && typeof renderMasterCompare === 'function') return renderMasterCompare(root);
     const query = projectText(($('prodSearch')?.value || '').trim());
     const typed = prod.items.filter(item => prod.type === 'todo' || (prod.type === 'discos' ? item.tipo === 'disco' : item.tipo === 'cancion'));
     const searched = typed.filter(item => projectText([item.nombre, item.artista, item.formato, ...(item.canciones || []).map(s => s.titulo)].join(' ')).includes(query));
@@ -37,9 +38,7 @@ function renderGlobalProjects() {
     const nSongs = prod.items.reduce((n, i) => n + (i.canciones || []).length, 0);
     root.innerHTML = `
       <header class="mk-head"><h1>Producciones</h1><p class="muted">${countLabel(nDiscs, 'disco', 'discos')} · ${countLabel(nLoose, 'canción suelta', 'canciones sueltas')} · ${countLabel(nSongs, 'canción', 'canciones')} en total</p></header>
-      <div class="prod-bar"><div class="seg big" role="radiogroup" aria-label="Tipo de producción">
-            <button role="radio" aria-checked="${prod.media === 'audio'}" class="${prod.media === 'audio' ? 'is-on' : ''}" onclick="prod.media='audio';renderGlobalProjects()">Audio</button>
-            <button role="radio" aria-checked="${prod.media === 'audiovisual'}" class="${prod.media === 'audiovisual' ? 'is-on' : ''}" onclick="prod.media='audiovisual';renderGlobalProjects()">Audiovisual</button></div>
+      <div class="prod-bar">${prodMediaSeg()}
           <details class="menu"><summary class="menu-button btn-primary">+ Nueva producción ▾</summary><div class="menu-list">
             <button onclick="newGlobalProject('album').catch(report)">Disco</button>
             <button onclick="newGlobalProject('song').catch(report)">Canción suelta</button>

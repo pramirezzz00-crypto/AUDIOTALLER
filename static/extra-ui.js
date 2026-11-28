@@ -98,7 +98,7 @@ async function homeUpcoming() {
 async function renderAvLibrary(root) {
     av.list = await api('/api/audiovisual').catch(() => []);
     root.innerHTML = `<header class="prod-head"><div><div class="eyebrow">Biblioteca</div><h1>Producciones</h1></div>
-        <div class="row"><div class="seg"><button onclick="prod.media='audio';renderGlobalProjects()">Audio</button><button class="is-on">Audiovisual</button></div>
+        <div class="row"><div class="seg"><button onclick="prod.media='audio';renderGlobalProjects()">Audio</button><button class="is-on">Audiovisual</button><button onclick="prod.media='masters';renderGlobalProjects()">Comparar masters</button></div>
           <button class="btn-primary" onclick="newAvProject()">+ Nuevo audiovisual</button></div></header>
       <div class="prod-grid">${av.list.map(v => `<article class="prod-card"><div class="prod-cover av-cover" onclick="openAv('${v.id}')">▶<span class="prod-state" style="--c:#5AA7FF">${esc(v.estado)}</span></div>
         <button class="prod-copy" onclick="openAv('${v.id}')"><strong>${esc(v.nombre)}</strong><span class="muted">${esc(v.plantilla)} · ${esc({cancion: 'desde canción', independiente: 'independiente', audio_desde_video: 'el audio nace del video'}[v.origen])}</span></button>
