@@ -17,7 +17,7 @@ from flask import jsonify, request, send_file
 
 from management import required_row
 from metadata_export import pdf_text, render_pdf, text_width
-from redesign import doc_get, doc_put
+from redesign import doc_get, doc_list, doc_put
 
 KIND = 'plan_grabacion'
 CANVAS = (1000, 620)
@@ -74,10 +74,17 @@ MICS = {
     'SONTRONICS STC-2': ('Condensador', 'Cardioide', True), 'WARM AUDIO WA-87': ('Condensador', 'Multipatrón', True), 'DPA 4099': ('Condensador', 'Supercardioide', True),
 }
 ROOM_KINDS = ('Sala', 'Control', 'Aislación', 'Otro')
-EQUIP_KINDS = ('consola', 'pc', 'interfaz', 'patchbay', 'stagebox', 'auriculares', 'musico', 'bateria', 'piano', 'amplificador', 'monitor', 'otro')
+EQUIP_KINDS = ('consola', 'pc', 'interfaz', 'patchbay', 'stagebox', 'auriculares', 'musico', 'cantante', 'guitarrista', 'bajista', 'tecladista',
+               'bateria', 'piano', 'piano_vertical', 'teclado', 'amplificador', 'amp_bajo', 'monitor', 'monitor_piso', 'atril', 'silla', 'tarima', 'otro')
 EQUIP_LABELS = dict(consola='Consola', pc='Computadora', interfaz='Interfaz', patchbay='Patchbay', stagebox='Stagebox', auriculares='Auriculares',
-                    musico='Músico', bateria='Batería', piano='Piano', amplificador='Amplificador', monitor='Monitores', otro='Otro')
-LIMITS = dict(salas=12, equipos=80, fuentes=128, mezclas=16, pistas_extra=16)
+                    musico='Músico', cantante='Cantante', guitarrista='Guitarrista', bajista='Bajista', tecladista='Tecladista',
+                    bateria='Batería', piano='Piano de cola', piano_vertical='Piano vertical', teclado='Teclado', amplificador='Amplificador de guitarra',
+                    amp_bajo='Amplificador de bajo', monitor='Monitores de estudio', monitor_piso='Monitor de piso', atril='Atril', silla='Silla', tarima='Tarima', otro='Otro')
+# Lo que se dibuja como ilustración vista desde arriba (músicos, instrumentos y muebles); el resto son equipos de la cadena de señal.
+STAGE_KINDS = ('musico', 'cantante', 'guitarrista', 'bajista', 'tecladista', 'bateria', 'piano', 'piano_vertical', 'teclado', 'amplificador', 'amp_bajo',
+               'monitor_piso', 'atril', 'silla', 'tarima')
+CONN_KINDS = ('Señal', 'Línea', 'Auriculares', 'Digital', 'Alimentación')
+LIMITS = dict(salas=12, equipos=80, fuentes=128, mezclas=16, pistas_extra=16, conexiones=200)
 
 
 def clip(value, size=120):
@@ -109,7 +116,8 @@ def clean_plan(data):
     room_ids = {r['id'] for r in rooms}
     gear = [dict(id=ident(e.get('id')), tipo=e.get('tipo') if e.get('tipo') in EQUIP_KINDS else 'otro', nombre=clip(e.get('nombre'), 60),
                  x=num(e.get('x'), 0, CANVAS[0], 100), y=num(e.get('y'), 0, CANVAS[1], 100), sala=e.get('sala') if e.get('sala') in room_ids else '',
-                 entradas=clip(e.get('entradas'), 40), salida=clip(e.get('salida'), 40)) for e in items('equipos')]
+                 entradas=clip(e.get('entradas'), 40), salida=clip(e.get('salida'), 40), rot=num(e.get('rot'), -360, 360, 0),
+                 mezcla=clip(e.get('mezcla'), 40)) for e in items('equipos')]
     sources = []
     for s in items('fuentes'):
         tech = s.get('tecnica') if s.get('tecnica') in TECHNIQUES else 'puntual'
@@ -123,10 +131,19 @@ def clean_plan(data):
                   envios=[x for x in (m.get('envios') if isinstance(m.get('envios'), list) else []) if x in source_ids or x in ('click', 'guia')][:160])
              for m in items('mezclas')]
     extras = [dict(nombre=clip(t.get('nombre'), 40), salida=clip(t.get('salida'), 30)) for t in items('pistas_extra') if clip(t.get('nombre'), 40)]
+    mix_ids = {m['id'] for m in mixes}
+    for e in gear:
+        if e['mezcla'] not in mix_ids:
+            e['mezcla'] = ''
+    # Conexiones hechas a mano: de un micrófono o equipo a otro equipo (patchbay, consola, auriculares…).
+    gear_ids, ends = {e['id'] for e in gear}, {e['id'] for e in gear} | source_ids
+    links = [dict(id=ident(c.get('id')), desde=c.get('desde'), hasta=c.get('hasta'), tipo=c.get('tipo') if c.get('tipo') in CONN_KINDS else 'Señal',
+                  punto=clip(c.get('punto'), 24), nota=clip(c.get('nota'), 80))
+             for c in items('conexiones') if c.get('desde') in ends and c.get('hasta') in gear_ids and c.get('desde') != c.get('hasta')]
     return dict(version=1, titulo=clip(data.get('titulo'), 120), fecha=clip(data.get('fecha'), 20), estudio=clip(data.get('estudio'), 120),
                 frecuencia=int(num(data.get('frecuencia'), 44100, 192000, 48000)), bits=int(num(data.get('bits'), 16, 32, 24)),
                 modo='overdubs' if data.get('modo') == 'overdubs' else 'simultanea', tempo=num(data.get('tempo'), 20, 400, 120),
-                notas=clip(data.get('notas'), 3000), salas=rooms, equipos=gear, fuentes=sources, mezclas=mixes, pistas_extra=extras)
+                notas=clip(data.get('notas'), 3000), salas=rooms, equipos=gear, fuentes=sources, mezclas=mixes, pistas_extra=extras, conexiones=links)
 
 
 def ordered_sources(plan):
@@ -153,18 +170,47 @@ def phantom_warnings(plan):
 
 
 def connections(plan):
-    """Cada micrófono va al patchbay o stagebox de su sala; si no hay, directo a la consola (o la interfaz)."""
+    """Cada micrófono va al patchbay o stagebox de su sala; si no hay, directo a la consola (o la interfaz).
+    Lo que el productor conectó a mano manda: ese micrófono o equipo ya no lleva el cable automático."""
     gear = plan['equipos']
+    manual = plan.get('conexiones', [])
+    wired = {c['desde'] for c in manual}
     hub = next((e for e in gear if e['tipo'] == 'consola'), None) or next((e for e in gear if e['tipo'] == 'interfaz'), None)
     lines = []
     for s in plan['fuentes']:
+        if s['id'] in wired:
+            continue
         patch = next((e for e in gear if e['tipo'] in ('patchbay', 'stagebox') and e['sala'] and e['sala'] == s['sala']), None)
         target = patch or hub
         if target:
             lines.append((s, target))
-    trunks = [(e, hub) for e in gear if hub and e['tipo'] in ('patchbay', 'stagebox') and any(t is e for _, t in lines)]
+    manual_targets = {c['hasta'] for c in manual}
+    trunks = [(e, hub) for e in gear if hub and e is not hub and e['tipo'] in ('patchbay', 'stagebox') and e['id'] not in wired
+              and (any(t is e for _, t in lines) or e['id'] in manual_targets)]
     pc = next((e for e in gear if e['tipo'] == 'pc'), None)
-    return lines, trunks, (hub, pc) if hub and pc else None
+    pc_link = (hub, pc) if hub and pc and hub['id'] not in wired else None
+    return lines, trunks, pc_link
+
+
+def manual_links(plan):
+    by_id = {x['id']: x for x in plan['equipos'] + plan['fuentes']}
+    return [(by_id[c['desde']], by_id[c['hasta']], c) for c in plan.get('conexiones', []) if c['desde'] in by_id and c['hasta'] in by_id]
+
+
+def all_links(plan):
+    """Todas las conexiones para la hoja «Conexiones»: las automáticas y las hechas a mano."""
+    name = lambda x: source_label(x) + (f" ({x['mic']})" if x.get('mic') else '') if 'fuente' in x else (x['nombre'] or EQUIP_LABELS[x['tipo']])
+    lines, trunks, pc_link = connections(plan)
+    rows = [(name(s), name(t), 'Señal', s['patchbay'] or '', 'Automática', '') for s, t in lines]
+    rows += [(name(a), name(b), 'Línea', '', 'Automática', '') for a, b in trunks]
+    if pc_link:
+        rows.append((name(pc_link[0]), name(pc_link[1]), 'Digital', '', 'Automática', ''))
+    manual_hp = {c['hasta'] for c in plan.get('conexiones', [])}
+    hub = pc_link[0] if pc_link else next((e for e in plan['equipos'] if e['tipo'] in ('consola', 'interfaz')), None)
+    if hub:
+        rows += [(name(hub), name(e), 'Auriculares', e['salida'], 'Automática', '') for e in plan['equipos'] if e['tipo'] == 'auriculares' and e['id'] not in manual_hp]
+    rows += [(name(a), name(b), c['tipo'], c['punto'], 'Manual', c['nota']) for a, b, c in manual_links(plan)]
+    return rows
 
 
 # ── Excel (.xlsx sin dependencias) ──
@@ -321,22 +367,31 @@ def build_xlsx(plan, song_title):
                 rider.put(r, c, v, 3 if c in (2, 6) else 5)
             r += 1
         r += 1
+    # Hoja 4 · Conexiones (automáticas y a mano), para armar el estudio cable por cable
+    wiring = Sheet('Conexiones', [30, 30, 13, 14, 12, 34])
+    wiring.put(1, 1, f'04. CONEXIONES · {song_title}', 2)
+    for c, h in enumerate(['Desde', 'Hacia', 'Tipo', 'Punto / bus', 'Origen', 'Nota'], 1):
+        wiring.put(2, c, h, 1)
+    for i, row in enumerate(all_links(plan)):
+        for c, v in enumerate(row, 1):
+            wiring.put(3 + i, c, v, 3 if c in (3, 4, 5) else 5)
+    sheets = (consola, daw, rider, wiring)
     files = {'[Content_Types].xml': '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
              '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>'
              '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
              '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'
-             + ''.join(f'<Override PartName="/xl/worksheets/sheet{i}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>' for i in (1, 2, 3))
+             + ''.join(f'<Override PartName="/xl/worksheets/sheet{i}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>' for i in range(1, len(sheets) + 1))
              + '</Types>',
              '_rels/.rels': '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
              '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>',
              'xl/workbook.xml': '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" '
              'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>'
-             + ''.join(f'<sheet name={quoteattr(sh.name)} sheetId="{i}" r:id="rId{i}"/>' for i, sh in enumerate((consola, daw, rider), 1)) + '</sheets></workbook>',
+             + ''.join(f'<sheet name={quoteattr(sh.name)} sheetId="{i}" r:id="rId{i}"/>' for i, sh in enumerate(sheets, 1)) + '</sheets></workbook>',
              'xl/_rels/workbook.xml.rels': '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
-             + ''.join(f'<Relationship Id="rId{i}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet{i}.xml"/>' for i in (1, 2, 3))
-             + '<Relationship Id="rId4" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>',
+             + ''.join(f'<Relationship Id="rId{i}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet{i}.xml"/>' for i in range(1, len(sheets) + 1))
+             + f'<Relationship Id="rId{len(sheets) + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>',
              'xl/styles.xml': STYLES}
-    for i, sh in enumerate((consola, daw, rider), 1):
+    for i, sh in enumerate(sheets, 1):
         files[f'xl/worksheets/sheet{i}.xml'] = sh.xml()
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, 'w', zipfile.ZIP_DEFLATED) as package:
@@ -377,9 +432,13 @@ def plan_drawing(plan, width):
     if pc_link:
         cable((pc_link[0]['x'], pc_link[0]['y']), (pc_link[1]['x'], pc_link[1]['y']), (0.1, 0.1, 0.1))
     hub = pc_link[0] if pc_link else next((e for e in plan['equipos'] if e['tipo'] in ('consola', 'interfaz')), None)
+    manual_hp = {c['hasta'] for c in plan.get('conexiones', [])}
     for e in plan['equipos']:
-        if e['tipo'] == 'auriculares' and hub:
+        if e['tipo'] == 'auriculares' and hub and e['id'] not in manual_hp:
             cable((hub['x'], hub['y']), (e['x'], e['y']), (0.55, 0.36, 0.85), '[2 2] 0 d')
+    for a, b, c in manual_links(plan):
+        color = (0.55, 0.36, 0.85) if c['tipo'] == 'Auriculares' else (0.1, 0.45, 0.4)
+        cable((a['x'], a['y']), (b['x'], b['y']), color)
     for e in plan['equipos']:
         label = e['nombre'] or EQUIP_LABELS[e['tipo']]
         w = max(34, text_width(label, 6.5) + 8)
@@ -516,7 +575,26 @@ def safe_name(value):
     return re.sub(r'[<>:"/\\|?*]+', '', value).strip() or 'Plan'
 
 
-def register_recording_plan(app, connect):
+MIC_KIND = 'microfono'
+MIC_FILES = ('.pdf', '.png', '.jpg', '.jpeg', '.webp')
+
+
+def mic_key(model):
+    return re.sub(r'[^A-Z0-9]+', '-', clip(model, 60).upper()).strip('-')[:60]
+
+
+def clean_mic(data):
+    model = clip(data.get('modelo'), 60).upper()
+    if not model:
+        raise ValueError('Escribí el modelo del micrófono.')
+    link = clip(data.get('ficha_url'), 400)
+    if link and not re.match(r'https?://', link):
+        raise ValueError('El enlace de la ficha tiene que empezar con http:// o https://.')
+    return dict(modelo=model, tipo=clip(data.get('tipo'), 30), patron=clip(data.get('patron'), 30), phantom=bool(data.get('phantom')),
+                ficha_url=link, caracteristicas=clip(data.get('caracteristicas'), 300), notas=clip(data.get('notas'), 600))
+
+
+def register_recording_plan(app, connect, data_folder=None):
     def song_and_plan(sid):
         with connect() as db:
             song = dict(required_row(db, 'canciones', sid))
@@ -524,10 +602,81 @@ def register_recording_plan(app, connect):
             plan = doc_get(db, KIND, sid)
         return song, (artist['nombre'] if artist else ''), clean_plan(plan) if plan else None
 
+    def own_mics():
+        with connect() as db:
+            return {v['modelo']: dict(v, propio=True, key=k) for k, v in doc_list(db, MIC_KIND).items() if isinstance(v, dict) and v.get('modelo')}
+
     @app.get('/api/plan-grabacion/catalogo')
     def rp_catalog():
-        return jsonify(tecnicas=TECHNIQUES, microfonos={k: dict(tipo=v[0], patron=v[1], phantom=v[2]) for k, v in MICS.items()},
-                       equipos=EQUIP_LABELS, salas=ROOM_KINDS, lienzo=CANVAS)
+        mics = {k: dict(tipo=v[0], patron=v[1], phantom=v[2]) for k, v in MICS.items()}
+        mics.update(own_mics())   # los del productor completan o corrigen los conocidos
+        return jsonify(tecnicas=TECHNIQUES, microfonos=mics, equipos=EQUIP_LABELS, escenario=STAGE_KINDS, conexiones=CONN_KINDS,
+                       salas=ROOM_KINDS, lienzo=CANVAS)
+
+    @app.get('/api/microfonos')
+    def mic_list():
+        mine = own_mics()
+        builtin = [dict(modelo=k, tipo=v[0], patron=v[1], phantom=v[2], propio=False) for k, v in MICS.items() if k not in mine]
+        return jsonify(sorted(list(mine.values()) + builtin, key=lambda m: m['modelo']))
+
+    @app.post('/api/microfonos')
+    def mic_save():
+        mic = clean_mic(request.get_json() or {})
+        key = mic_key(mic['modelo'])
+        with connect() as db:
+            previous = doc_get(db, MIC_KIND, key) or {}
+            mic['archivo'] = previous.get('archivo', '')   # la ficha subida se conserva al editar
+            doc_put(db, MIC_KIND, key, mic)
+        return jsonify(dict(mic, propio=True, key=key))
+
+    def mic_folder():
+        if not data_folder:
+            raise ValueError('No hay carpeta de datos para guardar fichas.')
+        folder = Path(data_folder()) / 'Microfonos'
+        folder.mkdir(parents=True, exist_ok=True)
+        return folder
+
+    @app.post('/api/microfonos/<key>/ficha')
+    def mic_upload(key):
+        with connect() as db:
+            mic = doc_get(db, MIC_KIND, key)
+        if not mic:
+            raise ValueError('Primero guardá el micrófono.')
+        upload = request.files.get('file')
+        suffix = Path(upload.filename or '').suffix.lower() if upload else ''
+        if not upload or suffix not in MIC_FILES:
+            raise ValueError('Subí la ficha o la curva en PDF, PNG, JPG o WEBP.')
+        # Es una copia nueva dentro de AudioTaller: el archivo elegido por el productor no se toca.
+        target = mic_folder() / f"{key}-{uuid.uuid4().hex[:8]}{suffix}"
+        upload.save(target)
+        if target.stat().st_size > 25 * 1024 * 1024:
+            target.unlink()
+            raise ValueError('La ficha supera los 25 MB.')
+        old = mic.get('archivo')
+        mic['archivo'] = target.name
+        with connect() as db:
+            doc_put(db, MIC_KIND, key, mic)
+        if old and old != target.name:
+            (mic_folder() / Path(old).name).unlink(missing_ok=True)   # la copia anterior era nuestra
+        return jsonify(dict(mic, propio=True, key=key))
+
+    @app.get('/api/microfonos/<key>/ficha')
+    def mic_file(key):
+        with connect() as db:
+            mic = doc_get(db, MIC_KIND, key)
+        if not mic or not mic.get('archivo'):
+            raise ValueError('Ese micrófono no tiene ficha subida.')
+        return send_file(mic_folder() / Path(mic['archivo']).name, conditional=True)
+
+    @app.post('/api/microfonos/<key>/borrar')
+    def mic_delete(key):
+        with connect() as db:
+            mic = doc_get(db, MIC_KIND, key)
+            if mic:
+                db.execute('DELETE FROM rediseno_datos WHERE tipo=? AND id=?', (MIC_KIND, key))
+        if mic and mic.get('archivo') and data_folder:
+            (mic_folder() / Path(mic['archivo']).name).unlink(missing_ok=True)
+        return jsonify(ok=True)
 
     @app.get('/api/plan-grabacion/<sid>')
     def rp_get(sid):

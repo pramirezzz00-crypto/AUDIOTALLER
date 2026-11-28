@@ -1,0 +1,270 @@
+// Plan de grabación · herramientas: escenario ilustrado (vista desde arriba), pares estéreo que se mueven juntos,
+// distancia de los pares espaciados, conexiones hechas a mano, biblioteca de micrófonos propios y fichas/rider.
+// Usa el estado `rp` y las funciones de recording-plan.js (se carga después).
+
+// ── Escenario: dibujos propios, simples, vistos desde arriba. El frente (hacia donde mira el músico) es arriba. ──
+const RP_STAGE_SIZE = {bateria: 56, piano: 62, tarima: 44, tecladista: 34, piano_vertical: 26, amp_bajo: 26};
+const rpStageSize = kind => RP_STAGE_SIZE[kind] || 22;
+function rpPerson(x = 0, y = 0) {
+    return `<ellipse cx="${x}" cy="${y}" rx="17" ry="8" class="rp-ill-body"/><circle cx="${x}" cy="${y}" r="7.5" class="rp-ill-head"/>`;
+}
+function rpStageIcon(kind) {
+    const drum = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}" class="rp-ill-drum"/><circle cx="${x}" cy="${y}" r="${r - 2.5}" class="rp-ill-head-drum"/>`;
+    const cymbal = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}" class="rp-ill-metal"/><circle cx="${x}" cy="${y}" r="2" class="rp-ill-line"/>`;
+    const keys = (x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" class="rp-ill-keys"/>` +
+        Array.from({length: Math.floor(w / 6)}, (_, i) => `<line x1="${x + 6 + i * 6}" y1="${y}" x2="${x + 6 + i * 6}" y2="${y + h}" class="rp-ill-line"/>`).join('');
+    switch (kind) {
+        case 'bateria': return `<rect x="-15" y="-26" width="30" height="22" rx="4" class="rp-ill-drum"/>${drum(-11, -36, 8)}${drum(11, -36, 8)}${drum(32, 6, 12)}${drum(-22, 6, 10)}
+            ${cymbal(-42, -6, 12)}${cymbal(-34, -40, 15)}${cymbal(40, -28, 17)}<circle cx="0" cy="22" r="8" class="rp-ill-wood"/>${rpPerson(0, 26)}`;
+        case 'piano': return `<path d="M-40 34 L40 34 L40 -8 C40 -44 14 -62 -8 -62 L-40 -62 Z" class="rp-ill-wood"/><path d="M-34 26 L34 26 L34 -8 C34 -38 12 -54 -8 -54 L-34 -54 Z" class="rp-ill-inner"/>
+            ${keys(-40, 34, 80, 9)}<rect x="-16" y="48" width="32" height="9" rx="2" class="rp-ill-wood"/>`;
+        case 'piano_vertical': return `<rect x="-40" y="-16" width="80" height="22" rx="2" class="rp-ill-wood"/>${keys(-38, 6, 76, 7)}<rect x="-15" y="18" width="30" height="8" rx="2" class="rp-ill-wood"/>`;
+        case 'teclado': return `<line x1="-36" y1="-10" x2="36" y2="10" class="rp-ill-stand"/><line x1="-36" y1="10" x2="36" y2="-10" class="rp-ill-stand"/>${keys(-44, -7, 88, 14)}`;
+        case 'tecladista': return `<line x1="-36" y1="-22" x2="36" y2="-6" class="rp-ill-stand"/><line x1="-36" y1="-6" x2="36" y2="-22" class="rp-ill-stand"/>${keys(-44, -21, 88, 14)}${rpPerson(0, 10)}`;
+        case 'amplificador': return `<rect x="-22" y="-13" width="44" height="26" rx="3" class="rp-ill-amp"/><rect x="-19" y="-13" width="38" height="6" rx="1" class="rp-ill-grille"/><text x="0" y="8" text-anchor="middle" class="rp-ill-text">GTR</text>`;
+        case 'amp_bajo': return `<rect x="-24" y="-22" width="48" height="44" rx="3" class="rp-ill-amp"/><rect x="-21" y="-22" width="42" height="7" rx="1" class="rp-ill-grille"/><text x="0" y="10" text-anchor="middle" class="rp-ill-text">BASS</text>`;
+        case 'monitor_piso': return `<path d="M-20 -9 L20 -9 L14 10 L-14 10 Z" class="rp-ill-amp"/><line x1="-16" y1="-6" x2="16" y2="-6" class="rp-ill-grille-line"/>`;
+        case 'cantante': return `${rpPerson()}<line x1="0" y1="-24" x2="0" y2="-11" class="rp-ill-stand"/><circle cx="0" cy="-25" r="3.5" class="rp-ill-metal"/>`;
+        case 'guitarrista': return `${rpPerson()}<line x1="-30" y1="-14" x2="2" y2="-9" class="rp-ill-neck"/><ellipse cx="8" cy="-8" rx="10" ry="7" class="rp-ill-wood"/><circle cx="8" cy="-8" r="2.4" class="rp-ill-line"/>`;
+        case 'bajista': return `${rpPerson()}<line x1="-38" y1="-15" x2="2" y2="-9" class="rp-ill-neck"/><ellipse cx="9" cy="-8" rx="11" ry="7.5" class="rp-ill-wood"/>`;
+        case 'atril': return `<rect x="-15" y="-3" width="30" height="5" rx="1" class="rp-ill-amp"/><circle cx="0" cy="6" r="2.5" class="rp-ill-stand-dot"/>`;
+        case 'silla': return `<rect x="-10" y="-9" width="20" height="20" rx="4" class="rp-ill-wood"/><rect x="-10" y="9" width="20" height="4" rx="2" class="rp-ill-amp"/>`;
+        case 'tarima': return `<rect x="-60" y="-40" width="120" height="80" rx="4" class="rp-ill-riser"/>`;
+        default: return rpPerson();
+    }
+}
+
+// ── Pares estéreo ──
+const rpGroupKey = s => s.grupo || `${s.fuente}|${s.tecnica}|${s.sala}`;
+const rpGroup = s => rp.plan.fuentes.filter(x => rpGroupKey(x) === rpGroupKey(s));
+const rpDistanceCm = (a, b) => Math.round(Math.hypot(a.x - b.x, a.y - b.y) * RP_CM);
+function rpSnapCoincident() {
+    // Planes viejos dibujaban XY/M-S con las cápsulas separadas para que se vieran: ahora van en el mismo punto.
+    const done = new Set();
+    for (const s of rp.plan.fuentes) {
+        if (!RP_COINCIDENT.has(s.tecnica) || done.has(rpGroupKey(s))) continue;
+        done.add(rpGroupKey(s));
+        const members = rpGroup(s);
+        if (members.length > 1 && members.every(m => Math.hypot(m.x - s.x, m.y - s.y) < 70)) members.forEach(m => { m.x = s.x; m.y = s.y; });
+    }
+}
+function rpGroupAngle(members) { return members.reduce((sum, m) => sum + m.ang, 0) / members.length; }
+function rpRotateGroup(id, value) {
+    const members = rpGroup(rpSource(id)), delta = value - rpGroupAngle(members);
+    const cx = members.reduce((s, m) => s + m.x, 0) / members.length, cy = members.reduce((s, m) => s + m.y, 0) / members.length;
+    const a = delta * Math.PI / 180, cos = Math.cos(a), sin = Math.sin(a);
+    members.forEach(m => {
+        const dx = m.x - cx, dy = m.y - cy;
+        m.x = Math.round((cx + dx * cos - dy * sin) * 10) / 10; m.y = Math.round((cy + dx * sin + dy * cos) * 10) / 10;
+        m.ang = Math.round(m.ang + delta);
+    });
+    rpPaintSvg();
+}
+function rpRemoveGroup(id) {
+    const ids = new Set(rpGroup(rpSource(id)).map(m => m.id));
+    rp.plan.fuentes = rp.plan.fuentes.filter(s => !ids.has(s.id));
+    rp.plan.mezclas.forEach(m => { m.envios = m.envios.filter(x => !ids.has(x)); });
+    rp.plan.conexiones = rp.plan.conexiones.filter(c => !ids.has(c.desde));
+    rp.sel = null; rpChanged();
+}
+function rpSpacedPairs() {
+    const seen = new Set(), pairs = [];
+    for (const s of rp.plan.fuentes) {
+        if (!RP_SPACED_MIN[s.tecnica] || seen.has(rpGroupKey(s))) continue;
+        seen.add(rpGroupKey(s));
+        const members = rpGroup(s);
+        if (members.length > 1) pairs.push([members[0], members[1], RP_SPACED_MIN[s.tecnica]]);
+    }
+    return pairs;
+}
+function rpSpacedDims() {
+    return rpSpacedPairs().map(([a, b, min]) => {
+        const cm = rpDistanceCm(a, b), bad = cm < min;
+        return `<g class="rp-dim${bad ? ' is-bad' : ''}"><line x1="${a.x}" y1="${a.y + 30}" x2="${b.x}" y2="${b.y + 30}"/><line x1="${a.x}" y1="${a.y + 24}" x2="${a.x}" y2="${a.y + 36}"/><line x1="${b.x}" y1="${b.y + 24}" x2="${b.x}" y2="${b.y + 36}"/>
+          <text x="${(a.x + b.x) / 2}" y="${(a.y + b.y) / 2 + 44}" text-anchor="middle">${cm} cm${bad ? ` · mín. ${min}` : ''}</text></g>`;
+    }).join('');
+}
+function rpSpacingWarnings() {
+    return rpSpacedPairs().filter(([a, b, min]) => rpDistanceCm(a, b) < min)
+        .map(([a, b, min]) => `${a.fuente || 'Par'} (${rpTech(a.tecnica).nombre}): las cápsulas están a ${rpDistanceCm(a, b)} cm. Separalas al menos ${min} cm (regla 3:1).`);
+}
+
+// ── Conexiones a mano ──
+const rpName = x => !x ? '—' : 'fuente' in x ? `${x.canal ? x.canal + ' · ' : ''}${rpLabel(x)}${x.mic ? ' (' + x.mic + ')' : ''}` : x.nombre || rp.cat.equipos[x.tipo];
+function rpToggleLink() { rp.linking = rp.linking ? null : {from: null}; rp.sel = null; paintRecPlan(); }
+function rpLinkPick(target) {
+    const kind = target?.dataset.kind, id = target?.dataset.id;
+    if (!rp.linking.from) {
+        if (kind !== 'fuente' && kind !== 'equipo') return;
+        if (kind === 'equipo' && rpIsStage(rpGear(id))) { notify('Conectá micrófonos y equipos: los músicos e instrumentos son solo dibujo.'); return; }
+        rp.linking.from = id; paintRecPlan(); return;
+    }
+    if (kind !== 'equipo' || id === rp.linking.from || rpIsStage(rpGear(id))) { notify('Tocá el equipo de destino: patchbay, stagebox, consola, interfaz, computadora o auriculares.'); return; }
+    const link = rpAddLink(rp.linking.from, id);
+    rp.linking = null; rp.sel = {kind: 'conexion', id: link.id}; rpChanged();
+}
+function rpAddLink(from, to) {
+    const a = rpThing(from), b = rpGear(to);
+    // Un micrófono va a un solo lugar: la conexión nueva reemplaza a la anterior.
+    if ('fuente' in a) rp.plan.conexiones = rp.plan.conexiones.filter(c => c.desde !== from);
+    const same = rp.plan.conexiones.find(c => c.desde === from && c.hasta === to);
+    if (same) return same;
+    const tipo = 'fuente' in a ? 'Señal' : b.tipo === 'auriculares' ? 'Auriculares' : b.tipo === 'pc' ? 'Digital' : 'Línea';
+    const link = {id: rpId(), desde: from, hasta: to, tipo, punto: 'fuente' in a ? (['patchbay', 'stagebox'].includes(b.tipo) ? a.patchbay || '' : a.preamp || '') : b.tipo === 'auriculares' ? b.salida || '' : '', nota: ''};
+    rp.plan.conexiones.push(link);
+    return link;
+}
+function rpSetLink(id, field, value) {
+    const c = rp.plan.conexiones.find(x => x.id === id); if (!c) return;
+    c[field] = value;
+    if (field === 'hasta' || field === 'punto') {
+        const a = rpThing(c.desde), b = rpGear(c.hasta);
+        // El punto de la conexión completa la planilla: patch del micrófono, entrada del preamp o bus de auriculares.
+        if (a && b && 'fuente' in a && ['patchbay', 'stagebox'].includes(b.tipo)) a.patchbay = c.punto;
+        else if (a && b && 'fuente' in a) a.preamp = c.punto;
+        if (b?.tipo === 'auriculares') return rpSetPhonesBus(b.id, c.punto);
+    }
+    rpChanged();
+}
+function rpSetPhonesBus(gearId, bus) {
+    const g = rpGear(gearId); if (!g) return;
+    g.salida = bus || '';
+    // El bus de los auriculares pasa a su mezcla: Excel (hoja DAW) y la sesión de REAPER usan esa salida.
+    const mix = rp.plan.mezclas.find(m => m.id === g.mezcla);
+    if (mix && bus) mix.salida = bus;
+    rp.plan.conexiones.filter(c => c.hasta === gearId).forEach(c => { c.punto = g.salida; });
+    rpChanged();
+}
+function rpLinkInspector(id) {
+    const c = rp.plan.conexiones.find(x => x.id === id); if (!c) return '';
+    const a = rpThing(c.desde), b = rpGear(c.hasta);
+    const pointLabel = b?.tipo === 'auriculares' ? 'Bus o salida de auriculares' : ['patchbay', 'stagebox'].includes(b?.tipo) ? 'Punto del patchbay' : b?.tipo === 'pc' ? 'Puerto' : 'Entrada / canal';
+    return `<span class="insp-kicker">Conexión a mano</span><h3 class="rp-insp-title">${esc(rpName(a))} → ${esc(rpName(b))}</h3>
+      ${rpField('Hacia', `<select onchange="rpSetLink('${c.id}','hasta',this.value)">${rp.plan.equipos.filter(e => !rpIsStage(e) && e.id !== c.desde).map(e => `<option value="${e.id}" ${e.id === c.hasta ? 'selected' : ''}>${esc(rpName(e))}</option>`).join('')}</select>`)}
+      ${rpField('Tipo', `<select onchange="rpSetLink('${c.id}','tipo',this.value)">${(rp.cat.conexiones || ['Señal']).map(k => `<option ${k === c.tipo ? 'selected' : ''}>${k}</option>`).join('')}</select>`)}
+      ${rpField(pointLabel, `<input value="${esc(c.punto)}" placeholder="${b?.tipo === 'auriculares' ? 'Bus 3 y 4' : 'Ej.: 12'}" onchange="rpSetLink('${c.id}','punto',this.value)">`)}
+      ${rpField('Nota', `<input value="${esc(c.nota)}" placeholder="Ej.: cable largo de 10 m" onchange="rpSetLink('${c.id}','nota',this.value)">`)}
+      <p class="insp-help">Lo que conectás a mano reemplaza al cable automático y pasa a la hoja «Conexiones» del Excel.${b?.tipo === 'auriculares' ? ' El bus pasa a la mezcla de auriculares y a la sesión de REAPER.' : ''}</p>
+      <button class="trash-permanent" onclick="rpRemove('conexion','${c.id}')">Quitar conexión</button>`;
+}
+function rpLinksOf(id) {
+    const mine = rp.plan.conexiones.filter(c => c.desde === id || c.hasta === id);
+    const options = rp.plan.equipos.filter(e => !rpIsStage(e) && e.id !== id);
+    return `<div class="rp-links-of"><span class="insp-kicker">Conexiones a mano</span>
+      ${mine.map(c => `<button class="link" onclick="rp.sel={kind:'conexion',id:'${c.id}'};$('rpInspector').innerHTML=rpInspector();rpPaintSvg()">${esc(c.desde === id ? '→ ' + rpName(rpGear(c.hasta)) : '← ' + rpName(rpThing(c.desde)))}${c.punto ? ' · ' + esc(c.punto) : ''}</button>`).join('') || '<small class="muted">Usa el cable automático.</small>'}
+      ${options.length ? `<select aria-label="Conectar a" onchange="if(this.value){const l=rpAddLink('${id}',this.value);rp.sel={kind:'conexion',id:l.id};rpChanged()}"><option value="">Conectar a…</option>${options.map(e => `<option value="${e.id}">${esc(rpName(e))}</option>`).join('')}</select>` : ''}</div>`;
+}
+function rpLinksCard() {
+    const {lines, trunks, pc, phones, links, hub} = rpConnections();
+    const rows = [...lines.map(([s, t]) => [rpName(s), rpName(t), 'Señal', s.patchbay || '', '']), ...trunks.map(([a, b]) => [rpName(a), rpName(b), 'Línea', '', '']),
+        ...(pc ? [[rpName(pc[0]), rpName(pc[1]), 'Digital', '', '']] : []), ...phones.map(e => [rpName(hub), rpName(e), 'Auriculares', e.salida || '', '']),
+        ...links.map(([a, b, c]) => [rpName(a), rpName(b), c.tipo, c.punto, c.id])];
+    return `<div class="avx-cardhead"><strong>Conexiones</strong><span class="muted">Las automáticas salen de la sala de cada micrófono. Si en el estudio va distinto, usá «🔌 Conectar a mano»: la tuya manda y pasa al Excel; el bus de auriculares pasa a la mezcla.</span></div>
+      ${rows.length ? `<div class="rp-table-wrap"><table class="mk-table rp-conn"><thead><tr><th>Desde</th><th>Hacia</th><th>Tipo</th><th>Punto / bus</th><th>Origen</th><th></th></tr></thead><tbody>
+        ${rows.map(([a, b, k, point, id]) => `<tr class="${id && rp.sel?.id === id ? 'is-sel' : ''}"><td>${esc(a)}</td><td>${esc(b)}</td><td>${esc(k)}</td><td class="mono">${esc(point || '—')}</td>
+          <td>${id ? '<span class="chip">A mano</span>' : '<span class="muted">Automática</span>'}</td><td>${id ? `<button class="link" onclick="rpRemove('conexion','${id}')" aria-label="Quitar">✕</button>` : ''}</td></tr>`).join('')}</tbody></table></div>`
+        : '<p class="muted">Agregá una consola o interfaz y micrófonos para ver las conexiones.</p>'}`;
+}
+document.addEventListener('keydown', event => { if (event.key === 'Escape' && rp.linking) { rp.linking = null; paintRecPlan(); } });
+
+// ── Biblioteca de micrófonos propios ──
+const RP_MIC_TYPES = ['Dinámico', 'Condensador', 'Condensador (válvulas)', 'Cinta', 'Cinta activa', 'Otro'];
+const RP_PATTERNS = ['Cardioide', 'Supercardioide', 'Hipercardioide', 'Omnidireccional', 'Figura 8', 'Multipatrón', 'Semicardioide'];
+const rpMicSearchUrl = model => 'https://www.google.com/search?q=' + encodeURIComponent(`${model} micrófono ficha técnica respuesta en frecuencia`);
+function rpMicList() { return Object.entries(rp.cat.microfonos).map(([modelo, m]) => ({...m, modelo})).sort((a, b) => a.modelo.localeCompare(b.modelo)); }
+function rpMicLibrary() {
+    return `<div class="avx-cardhead"><strong>Biblioteca de micrófonos</strong><span class="muted">Los que cargás quedan guardados para todos tus planes, con su ficha y curva.</span></div>
+      ${rp.micEdit ? rpMicForm(rp.micEdit) : `<div class="row-tight"><input id="rpMicSearch" type="search" value="${esc(rp.micQ)}" placeholder="Buscar por modelo o característica: «cinta», «válvulas», «figura 8», «voz»…">
+        <button class="mk-btn" onclick="rp.micEdit={};rpRepaintMics()">+ Agregar micrófono</button></div>
+      <div id="rpMicList" class="rp-mic-list">${rpMicRows()}</div>`}`;
+}
+function rpMicRows() {
+    const words = rp.micQ.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const list = rpMicList().filter(m => words.every(w => [m.modelo, m.tipo, m.patron, m.caracteristicas, m.notas, m.phantom ? 'phantom 48v' : 'sin phantom', m.propio ? 'propio mío' : ''].join(' ').toLowerCase().includes(w)));
+    return list.slice(0, 40).map(m => `<div class="rp-mic-row"><span><b>${esc(m.modelo)}</b>${m.propio ? ' <span class="chip">Tuyo</span>' : ''}
+        <small class="muted">${esc([m.tipo, m.patron, m.phantom ? '48 V' : 'sin 48 V', m.caracteristicas].filter(Boolean).join(' · '))}</small></span>
+      <span class="row-tight">${m.ficha_url ? `<a class="btn-link" href="${esc(m.ficha_url)}" target="_blank" rel="noopener noreferrer">Ficha ↗</a>` : ''}
+        ${m.archivo ? `<a class="btn-link" href="/api/microfonos/${esc(m.key)}/ficha" target="_blank" rel="noopener noreferrer">Curva / PDF</a>` : ''}
+        <a class="btn-link" href="${esc(rpMicSearchUrl(m.modelo))}" target="_blank" rel="noopener noreferrer">Buscar en la web ↗</a>
+        <button class="link" onclick='rp.micEdit=${esc(JSON.stringify({...m}))};rpRepaintMics()'>${m.propio ? 'Editar' : 'Guardar como mío'}</button></span></div>`).join('')
+        || `<p class="muted">Ningún micrófono coincide.${rp.micQ ? ` <button class="link" onclick="rp.micEdit={modelo:${esc(JSON.stringify(rp.micQ.toUpperCase()))}};rpRepaintMics()">Agregar «${esc(rp.micQ.toUpperCase())}»</button>` : ''}</p>`;
+}
+function rpMicForm(m) {
+    return `<div class="rp-mic-form">
+      ${rpField('Modelo', `<input id="rpMicModel" value="${esc(m.modelo || '')}" placeholder="MARCA MODELO" ${m.propio ? 'readonly' : ''}>`)}
+      ${rpField('Tipo', `<select id="rpMicType">${RP_MIC_TYPES.map(k => `<option ${k === m.tipo ? 'selected' : ''}>${k}</option>`).join('')}</select>`)}
+      ${rpField('Patrón', `<select id="rpMicPattern">${RP_PATTERNS.map(k => `<option ${k === m.patron ? 'selected' : ''}>${k}</option>`).join('')}</select>`)}
+      <label class="chk"><input id="rpMicPhantom" type="checkbox" ${m.phantom ?? true ? 'checked' : ''}> Necesita phantom 48 V</label>
+      ${rpField('Características (para buscarlo)', `<input id="rpMicChars" value="${esc(m.caracteristicas || '')}" placeholder="Ej.: voces, guitarras, brillante, alta presión">`)}
+      ${rpField('Enlace a la ficha técnica', `<input id="rpMicLink" type="url" value="${esc(m.ficha_url || '')}" placeholder="https://…">`)}
+      ${rpField('Notas', `<textarea id="rpMicNotes" rows="2" maxlength="600">${esc(m.notas || '')}</textarea>`)}
+      ${m.propio ? `<label class="mk-btn rp-mic-upload">${m.archivo ? 'Reemplazar' : 'Subir'} ficha o curva (PDF o imagen)<input type="file" accept=".pdf,.png,.jpg,.jpeg,.webp" hidden onchange="rpMicUpload('${esc(m.key)}',this.files[0]).catch(report)"></label>`
+        : '<p class="insp-help">Guardalo para poder subirle la ficha o la curva de respuesta.</p>'}
+      <div class="row-tight"><button class="btn-primary" onclick="rpMicSave().catch(report)">Guardar</button>
+        <a class="btn-link" href="${esc(rpMicSearchUrl(m.modelo || 'micrófono'))}" target="_blank" rel="noopener noreferrer">Buscar la ficha en la web ↗</a>
+        ${m.propio ? `<button class="link menu-danger" onclick="rpMicDelete('${esc(m.key)}').catch(report)">Quitar de la biblioteca</button>` : ''}
+        <button class="alt" onclick="rp.micEdit=null;rpRepaintMics()">Cancelar</button></div></div>`;
+}
+function rpRepaintMics() {
+    const box = $('rpMicLib'); if (!box) return;
+    box.innerHTML = rpMicLibrary();
+    const search = $('rpMicSearch'); if (search) search.oninput = () => { rp.micQ = search.value; $('rpMicList').innerHTML = rpMicRows(); };
+    const list = $('rpMics'); if (list) list.innerHTML = Object.keys(rp.cat.microfonos).map(m => `<option value="${esc(m)}"></option>`).join('');
+}
+async function rpMicSave() {
+    const saved = await api('/api/microfonos', body({modelo: $('rpMicModel').value, tipo: $('rpMicType').value, patron: $('rpMicPattern').value, phantom: $('rpMicPhantom').checked,
+        caracteristicas: $('rpMicChars').value, ficha_url: $('rpMicLink').value.trim(), notas: $('rpMicNotes').value}));
+    rp.cat.microfonos[saved.modelo] = saved;
+    rp.micEdit = saved; rpRepaintMics();
+    notify(`${saved.modelo} quedó en tu biblioteca de micrófonos.`);
+}
+async function rpMicUpload(key, file) {
+    if (!file) return;
+    const data = new FormData(); data.append('file', file);
+    const response = await fetch('/api/microfonos/' + encodeURIComponent(key) + '/ficha', {method: 'POST', body: data});
+    const saved = await response.json();
+    if (!response.ok) throw Error(saved.error || 'No se pudo subir la ficha.');
+    rp.cat.microfonos[saved.modelo] = saved; rp.micEdit = saved; rpRepaintMics();
+}
+async function rpMicDelete(key) {
+    await api('/api/microfonos/' + encodeURIComponent(key) + '/borrar', body({}));
+    rp.cat = await api('/api/plan-grabacion/catalogo');
+    rp.micEdit = null; rpRepaintMics();
+}
+async function rpRememberMic(model, info) {
+    // Un modelo que no conocíamos se guarda solo en la biblioteca, para la próxima vez.
+    if (!model || rpMicInfo(model)) return;
+    const saved = await api('/api/microfonos', body({modelo: model, tipo: info.tipo || '', patron: info.patron || '', phantom: info.phantom ?? true})).catch(() => null);
+    if (!saved) return;
+    rp.cat.microfonos[saved.modelo] = saved; rpRepaintMics();
+    notify(`Guardé ${saved.modelo} en tu biblioteca de micrófonos: completale el tipo y la ficha cuando quieras.`);
+}
+function rpMicCard(model) {
+    const m = rpMicInfo(model); if (!model) return '';
+    if (!m) return `<p class="insp-help">${esc(model)} no está en tu biblioteca.</p>`;
+    return `<div class="rp-mic-card"><b>${esc(model)}</b><small class="muted">${esc([m.tipo, m.patron, m.phantom ? '48 V' : 'sin 48 V'].filter(Boolean).join(' · '))}</small>
+      <span class="row-tight">${m.ficha_url ? `<a class="btn-link" href="${esc(m.ficha_url)}" target="_blank" rel="noopener noreferrer">Ficha ↗</a>` : ''}${m.archivo ? `<a class="btn-link" href="/api/microfonos/${esc(m.key)}/ficha" target="_blank" rel="noopener noreferrer">Curva / PDF</a>` : ''}
+        <a class="btn-link" href="${esc(rpMicSearchUrl(model))}" target="_blank" rel="noopener noreferrer">Buscar ↗</a></span></div>`;
+}
+
+// ── Fichas técnicas y rider: adjuntos de la etapa Grabación ──
+async function rpLoadDocs() {
+    const work = await api('/api/produccion/' + rp.sid);
+    rp.docs = (work.archivos || []).filter(a => a.etapa === 'grabacion' && !/\.(wav|wave|aif|aiff|aifc|mp3|flac|m4a|ogg|aac)$/i.test(a.nombre));
+    const box = $('rpDocs'); if (box) box.innerHTML = rpDocsCard();
+}
+function rpDocsCard() {
+    return `<div class="avx-cardhead"><strong>Fichas técnicas y rider</strong><span class="muted">Rider del artista, equipos del estudio, planos. Quedan como adjuntos de la etapa Grabación.</span></div>
+      ${rp.docs.length ? `<div class="rp-mic-list">${rp.docs.map(d => `<div class="rp-mic-row"><span><b>${esc(d.nombre)}</b></span><a class="btn-link" href="/api/produccion/archivo/${d.id}" download>Descargar</a></div>`).join('')}</div>`
+        : '<p class="muted">Todavía no hay fichas ni rider para esta canción.</p>'}
+      <label class="mk-btn rp-mic-upload">+ Subir ficha o rider<input type="file" multiple accept=".pdf,.png,.jpg,.jpeg,.webp,.doc,.docx,.xls,.xlsx,.txt" hidden onchange="rpDocUpload([...this.files]).catch(report)"></label>`;
+}
+async function rpDocUpload(files) {
+    for (const file of files) {
+        const data = new FormData(); data.append('file', file);
+        const response = await fetch(`/api/produccion/${rp.sid}/archivos/grabacion`, {method: 'POST', body: data});
+        if (!response.ok) throw Error((await response.json().catch(() => ({}))).error || 'No se pudo subir ' + file.name + '.');
+    }
+    await rpLoadDocs();
+    notify(files.length === 1 ? 'Ficha agregada a la etapa Grabación.' : `${files.length} archivos agregados a la etapa Grabación.`);
+}

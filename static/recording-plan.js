@@ -1,7 +1,12 @@
 // Plan de grabación de una canción: planta de salas (SVG), equipos, micrófonos con su técnica, cables automáticos,
 // input list, mezclas de auriculares y exportes (PDF, Excel «Hoja de ruta» y sesión del DAW lista para grabar).
 // Se abre desde la etapa Grabación de la canción. Se guarda solo (rediseno_datos · plan_grabacion).
-const rp = {sid: '', song: null, plan: null, cat: null, sel: null, drag: null, timer: 0, status: '', adding: false};
+const rp = {sid: '', song: null, plan: null, cat: null, sel: null, drag: null, timer: 0, status: '', adding: false, linking: null, micQ: '', micEdit: null, docs: []};
+// Pares que se mueven juntos (geometría fija) y los coincidentes (cápsulas en el mismo punto).
+const RP_LOCKED = new Set(['xy', 'ms', 'blumlein', 'ortf', 'nos', 'decca', 'doble']);
+const RP_COINCIDENT = new Set(['xy', 'ms', 'blumlein']);
+const RP_SPACED_MIN = {ab: 40, spaced_oh: 40};   // separación mínima en cm entre cápsulas de un par espaciado
+const RP_CM = 2;                                 // 1 unidad de la planta ≈ 2 cm
 const RP_RATES = [44100, 48000, 88200, 96000, 176400, 192000];
 const RP_ROOM_COLORS = {Sala: '#D9A0C0', Control: '#5AA7FF', 'Aislación': '#FFB547', Otro: '#9AA0A6'};
 const rpId = () => Math.random().toString(36).slice(2, 12);
@@ -15,6 +20,9 @@ async function loadRecordingPlan() {
     if (!rp.cat) rp.cat = await api('/api/plan-grabacion/catalogo');
     const data = await api('/api/plan-grabacion/' + rp.sid);
     rp.song = data.cancion; rp.plan = data.plan || rpDefaultPlan();
+    rp.plan.conexiones = rp.plan.conexiones || [];
+    rpSnapCoincident();
+    rpLoadDocs().catch(() => {});
     paintRecPlan();
 }
 function rpDefaultPlan() {
@@ -24,7 +32,7 @@ function rpDefaultPlan() {
         equipos: [{id: rpId(), tipo: 'consola', nombre: 'Consola', x: 400, y: 480, sala: control.id, entradas: '', salida: ''},
             {id: rpId(), tipo: 'pc', nombre: 'Computadora / DAW', x: 680, y: 480, sala: control.id, entradas: '', salida: ''},
             {id: rpId(), tipo: 'patchbay', nombre: 'Patchbay de la sala', x: 500, y: 285, sala: sala.id, entradas: '', salida: ''}],
-        fuentes: [], mezclas: [], pistas_extra: [{nombre: 'Click', salida: 'Control Room'}, {nombre: 'Voz guía', salida: 'Control Room'}]};
+        fuentes: [], mezclas: [], conexiones: [], pistas_extra: [{nombre: 'Click', salida: 'Control Room'}, {nombre: 'Voz guía', salida: 'Control Room'}]};
 }
 // ── Guardado automático ──
 function rpChanged(repaint = 'all') {
@@ -48,18 +56,27 @@ function rpMicInfo(model) { return rp.cat.microfonos[String(model || '').trim().
 function rpSorted() { return [...rp.plan.fuentes].sort((a, b) => (a.canal || 9999) - (b.canal || 9999) || a.fuente.localeCompare(b.fuente)); }
 function rpNextChannel() { return Math.max(0, ...rp.plan.fuentes.map(s => s.canal || 0)) + 1; }
 function rpWarnings() {
+    return [...rpSpacingWarnings(), ...rpPhantomWarnings()];
+}
+function rpPhantomWarnings() {
     return rp.plan.fuentes.filter(s => /cinta/i.test(s.tipo || rpMicInfo(s.mic)?.tipo || '')).map(s => s.phantom
         ? `Canal ${s.canal || '—'}: ${s.mic} es de cinta y está marcado con 48 V. El phantom puede dañarlo.`
         : `No poner phantom power al canal ${s.canal || '—'} (${s.mic}, cinta).`);
 }
 // Cada micrófono va al patchbay o stagebox de su sala; si no hay, directo a la consola (o la interfaz).
+// Lo conectado a mano manda: ese micrófono o equipo ya no lleva el cable automático.
 function rpConnections() {
     const gear = rp.plan.equipos, hub = gear.find(e => e.tipo === 'consola') || gear.find(e => e.tipo === 'interfaz');
-    const lines = rp.plan.fuentes.map(s => [s, gear.find(e => ['patchbay', 'stagebox'].includes(e.tipo) && e.sala && e.sala === s.sala) || hub]).filter(([, t]) => t);
-    const trunks = hub ? gear.filter(e => ['patchbay', 'stagebox'].includes(e.tipo) && lines.some(([, t]) => t === e)).map(e => [e, hub]) : [];
+    const manual = rp.plan.conexiones || [], wired = new Set(manual.map(c => c.desde)), fed = new Set(manual.map(c => c.hasta));
+    const lines = rp.plan.fuentes.filter(s => !wired.has(s.id)).map(s => [s, gear.find(e => ['patchbay', 'stagebox'].includes(e.tipo) && e.sala && e.sala === s.sala) || hub]).filter(([, t]) => t);
+    const trunks = hub ? gear.filter(e => e !== hub && ['patchbay', 'stagebox'].includes(e.tipo) && !wired.has(e.id) && (lines.some(([, t]) => t === e) || fed.has(e.id))).map(e => [e, hub]) : [];
     const pc = gear.find(e => e.tipo === 'pc');
-    return {lines, trunks, pc: hub && pc ? [hub, pc] : null, hub};
+    const phones = hub ? gear.filter(e => e.tipo === 'auriculares' && !fed.has(e.id)) : [];
+    const links = manual.map(c => [rpThing(c.desde), rpGear(c.hasta), c]).filter(([a, b]) => a && b);
+    return {lines, trunks, pc: hub && pc && !wired.has(hub.id) ? [hub, pc] : null, hub, phones, links};
 }
+const rpThing = id => rp.plan.equipos.find(e => e.id === id) || rp.plan.fuentes.find(s => s.id === id);
+const rpIsStage = e => (rp.cat.escenario || []).includes(e.tipo);
 // ── Pantalla ──
 function paintRecPlan() {
     const root = $('recPlanPane'), p = rp.plan, song = rp.song;
@@ -81,10 +98,13 @@ function paintRecPlan() {
         <span id="rpStatus" class="muted" role="status">${esc(rp.status)}</span></div>
       <div class="rp-layout">
         <section class="card rp-canvas"><div class="rp-tools"><button class="mk-btn" onclick="rpAddRoom()">+ Sala</button>
-            <select aria-label="Agregar equipo" onchange="if(this.value){rpAddGear(this.value);this.value=''}"><option value="">+ Equipo…</option>${Object.entries(rp.cat.equipos).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('')}</select>
+            <select aria-label="Agregar al escenario" onchange="if(this.value){rpAddGear(this.value);this.value=''}"><option value="">+ Músico o instrumento…</option>${Object.entries(rp.cat.equipos).filter(([k]) => (rp.cat.escenario || []).includes(k)).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('')}</select>
+            <select aria-label="Agregar equipo" onchange="if(this.value){rpAddGear(this.value);this.value=''}"><option value="">+ Equipo…</option>${Object.entries(rp.cat.equipos).filter(([k]) => !(rp.cat.escenario || []).includes(k)).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('')}</select>
             <button class="btn-primary" onclick="rp.adding=true;rp.sel=null;paintRecPlan()">+ Fuente con técnica</button>
             <button class="mk-btn" onclick="rpRenumber()" title="Numera los canales por sala, en orden">Renumerar canales</button>
-            <span class="muted rp-hint">Arrastrá equipos y micrófonos. Las salas se mueven desde su barra de título y se agrandan desde la esquina.</span></div>
+            <button class="mk-btn ${rp.linking ? 'is-on' : ''}" onclick="rpToggleLink()" title="Tocá un micrófono o equipo y después el equipo al que va">🔌 ${rp.linking ? 'Elegí el destino…' : 'Conectar a mano'}</button>
+            <span class="muted rp-hint">${rp.linking ? (rp.linking.from ? 'Ahora tocá el equipo de destino (patchbay, consola, auriculares…). Esc para cancelar.' : 'Tocá el micrófono o equipo de origen.')
+              : 'Arrastrá músicos, instrumentos, equipos y micrófonos. Las salas se mueven desde su barra de título y se agrandan desde la esquina. Los pares estéreo se mueven juntos.'}</span></div>
           <svg id="rpSvg" viewBox="0 0 ${rp.cat.lienzo[0]} ${rp.cat.lienzo[1]}" role="img" aria-label="Planta de la grabación"></svg></section>
         <aside class="card rp-inspector" id="rpInspector">${rp.adding ? rpAddForm() : rpInspector()}</aside>
       </div>
@@ -92,15 +112,20 @@ function paintRecPlan() {
       <section class="card rp-inputs"><div class="avx-cardhead"><strong>Input list</strong><span class="muted">${countLabel(p.fuentes.length, 'entrada', 'entradas')} · cada fila es un micrófono o una DI</span></div>
         ${p.fuentes.length ? rpTable() : '<p class="muted">Todavía no hay fuentes. Tocá «+ Fuente con técnica».</p>'}</section>
       <div class="rp-bottom"><section class="card">${rpMixes()}</section><section class="card">${rpExtras()}</section></div>
+      <section class="card rp-links">${rpLinksCard()}</section>
+      <div class="rp-bottom"><section class="card rp-miclib" id="rpMicLib">${rpMicLibrary()}</section><section class="card" id="rpDocs">${rpDocsCard()}</section></div>
       <section class="card"><label class="fld"><span>Notas para el día de grabación</span><textarea rows="3" maxlength="3000" placeholder="Ej.: las mezclas de auriculares se regulan desde los envíos del DAW."
         onchange="rp.plan.notas=this.value;rpChanged('none')">${esc(p.notas)}</textarea></label></section>
       <datalist id="rpMics">${Object.keys(rp.cat.microfonos).map(m => `<option value="${esc(m)}"></option>`).join('')}</datalist>`;
     rpPaintSvg();
     rpBindSvg();
+    const micSearch = $('rpMicSearch');
+    if (micSearch) micSearch.oninput = () => { rp.micQ = micSearch.value; $('rpMicList').innerHTML = rpMicRows(); };
 }
 function rpPaintSvg() {
     const svg = $('rpSvg'); if (!svg) return;
-    const p = rp.plan, sel = rp.sel || {}, {lines, trunks, pc, hub} = rpConnections();
+    const p = rp.plan, sel = rp.sel || {}, {lines, trunks, pc, phones, links, hub} = rpConnections();
+    const from = rp.linking?.from;
     const isSel = (kind, id) => sel.kind === kind && sel.id === id ? ' is-sel' : '', seen = new Set();
     const roomColor = s => rpRoom(s.sala)?.color || '#E5484D';
     const line = (a, b, cls, color = '') => `<line class="${cls}" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}"${color ? ` stroke="${color}"` : ''}/>`;
@@ -110,32 +135,48 @@ function rpPaintSvg() {
         <rect class="rp-room-bar" data-kind="sala" data-id="${r.id}" x="${r.x}" y="${r.y}" width="${r.w}" height="30" rx="6" fill="${r.color}" fill-opacity=".22"><title>Arrastrá desde acá para mover la sala</title></rect>
         <text x="${r.x + 10}" y="${r.y + 20}" class="rp-room-name" fill="${r.color}">${esc(r.nombre.toUpperCase())}</text>
         <rect class="rp-handle" data-kind="resize" data-id="${r.id}" x="${r.x + r.w - 12}" y="${r.y + r.h - 12}" width="12" height="12"/></g>`).join('')}
+      ${p.equipos.filter(rpIsStage).map(e => `<g class="rp-stage${isSel('equipo', e.id)}${from === e.id ? ' is-from' : ''}" data-kind="equipo" data-id="${e.id}" transform="translate(${e.x} ${e.y}) rotate(${e.rot || 0})">
+          <title>${esc(e.nombre || rp.cat.equipos[e.tipo])}</title>${rpStageIcon(e.tipo)}</g>
+        <text x="${e.x}" y="${e.y + rpStageSize(e.tipo) + 12}" text-anchor="middle" class="rp-stage-name">${esc(e.nombre || rp.cat.equipos[e.tipo])}</text>`).join('')}
       ${lines.map(([s, t]) => line(s, t, 'rp-cable', roomColor(s))).join('')}
       ${trunks.map(([a, b]) => line(a, b, 'rp-trunk')).join('')}
       ${pc ? line(pc[0], pc[1], 'rp-usb') : ''}
-      ${hub ? p.equipos.filter(e => e.tipo === 'auriculares').map(e => line(hub, e, 'rp-hp')).join('') : ''}
-      ${p.equipos.map(e => { const label = e.nombre || rp.cat.equipos[e.tipo], w = Math.max(64, label.length * 7 + 18);
-        return `<g class="rp-gear rp-${e.tipo}${isSel('equipo', e.id)}" data-kind="equipo" data-id="${e.id}"><rect x="${e.x - w / 2}" y="${e.y - 14}" width="${w}" height="28" rx="6"/>
+      ${phones.map(e => line(hub, e, 'rp-hp')).join('')}
+      ${links.map(([a, b, c]) => `<g class="rp-link${isSel('conexion', c.id)}" data-kind="conexion" data-id="${c.id}"><line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" class="rp-link-hit"/>
+        ${line(a, b, 'rp-manual' + (c.tipo === 'Auriculares' ? ' is-hp' : ''))}${c.punto ? `<text x="${(a.x + b.x) / 2}" y="${(a.y + b.y) / 2 - 4}" text-anchor="middle" class="rp-link-tag">${esc(c.punto)}</text>` : ''}</g>`).join('')}
+      ${rpSpacedDims()}
+      ${p.equipos.filter(e => !rpIsStage(e)).map(e => { const label = e.nombre || rp.cat.equipos[e.tipo], w = Math.max(64, label.length * 7 + 18);
+        return `<g class="rp-gear rp-${e.tipo}${isSel('equipo', e.id)}${from === e.id ? ' is-from' : ''}" data-kind="equipo" data-id="${e.id}"><rect x="${e.x - w / 2}" y="${e.y - 14}" width="${w}" height="28" rx="6"/>
           <text x="${e.x}" y="${e.y + 4}" text-anchor="middle">${esc(label)}</text></g>`; }).join('')}
-      ${p.fuentes.map(s => { const a = s.ang * Math.PI / 180, dx = Math.sin(a) * 18, dy = -Math.cos(a) * 18;
+      ${p.fuentes.map(s => {
         // El nombre de la fuente va una vez por grupo (par XY, ORTF…); cada micrófono muestra solo su etiqueta.
-        const group = `${s.fuente}|${s.tecnica}|${s.sala}`, first = !seen.has(group); seen.add(group);
-        return `<g class="rp-mic${isSel('fuente', s.id)}" data-kind="fuente" data-id="${s.id}"><title>${esc(`${s.canal || '—'} · ${rpLabel(s)} · ${s.mic || 'sin micrófono'} · ${rpTech(s.tecnica).nombre}`)}</title>
-          <circle cx="${s.x}" cy="${s.y}" r="20" class="rp-hit"/><line x1="${s.x}" y1="${s.y}" x2="${s.x + dx}" y2="${s.y + dy}" class="rp-aim"/><circle cx="${s.x}" cy="${s.y}" r="8" fill="${roomColor(s)}"/>
-          <text x="${s.x}" y="${s.y + 4}" text-anchor="middle" class="rp-ch">${s.canal || '?'}</text>
-          ${s.etiqueta ? `<text x="${s.x}" y="${s.y - 12}" text-anchor="middle" class="rp-mic-tag">${esc(s.etiqueta)}</text>` : ''}
-          ${first ? `<text x="${s.x}" y="${s.y + 24}" text-anchor="middle" class="rp-mic-name">${esc(s.fuente || 'Fuente')}${s.mic ? ' · ' + esc(s.mic) : ''}</text>` : ''}</g>`; }).join('')}`;
+        const group = rpGroupKey(s), first = !seen.has(group); seen.add(group);
+        const members = rpGroup(s), together = RP_COINCIDENT.has(s.tecnica) && members.length > 1 && members.every(m => Math.hypot(m.x - s.x, m.y - s.y) < 3);
+        if (together && !first) return '';   // par coincidente: una sola cápsula dibujada con las dos direcciones
+        const aims = (together ? members : [s]).map(m => { const a = m.ang * Math.PI / 180; return `<line x1="${s.x}" y1="${s.y}" x2="${s.x + Math.sin(a) * 20}" y2="${s.y - Math.cos(a) * 20}" class="rp-aim"/>`; }).join('');
+        const channels = together ? members.map(m => m.canal || '?').join('·') : (s.canal || '?');
+        const selected = together ? members.some(m => sel.kind === 'fuente' && sel.id === m.id) : sel.kind === 'fuente' && sel.id === s.id;
+        return `<g class="rp-mic${selected ? ' is-sel' : ''}${from === s.id ? ' is-from' : ''}${members.length > 1 && RP_LOCKED.has(s.tecnica) ? ' is-locked' : ''}" data-kind="fuente" data-id="${s.id}"><title>${esc(`${together ? channels : s.canal || '—'} · ${rpLabel(s)} · ${s.mic || 'sin micrófono'} · ${rpTech(s.tecnica).nombre}${members.length > 1 && RP_LOCKED.has(s.tecnica) ? ' · se mueven juntos' : ''}`)}</title>
+          <circle cx="${s.x}" cy="${s.y}" r="20" class="rp-hit"/>${aims}<circle cx="${s.x}" cy="${s.y}" r="${together ? 10 : 8}" fill="${roomColor(s)}"/>
+          <text x="${s.x}" y="${s.y + 4}" text-anchor="middle" class="rp-ch${together ? ' is-pair' : ''}">${channels}</text>
+          ${together ? `<text x="${s.x}" y="${s.y - 14}" text-anchor="middle" class="rp-mic-tag">${esc(rpTech(s.tecnica).nombre.replace('Estéreo ', ''))}</text>` : s.etiqueta ? `<text x="${s.x}" y="${s.y - 12}" text-anchor="middle" class="rp-mic-tag">${esc(s.etiqueta)}</text>` : ''}
+          ${first ? `<text x="${s.x}" y="${s.y + 26}" text-anchor="middle" class="rp-mic-name">${esc(s.fuente || 'Fuente')}${s.mic ? ' · ' + esc(s.mic) : ''}</text>` : ''}</g>`; }).join('')}`;
 }
 function rpBindSvg() {
     const svg = $('rpSvg'); if (!svg) return;
     const point = event => { const m = svg.getScreenCTM().inverse(), pt = new DOMPoint(event.clientX, event.clientY).matrixTransform(m); return {x: pt.x, y: pt.y}; };
     svg.onpointerdown = event => {
-        const target = event.target.closest('[data-kind]'); if (!target) { rp.sel = null; rp.adding = false; $('rpInspector').innerHTML = rpInspector(); rpPaintSvg(); return; }
+        const target = event.target.closest('[data-kind]');
+        if (rp.linking) { rpLinkPick(target); return; }
+        if (!target) { rp.sel = null; rp.adding = false; $('rpInspector').innerHTML = rpInspector(); rpPaintSvg(); return; }
         const kind = target.dataset.kind, id = target.dataset.id, at = point(event);
+        if (kind === 'conexion') { rp.sel = {kind, id}; rp.adding = false; $('rpInspector').innerHTML = rpInspector(); rpPaintSvg(); return; }
         const item = kind === 'sala' || kind === 'resize' ? rpRoom(id) : kind === 'equipo' ? rp.plan.equipos.find(e => e.id === id) : rp.plan.fuentes.find(s => s.id === id);
         if (!item) return;
         // Mover una sala lleva consigo lo que tiene adentro.
-        const inside = kind === 'sala' ? [...rp.plan.equipos.filter(e => e.sala === id), ...rp.plan.fuentes.filter(s => s.sala === id)].map(o => [o, o.x, o.y]) : [];
+        // Un par estéreo de geometría fija (XY, ORTF, M/S…) se mueve entero: no se separan las cápsulas.
+        const pair = kind === 'fuente' && RP_LOCKED.has(item.tecnica) ? rpGroup(item).filter(m => m !== item) : [];
+        const inside = kind === 'sala' ? [...rp.plan.equipos.filter(e => e.sala === id), ...rp.plan.fuentes.filter(s => s.sala === id)].map(o => [o, o.x, o.y]) : pair.map(o => [o, o.x, o.y]);
         rp.drag = {kind, item, start: at, x: item.x, y: item.y, w: item.w, h: item.h, inside, moved: false};
         svg.setPointerCapture(event.pointerId);
         if (kind !== 'resize') { rp.sel = {kind, id}; rp.adding = false; }
@@ -156,6 +197,7 @@ function rpBindSvg() {
         if (d.moved && d.kind !== 'sala' && d.kind !== 'resize') {
             const room = rpRoomAt(d.item.x, d.item.y);   // al soltar en otra sala, pasa a esa sala (y a su patchbay)
             d.item.sala = room?.id || '';
+            d.inside.forEach(([o]) => { o.sala = d.item.sala; });
         }
         $('rpInspector').innerHTML = rp.adding ? rpAddForm() : rpInspector();
         if (d.moved) rpChanged('none');
@@ -177,20 +219,33 @@ function rpInspector() {
           ${rpField('Cables (para la planilla)', `<input value="${esc(r.cables)}" placeholder="Cables rojos" onchange="rpRoom('${r.id}').cables=this.value;rpChanged('none')">`)}
           <button class="trash-permanent" onclick="rpRemove('sala','${r.id}')">Quitar sala</button>`;
     }
+    if (sel.kind === 'conexion') return rpLinkInspector(sel.id);
     if (sel.kind === 'equipo') {
         const e = rp.plan.equipos.find(x => x.id === sel.id); if (!e) return '';
+        if (rpIsStage(e)) return `<span class="insp-kicker">${esc(rp.cat.equipos[e.tipo])}</span>${rpField('Nombre', `<input value="${esc(e.nombre)}" placeholder="${esc(rp.cat.equipos[e.tipo])}" onchange="rpGear('${e.id}').nombre=this.value;rpChanged()">`)}
+          ${rpField('Girar', `<input type="range" min="-180" max="180" step="15" value="${e.rot || 0}" oninput="rpGear('${e.id}').rot=Number(this.value);rpPaintSvg()" onchange="rpChanged('none')">`)}
+          <p class="insp-help">Vista desde arriba. Ubicalo donde va a tocar y sumale los micrófonos con «+ Fuente con técnica».</p>
+          <button class="trash-permanent" onclick="rpRemove('equipo','${e.id}')">Quitar</button>`;
         return `<span class="insp-kicker">${esc(rp.cat.equipos[e.tipo])}</span>${rpField('Nombre', `<input value="${esc(e.nombre)}" onchange="rpGear('${e.id}').nombre=this.value;rpChanged()">`)}
           ${['consola', 'interfaz', 'stagebox', 'patchbay'].includes(e.tipo) ? rpField('Entradas', `<input value="${esc(e.entradas)}" placeholder="Ej.: 32 preamps" onchange="rpGear('${e.id}').entradas=this.value;rpChanged('none')">`) : ''}
-          ${e.tipo === 'auriculares' ? rpField('Salida / bus', `<input value="${esc(e.salida)}" placeholder="Bus 3 y 4" onchange="rpGear('${e.id}').salida=this.value;rpChanged('none')">`) : ''}
+          ${e.tipo === 'auriculares' ? rpField('Salida / bus', `<input value="${esc(e.salida)}" placeholder="Bus 3 y 4" onchange="rpSetPhonesBus('${e.id}',this.value)">`)
+            + rpField('Mezcla que escucha', `<select onchange="rpGear('${e.id}').mezcla=this.value;rpSetPhonesBus('${e.id}',rpGear('${e.id}').salida)"><option value="">—</option>${rp.plan.mezclas.map(m => `<option value="${m.id}" ${m.id === e.mezcla ? 'selected' : ''}>${esc(m.nombre)}</option>`).join('')}</select>`) : ''}
+          ${rpLinksOf(e.id)}
           <button class="trash-permanent" onclick="rpRemove('equipo','${e.id}')">Quitar</button>`;
     }
     const s = rp.plan.fuentes.find(x => x.id === sel.id); if (!s) return '';
-    const tech = rpTech(s.tecnica);
-    return `<span class="insp-kicker">Micrófono · canal ${s.canal || '—'}</span><h3 class="rp-insp-title">${esc(rpLabel(s))}</h3>
-      ${rpField('Ángulo (hacia dónde apunta)', `<input type="range" min="-180" max="180" step="5" value="${s.ang}" oninput="rpSource('${s.id}').ang=Number(this.value);rpPaintSvg()" onchange="rpChanged('none')">`)}
+    const tech = rpTech(s.tecnica), members = rpGroup(s), locked = members.length > 1 && RP_LOCKED.has(s.tecnica);
+    const spaced = RP_SPACED_MIN[s.tecnica] && members.length > 1 ? rpDistanceCm(members[0], members[1]) : null;
+    return `<span class="insp-kicker">Micrófono · canal ${locked ? members.map(m => m.canal || '—').join(' y ') : s.canal || '—'}</span><h3 class="rp-insp-title">${esc(locked ? `${s.fuente || 'Fuente'} · ${tech.nombre}` : rpLabel(s))}</h3>
+      ${locked ? rpField('Girar el par (las cápsulas no se separan)', `<input type="range" min="-180" max="180" step="5" value="${Math.round(rpGroupAngle(members))}" oninput="rpRotateGroup('${s.id}',Number(this.value))" onchange="rpChanged('none')">`)
+        : rpField('Ángulo (hacia dónde apunta)', `<input type="range" min="-180" max="180" step="5" value="${s.ang}" oninput="rpSource('${s.id}').ang=Number(this.value);rpPaintSvg()" onchange="rpChanged('none')">`)}
+      ${locked ? `<p class="insp-help">🔒 ${esc(tech.nombre)}: ${RP_COINCIDENT.has(s.tecnica) ? 'las dos cápsulas van en el mismo punto' : 'la separación y el ángulo son fijos'}; se mueven y giran juntas.</p>` : ''}
+      ${spaced !== null ? `<p class="insp-help ${spaced < RP_SPACED_MIN[s.tecnica] ? 'warn-amber' : ''}">Separación entre cápsulas: <b>${spaced} cm</b> (mínimo recomendado ${RP_SPACED_MIN[s.tecnica]} cm; regla 3:1 respecto de la distancia a la fuente).</p>` : ''}
       <p class="insp-help"><b>${esc(tech.nombre)}</b>${tech.patron && tech.patron !== '—' ? ' · ' + esc(tech.patron) : ''}<br>${esc(tech.desc)}</p>
+      ${rpMicCard(s.mic)}
+      ${rpLinksOf(s.id)}
       <p class="insp-help">Micrófono, canal, 48 V y notas se editan en la input list.</p>
-      <button class="trash-permanent" onclick="rpRemove('fuente','${s.id}')">Quitar micrófono</button>`;
+      <button class="trash-permanent" onclick="${locked ? `rpRemoveGroup('${s.id}')` : `rpRemove('fuente','${s.id}')`}">${locked ? 'Quitar el par' : 'Quitar micrófono'}</button>`;
 }
 const rpGear = id => rp.plan.equipos.find(e => e.id === id);
 const rpSource = id => rp.plan.fuentes.find(s => s.id === id);
@@ -212,14 +267,16 @@ function rpAddSource() {
     const used = rp.plan.fuentes.filter(s => s.sala === room?.id).length;
     const slot = Math.floor(used / 2), cx = room ? room.x + 120 + (slot % 4) * Math.max(120, (room.w - 200) / 3) : 500, cy = room ? room.y + 90 + Math.floor(slot / 4) * 90 : 300;
     let channel = Number($('rpNewCh').value) || rpNextChannel();
-    const info = rpMicInfo(model);
+    const info = rpMicInfo(model), group = tech.mics.length > 1 ? rpId() : '';
     tech.mics.forEach((m, i) => {
-        // dx/dy en cm; en la planta 1 unidad ≈ 2 cm, con una separación mínima para que se vean los dos micrófonos.
-        const spread = m.dx === 0 && tech.mics.length > 1 ? (i - (tech.mics.length - 1) / 2) * 30 : Math.sign(m.dx) * Math.max(Math.abs(m.dx) / 2, 18);
-        rp.plan.fuentes.push({id: rpId(), grupo: '', canal: channel++, fuente: stdNormalize('instrumento', name), etiqueta: m.et, tecnica: key,
+        // dx/dy en cm; en la planta 1 unidad ≈ 2 cm. Los coincidentes (XY, M/S, Blumlein) van en el mismo punto;
+        // los demás respetan su separación real, con un mínimo para que se vean los dos micrófonos.
+        const spread = RP_COINCIDENT.has(key) ? 0 : m.dx === 0 && tech.mics.length > 1 ? (i - (tech.mics.length - 1) / 2) * 30 : Math.sign(m.dx) * Math.max(Math.abs(m.dx) / RP_CM, RP_LOCKED.has(key) ? 5 : 18);
+        rp.plan.fuentes.push({id: rpId(), grupo: group, canal: channel++, fuente: stdNormalize('instrumento', name), etiqueta: m.et, tecnica: key,
             mic: key === 'di' ? '' : model, tipo: key === 'di' ? 'DI' : info?.tipo || '', patron: info?.patron || tech.patron, phantom: key === 'di' ? false : info ? info.phantom : true,
-            patchbay: '', preamp: '', sala: room?.id || '', x: Math.round(cx + spread), y: Math.round(cy + m.dy / 2), ang: m.ang, aporta: '', notas: ''});
+            patchbay: '', preamp: '', sala: room?.id || '', x: Math.round(cx + spread), y: Math.round(cy + (RP_COINCIDENT.has(key) ? 0 : m.dy / RP_CM)), ang: m.ang, aporta: '', notas: ''});
     });
+    if (model && key !== 'di' && !info) rpRememberMic(model, {});
     rp.adding = false; rp.sel = null;
     rpChanged();
 }
@@ -229,15 +286,21 @@ function rpAddRoom() {
     rp.sel = {kind: 'sala', id: rp.plan.salas.at(-1).id}; rpChanged();
 }
 function rpAddGear(kind) {
-    const control = rp.plan.salas.find(r => r.tipo === 'Control') || rp.plan.salas[0];
-    const x = control ? control.x + 80 + (rp.plan.equipos.length % 5) * 110 : 500, y = control ? control.y + 60 : 300;
-    rp.plan.equipos.push({id: rpId(), tipo: kind, nombre: rp.cat.equipos[kind], x, y, sala: rpRoomAt(x, y)?.id || '', entradas: '', salida: ''});
+    // Músicos e instrumentos van a la sala de toma; los equipos de la cadena, al control.
+    const stage = (rp.cat.escenario || []).includes(kind);
+    const room = stage ? rp.plan.salas.find(r => r.tipo === 'Sala') || rp.plan.salas.find(r => r.tipo !== 'Control') || rp.plan.salas[0]
+        : rp.plan.salas.find(r => r.tipo === 'Control') || rp.plan.salas[0];
+    const count = rp.plan.equipos.filter(e => e.sala === room?.id).length;
+    const x = room ? Math.min(room.x + room.w - 60, room.x + 90 + (count % 5) * 150) : 500, y = room ? Math.min(room.y + room.h - 50, room.y + (stage ? 110 : 60) + Math.floor(count / 5) * 120) : 300;
+    rp.plan.equipos.push({id: rpId(), tipo: kind, nombre: stage ? '' : rp.cat.equipos[kind], x, y, sala: rpRoomAt(x, y)?.id || '', entradas: '', salida: '', rot: 0, mezcla: ''});
     rp.sel = {kind: 'equipo', id: rp.plan.equipos.at(-1).id}; rpChanged();
 }
 function rpRemove(kind, id) {
     if (kind === 'sala') { rp.plan.salas = rp.plan.salas.filter(r => r.id !== id); rp.plan.equipos.forEach(e => { if (e.sala === id) e.sala = ''; }); rp.plan.fuentes.forEach(s => { if (s.sala === id) s.sala = ''; }); }
     if (kind === 'equipo') rp.plan.equipos = rp.plan.equipos.filter(e => e.id !== id);
     if (kind === 'fuente') { rp.plan.fuentes = rp.plan.fuentes.filter(s => s.id !== id); rp.plan.mezclas.forEach(m => { m.envios = m.envios.filter(x => x !== id); }); }
+    if (kind === 'conexion') rp.plan.conexiones = rp.plan.conexiones.filter(c => c.id !== id);
+    rp.plan.conexiones = (rp.plan.conexiones || []).filter(c => rpThing(c.desde) && rpGear(c.hasta));
     rp.sel = null; rpChanged();
 }
 function rpRenumber() {
@@ -271,6 +334,7 @@ document.addEventListener('change', event => {
     if (f === 'mic') {   // al elegir un modelo conocido se completan tipo, patrón y 48 V
         s.mic = el.value.trim().toUpperCase(); const info = rpMicInfo(s.mic);
         if (info) { s.tipo = info.tipo; s.patron = info.patron; s.phantom = info.phantom; }
+        else if (s.mic) rpRememberMic(s.mic, {tipo: s.tipo, patron: s.patron, phantom: s.phantom});
     }
     rpChanged(['mic', 'phantom', 'tipo', 'sala', 'canal'].includes(f) ? 'all' : 'svg');
 });

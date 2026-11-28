@@ -43,6 +43,46 @@ class RecordingPlanTest(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
+    def test_conexiones_a_mano_escenario_y_hoja_conexiones(self):
+        plan = dict(PLAN, equipos=PLAN['equipos'] + [dict(id='dr', tipo='bateria', x=100, y=100, sala='sala2', rot=45), dict(id='raro', tipo='nave espacial')],
+                    conexiones=[dict(id='c1', desde='v2', hasta='x32', tipo='Señal', punto='24', nota='Directo al preamp'),
+                                dict(id='c2', desde='x32', hasta='hp1', tipo='Auriculares', punto='Bus 5 y 6'),
+                                dict(id='c3', desde='v1', hasta='no-existe'), dict(id='c4', desde='x32', hasta='x32')])
+        saved = self.c.post(f'/api/plan-grabacion/{self.sid}', json=plan).json['plan']
+        self.assertEqual([c['id'] for c in saved['conexiones']], ['c1', 'c2'])   # sin destinos inexistentes ni bucles
+        self.assertEqual((saved['equipos'][-2]['tipo'], saved['equipos'][-2]['rot'], saved['equipos'][-1]['tipo']), ('bateria', 45, 'otro'))
+        from recording_plan import all_links, connections
+        lines, _, _ = connections(saved)
+        self.assertNotIn('v2', [s['id'] for s, _ in lines])                     # la conexión a mano reemplaza al cable automático
+        rows = all_links(saved)
+        self.assertIn(('VOZ (PBM R1)', 'X32', 'Señal', '24', 'Manual', 'Directo al preamp'), rows)
+        self.assertNotIn('Automática', [r[4] for r in rows if r[1] == 'Guitarrista'])   # los auriculares conectados a mano no duplican el automático
+        book = zipfile.ZipFile(io.BytesIO(self.c.get(f'/api/plan-grabacion/{self.sid}/excel').data))
+        self.assertIn('xl/worksheets/sheet4.xml', book.namelist())
+        sheet = book.read('xl/worksheets/sheet4.xml').decode()
+        self.assertIn('Directo al preamp', sheet); self.assertIn('Bus 5 y 6', sheet)
+        self.assertIn('Conexiones', book.read('xl/workbook.xml').decode())
+        self.assertEqual(self.c.get(f'/api/plan-grabacion/{self.sid}/pdf').status_code, 200)
+
+    def test_biblioteca_de_microfonos_con_ficha(self):
+        self.assertEqual(self.c.post('/api/microfonos', json={'modelo': '', 'tipo': 'Cinta'}).status_code, 400)
+        self.assertEqual(self.c.post('/api/microfonos', json={'modelo': 'x', 'ficha_url': 'javascript:alert(1)'}).status_code, 400)
+        mic = self.c.post('/api/microfonos', json={'modelo': 'Mi Cinta 1', 'tipo': 'Cinta', 'patron': 'Figura 8', 'phantom': False, 'caracteristicas': 'oscuro'}).json
+        self.assertEqual(mic['modelo'], 'MI CINTA 1')
+        catalog = self.c.get('/api/plan-grabacion/catalogo').json
+        self.assertEqual(catalog['microfonos']['MI CINTA 1']['tipo'], 'Cinta')
+        self.assertIn('bateria', catalog['escenario'])
+        self.assertEqual(self.c.post(f"/api/microfonos/{mic['key']}/ficha", data={'file': (io.BytesIO(b'x'), 'virus.exe')}).status_code, 400)
+        up = self.c.post(f"/api/microfonos/{mic['key']}/ficha", data={'file': (io.BytesIO(b'%PDF-1.4 curva'), 'curva.pdf')})
+        self.assertEqual(up.status_code, 200, up.get_data(as_text=True))
+        response = self.c.get(f"/api/microfonos/{mic['key']}/ficha")
+        self.assertEqual(response.data, b'%PDF-1.4 curva'); response.close()   # en Windows un archivo abierto no se puede borrar
+        stored = Path(self.tmp.name) / 'Microfonos' / up.json['archivo']
+        self.assertTrue(stored.is_file())
+        self.c.post(f"/api/microfonos/{mic['key']}/borrar", json={})
+        self.assertFalse(stored.exists())
+        self.assertNotIn('MI CINTA 1', self.c.get('/api/plan-grabacion/catalogo').json['microfonos'])
+
     def test_guarda_y_limpia_el_plan(self):
         dirty = dict(PLAN, frecuencia=999999, fuentes=PLAN['fuentes'] + [dict(id='x', tecnica='inventada', sala='no-existe', canal=-4, fuente='A' * 500)])
         saved = self.c.post(f'/api/plan-grabacion/{self.sid}', json=dirty).json['plan']
