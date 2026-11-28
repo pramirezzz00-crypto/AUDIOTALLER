@@ -3,6 +3,7 @@ set -euo pipefail
 trap 'echo "::error title=Fallo en build.sh linea $LINENO::$BASH_COMMAND"' ERR
 cd "$(dirname "$0")/../.."
 ARCH="$(uname -m)"
+APP_VERSION="$(python -c 'import version; print(version.VERSION)')"
 mkdir -p build/AudioTaller.iconset output/macos
 python -m pip install -r requirements.txt 'pyinstaller==6.22.3' 'Pillow>=11,<13'
 python packaging/collect_licenses.py build/licenses
@@ -28,6 +29,6 @@ mkdir -p build/dmg
 ditto dist/AudioTaller.app build/dmg/AudioTaller.app
 ln -s /Applications build/dmg/Applications
 cp packaging/macos/LEEME.txt build/dmg/LEEME.txt
-hdiutil create -volname AudioTaller -srcfolder build/dmg -format UDZO "output/macos/AudioTaller-0.3.0-beta-macos-${ARCH}.dmg"
+hdiutil create -volname AudioTaller -srcfolder build/dmg -format UDZO "output/macos/AudioTaller-${APP_VERSION}-beta-macos-${ARCH}.dmg"
 (cd output/macos && shasum -a 256 ./*.dmg > SHA256SUMS.txt)
 python -m pip freeze > "output/macos/dependencias-${ARCH}.txt"

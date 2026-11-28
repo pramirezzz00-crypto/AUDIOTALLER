@@ -1,4 +1,4 @@
-; Instalación por usuario: no modifica C:\AudioTaller ni elimina datos de trabajo.
+﻿; Instalación por usuario: no modifica C:\AudioTaller ni elimina datos de trabajo.
 #ifndef BuildRoot
   #error Falta BuildRoot
 #endif
@@ -8,11 +8,14 @@
 #ifndef OutputRoot
   #error Falta OutputRoot
 #endif
+#ifndef AppVer
+  #define AppVer "0.3.0"
+#endif
 [Setup]
 AppId={{35E28BF4-21A9-4DD2-9137-75E793F85015}
 AppName=AudioTaller
-AppVersion=0.3.0
-AppVerName=AudioTaller 0.3.0 beta
+AppVersion={#AppVer}
+AppVerName=AudioTaller {#AppVer} beta
 AppPublisher=AudioTaller
 AppPublisherURL=https://github.com/pramirezzz00-crypto/AUDIOTALLER
 DefaultDirName={localappdata}\Programs\AudioTaller
@@ -22,7 +25,7 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0
 OutputDir={#OutputRoot}
-OutputBaseFilename=AudioTaller-0.3.0-beta-Setup-x64
+OutputBaseFilename=AudioTaller-{#AppVer}-beta-Setup-x64
 SetupIconFile=..\static\branding\AudioTaller.ico
 UninstallDisplayIcon={app}\AudioTaller.exe
 Compression=lzma2
@@ -32,7 +35,7 @@ DisableProgramGroupPage=yes
 CloseApplications=yes
 RestartApplications=no
 InfoBeforeFile=LEEME.txt
-UninstallDisplayName=AudioTaller 0.3.0 beta
+UninstallDisplayName=AudioTaller {#AppVer} beta
 [Languages]
 Name: "spanish"; MessagesFile: "compiler:Languages\Spanish.isl"
 [Tasks]
@@ -49,6 +52,8 @@ Name: "{group}\Desinstalar AudioTaller"; Filename: "{uninstallexe}"
 [Run]
 Filename: "{app}\AudioTaller.exe"; Parameters: "--instalar-youlean"; StatusMsg: "Instalando Youlean Loudness Meter (si no está)..."; Flags: waituntilterminated; Tasks: youlean
 Filename: "{app}\AudioTaller.exe"; Description: "Abrir AudioTaller"; Flags: nowait postinstall skipifsilent
+; Actualización automática (instalación silenciosa): se vuelve a abrir AudioTaller solo.
+Filename: "{app}\AudioTaller.exe"; Flags: nowait; Check: WizardSilent
 [Code]
 function HasWebView2: Boolean;
 var Version: String;

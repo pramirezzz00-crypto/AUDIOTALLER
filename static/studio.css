@@ -1404,3 +1404,12 @@ body.pl-folded .sidebar .pl-sub{display:none!important}
 .rp-mic-upload{cursor:pointer;align-self:flex-start;justify-self:start}
 .rp-mic-card{display:flex;flex-direction:column;gap:3px;border:1px solid var(--at-line);border-radius:8px;padding:8px 10px;margin:6px 0}
 #rpMicSearch{flex:1;min-width:200px}
+
+/* Actualizaciones */
+.upd-banner{position:fixed;right:18px;bottom:18px;z-index:60;max-width:440px;display:flex;flex-direction:column;gap:10px;padding:14px 16px;border-radius:12px;background:var(--at-panel, #111114);border:1px solid var(--at-accent);box-shadow:0 12px 40px rgba(0,0,0,.45)}
+.upd-banner>div:first-child{display:flex;flex-direction:column;gap:4px}
+.upd-bar{height:6px;border-radius:4px;background:var(--at-deep);overflow:hidden;margin:6px 0}
+.upd-bar i{display:block;height:100%;background:var(--at-accent);transition:width .3s}
+.upd-card .mig-card-actions{flex-wrap:wrap;align-items:center}
+@media (max-width:640px){.upd-banner{left:12px;right:12px;max-width:none}}
+.upd-card .chk{display:flex;align-items:center;gap:6px;margin:0}

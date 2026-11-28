@@ -25,8 +25,9 @@ if ($LASTEXITCODE -ne 0) { throw 'Falló la compilación de AudioTaller.' }
 if ($LASTEXITCODE -ne 0) { throw 'Falló la verificación de recursos.' }
 & $Python "$PSScriptRoot\collect_licenses.py" (Join-Path $BuildRoot 'AudioTaller')
 if ($LASTEXITCODE -ne 0) { throw 'Falló la recopilación de licencias.' }
-& $Iscc "/DBuildRoot=$BuildRoot" "/DToolsRoot=$ToolsRoot" "/DOutputRoot=$OutputRoot" "$PSScriptRoot\installer.iss"
+$appVersion=(& $Python -c "import sys;sys.path.insert(0,r'$repo');import version;print(version.VERSION)").Trim()
+& $Iscc "/DAppVer=$appVersion" "/DBuildRoot=$BuildRoot" "/DToolsRoot=$ToolsRoot" "/DOutputRoot=$OutputRoot" "$PSScriptRoot\installer.iss"
 if ($LASTEXITCODE -ne 0) { throw 'Falló la generación del instalador.' }
-$installer=Join-Path $OutputRoot 'AudioTaller-0.3.0-beta-Setup-x64.exe'
+$installer=Join-Path $OutputRoot "AudioTaller-$appVersion-beta-Setup-x64.exe"
 (Get-FileHash -LiteralPath $installer -Algorithm SHA256).Hash+'  '+(Split-Path -Leaf $installer) | Set-Content -Encoding ascii -LiteralPath (Join-Path $OutputRoot 'SHA256SUMS.txt')
 Write-Output $installer

@@ -2,6 +2,8 @@ name: Instaladores macOS
 on:
   workflow_dispatch:
   push:
+    # Una etiqueta vX.Y.Z (igual a version.py) publica los .dmg en GitHub Releases: de ahí se actualiza la app.
+    tags: ['v*']
     branches: [feature/gestion-y-produccion, redisenio-sala-de-control, claude/beta-pruebas]
     paths:
       - '**.py'
@@ -10,7 +12,7 @@ on:
       - 'static/**'
       - '.github/workflows/macos.yml'
 permissions:
-  contents: read
+  contents: write
 jobs:
   build:
     name: Mac ${{ matrix.arch }}
@@ -39,4 +41,12 @@ jobs:
           path: output/macos/
           if-no-files-found: warn
           retention-days: 30
+      - name: Publicar en GitHub Releases
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp output/macos/SHA256SUMS.txt "output/macos/SHA256SUMS-macos-${{ matrix.arch }}.txt"
+          gh release create "$GITHUB_REF_NAME" --prerelease --title "AudioTaller $GITHUB_REF_NAME" --notes "Instaladores de AudioTaller $GITHUB_REF_NAME." || true
+          gh release upload "$GITHUB_REF_NAME" output/macos/*.dmg "output/macos/SHA256SUMS-macos-${{ matrix.arch }}.txt" --clobber
 # Reintento de prueba: hdiutil falló de forma intermitente en Mac Intel.

@@ -2,6 +2,8 @@ name: Instalador Windows
 on:
   workflow_dispatch:
   push:
+    # Una etiqueta vX.Y.Z (igual a version.py) publica el instalador en GitHub Releases: de ahí se actualiza la app.
+    tags: ['v*']
     branches: [redisenio-sala-de-control, main, claude/beta-pruebas]
     paths:
       - '**.py'
@@ -10,7 +12,7 @@ on:
       - 'static/**'
       - '.github/workflows/windows.yml'
 permissions:
-  contents: read
+  contents: write
 jobs:
   build:
     name: Windows x64
@@ -57,3 +59,13 @@ jobs:
           name: AudioTaller-windows-x64
           path: output/windows/
           if-no-files-found: warn
+      - name: Publicar en GitHub Releases
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          Copy-Item output/windows/SHA256SUMS.txt output/windows/SHA256SUMS-windows.txt
+          gh release create $env:GITHUB_REF_NAME --prerelease --title "AudioTaller $env:GITHUB_REF_NAME" --notes "Instaladores de AudioTaller $env:GITHUB_REF_NAME." 2>$null
+          $global:LASTEXITCODE = 0
+          gh release upload $env:GITHUB_REF_NAME (Get-ChildItem output/windows/*.exe).FullName output/windows/SHA256SUMS-windows.txt --clobber

@@ -229,6 +229,16 @@ Diagnósticos de escritorio para quien trabaje en empaquetado: `desktop.py --sel
 - No hay Developer ID/notarización de Apple. No prometer ausencia de advertencias al instalar.
 - No regenerar ni publicar instaladores por un cambio de documentación. No confundir un artefacto temporal de Actions con una release permanente.
 
+### Publicar una versión (actualización automática)
+
+La app consulta GitHub Releases (`updater.py`) al abrir y cada 6 horas, avisa con un cartel y en Configuración, descarga el instalador de su sistema, comprueba la suma SHA-256 publicada y lo instala sin tocar la carpeta de datos (Windows: instalación silenciosa por usuario que vuelve a abrir la app; Mac: reemplaza `AudioTaller.app`, o abre el `.dmg` si no puede).
+
+1. Subí `VERSION` en `version.py` (por ejemplo `0.3.1`). El instalador de Windows y el `.dmg` toman ese número.
+2. Con el cambio ya integrado, creá la etiqueta igual a la versión: `git tag v0.3.1` y `git push origin v0.3.1` (solo Pedro decide cuándo).
+3. Los workflows de Windows y Mac compilan y suben a la release `v0.3.1` (prelanzamiento) el `.exe`, los `.dmg` y los `SHA256SUMS-*.txt`. Las apps instaladas lo ven solas.
+
+Los usuarios reportan problemas desde Configuración › «Reportar un problema»: se abre su correo hacia `pedroagustinramirezz@gmail.com` con versión y sistema (sin datos de la biblioteca).
+
 ## 11. Pendientes y mejoras propuestas
 
 Estas son propuestas de continuidad, no funciones ya terminadas ni autorización para desplegar servicios:
