@@ -419,6 +419,9 @@ function renderStageInspector(root, key) {
         <div class="row-tight"><button onclick="discoverSessionDialog('${key}')">Buscar sesiones en carpeta</button>
           <button onclick="newNativeSessionDialog('${key}')">Nueva sesión</button></div>
       </div>`}
+      ${key === 'grabacion' ? `<div class="insp-block"><span class="insp-label">Plan de grabación</span>
+        <p class="insp-help">Planta de salas, microfonía (XY, ORTF, A/B…), input list y mezclas de auriculares. Exporta PDF, Excel con el ruteo y la sesión del DAW lista para grabar.</p>
+        <button class="btn-primary" onclick="openRecordingPlan(currentSong.id).catch(report)">Abrir plan de grabación</button></div>` : ''}
       <div class="insp-block"><label class="insp-label" for="stageNote">Documentación y notas de la etapa</label>
         <textarea id="stageNote" rows="6">${esc(draft)}</textarea>
         <div class="row-tight"><button onclick="saveStudioStageNote('${key}')">Guardar nota</button><span id="stageNoteStatus" class="insp-help" role="status"></span></div></div>`;
