@@ -1460,3 +1460,4 @@ body.pl-folded .sidebar .pl-sub{display:none!important}
 .ml-overlay .ml-trace{fill:none;stroke:#00B386;stroke-width:4;stroke-opacity:.85;stroke-linejoin:round}
 .ml-axes{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:6px;align-items:end}
 .ml-axes input{width:100%}
+.upd-credits{grid-column:1/-1;margin:2px 0 0;font-size:12px}

@@ -71,7 +71,9 @@ function updatesCardHtml() {
           : `<button class="btn-primary" ${job?.estado === 'descargando' ? 'disabled' : ''} onclick="updDownload().catch(report)">${job?.estado === 'descargando' ? `Descargando ${job.progreso || 0} %` : 'Actualizar ahora'}</button>`) : ''}
         <button class="mk-btn" onclick="updCheck(true).catch(report)">Buscar actualizaciones</button>
         <label class="chk"><input type="checkbox" ${i.auto === false ? '' : 'checked'} onchange="updSetAuto(this.checked).catch(report)"> Buscar solo y avisarme</label>
-        <button class="mk-btn" onclick="reportProblem().catch(report)">Reportar un problema</button></div></section>`;
+        <button class="mk-btn" onclick="openManual().catch(report)">Manual de uso</button>
+        <button class="mk-btn" onclick="reportProblem().catch(report)">Reportar un problema</button></div>
+      <p class="muted upd-credits">Desarrollado por Bravo, Nahuel · Paganini, Silvio · Ramírez, Pedro A. · Rearte, Hernán · Velasco, Zharelly.</p></section>`;
 }
 function updRepaintCard() {
     const card = $('updCard'); if (!card) return;
@@ -93,3 +95,6 @@ async function reportProblem() {
 // Primera revisión unos segundos después de abrir (sin trabar el arranque) y luego cada 6 horas.
 setTimeout(() => api('/api/actualizaciones').then(info => { upd.info = info; if (info.auto !== false) return updCheck(false); }).catch(() => {}), 12000);
 setInterval(() => { if (upd.info?.auto !== false) updCheck(false).catch(() => {}); }, 6 * 3600 * 1000);
+
+// Manual de uso (PDF navegable incluido en la app).
+async function openManual() { return openPdf('/static/docs/Manual-AudioTaller.pdf', 'Manual-AudioTaller.pdf'); }

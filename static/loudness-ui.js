@@ -201,7 +201,7 @@ function lpResults(r, pens) {
         <p class="lp-verdict">${verdict}${tpWarn ? ' <span class="lp-warn">El true peak pasa de −1 dBTP: al convertirlo a MP3 o AAC puede saturar.</span>' : ''}</p></section>
       <h2 class="lp-h">Resultados <small class="muted">(en dB) · tocá una plataforma para escucharla</small></h2>
       <div class="lp-grid">
-        <button class="lp-card ${lp.sel === 'original' ? 'is-on' : ''}" onclick="lpSelect('original')"><span class="lp-play">${lp.sel === 'original' && lp.playing ? '❚❚' : '▶'}</span><b class="lp-val zero">0.0</b><strong>Original</strong><small>Tu archivo, sin normalizar</small></button>
+        <button class="lp-card ${lp.sel === 'original' ? 'is-on' : ''}" onclick="lpSelect('original')"><span class="lp-play">${lp.sel === 'original' && lp.playing ? '❚❚' : '▶'}</span><b class="lp-val zero">0,0</b><strong>Original</strong><small>Tu archivo, sin normalizar</small></button>
         ${pens.map(p => `<button class="lp-card ${lp.sel === p.id ? 'is-on' : ''}" title="${esc(p.nota)}" onclick="lpSelect('${p.id}')"><span class="lp-play">${lp.sel === p.id && lp.playing ? '❚❚' : '▶'}</span>
           <b class="lp-val ${p.ganancia < 0 ? 'neg' : p.ganancia > 0 ? 'pos' : 'zero'}">${lpSigned(p.ganancia)}</b><strong>${esc(p.nombre)}</strong>
           <small>${p.objetivo === null ? 'Sin normalización' : `Objetivo ${String(p.objetivo).replace('-', '−')} LUFS`}</small></button>`).join('')}
@@ -213,7 +213,7 @@ function lpResults(r, pens) {
       <p class="insp-help">Las plataformas que suben el volumen no pasan de −1 dBTP. Valores de referencia: pueden cambiar y dependen de la configuración de cada oyente (por ejemplo, Spotify «Fuerte» usa −11 LUFS con limitador).</p>`;
 }
 function lpSelLabel(pens) {
-    if (lp.sel === 'original') return 'Original (0.0 dB)';
+    if (lp.sel === 'original') return 'Original (0,0 dB)';
     const p = pens.find(x => x.id === lp.sel);
     return p ? `${p.nombre} (${lpSigned(p.ganancia)} dB)` : '';
 }

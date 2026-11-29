@@ -1,0 +1,386 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Manual de AudioTaller</title>
+<style>
+  @page { size: A4; margin: 18mm 16mm 18mm 16mm; }
+  :root { --ink: #16161A; --muted: #5B5B66; --accent: #12A58F; --accent-soft: #E3F7F3; --line: #DADAE0; --warn: #A65E00; }
+  * { box-sizing: border-box; }
+  body { font: 10.5pt/1.5 "Segoe UI", "Helvetica Neue", Arial, sans-serif; color: var(--ink); margin: 0; }
+  h1 { font-size: 22pt; margin: 0 0 4mm; letter-spacing: -.01em; page-break-before: always; padding-top: 2mm; }
+  h1 .num { color: var(--accent); margin-right: 3mm; }
+  h2 { font-size: 13.5pt; margin: 7mm 0 2mm; }
+  h3 { font-size: 11pt; margin: 5mm 0 1.5mm; }
+  p { margin: 0 0 2.5mm; }
+  ul, ol { margin: 0 0 3mm; padding-left: 6mm; }
+  li { margin: 0 0 1mm; }
+  a { color: var(--accent); text-decoration: none; }
+  figure { margin: 3mm 0 5mm; page-break-inside: avoid; }
+  figure img { width: 100%; border: 1px solid var(--line); border-radius: 2mm; display: block; }
+  figcaption { font-size: 8.5pt; color: var(--muted); margin-top: 1.5mm; }
+  .lead { font-size: 11.5pt; color: #33333B; }
+  .tip, .warn { border-left: 1.2mm solid var(--accent); background: var(--accent-soft); padding: 2.5mm 3.5mm; margin: 3mm 0 4mm; border-radius: 0 1.5mm 1.5mm 0; page-break-inside: avoid; }
+  .warn { border-color: #E39A2D; background: #FFF4E2; }
+  .tip b:first-child, .warn b:first-child { display: block; margin-bottom: 1mm; }
+  table { border-collapse: collapse; width: 100%; margin: 2mm 0 4mm; font-size: 9.5pt; page-break-inside: avoid; }
+  th, td { border-bottom: 1px solid var(--line); padding: 1.6mm 2mm; text-align: left; vertical-align: top; }
+  th { background: #F3F3F6; font-weight: 600; }
+  kbd, code { font-family: Consolas, "SF Mono", monospace; font-size: 9pt; background: #F1F1F4; padding: .2mm 1.2mm; border-radius: 1mm; }
+  .back { font-size: 8.5pt; display: block; text-align: right; margin-top: 4mm; }
+  /* Portada */
+  .cover { height: 258mm; display: flex; flex-direction: column; justify-content: space-between; background: #0B0B0E; color: #F2F2F5; margin: -18mm -16mm 0; padding: 26mm 20mm 22mm; page-break-after: always; }
+  .cover .brand { display: flex; align-items: center; gap: 4mm; font-size: 15pt; font-weight: 700; letter-spacing: .02em; }
+  .cover .brand i { display: inline-flex; gap: 1.2mm; align-items: center; }
+  .cover .brand i b { width: 1.4mm; background: #2FD8BF; border-radius: 1mm; display: block; }
+  .cover h1.title { font-size: 40pt; margin: 0; page-break-before: avoid; line-height: 1.05; }
+  .cover .subtitle { font-size: 14pt; color: #A6A6B0; margin-top: 4mm; }
+  .cover .shot { width: 100%; border-radius: 2.5mm; border: 1px solid #26262C; }
+  .cover .authors { font-size: 10pt; color: #C9C9D1; line-height: 1.7; }
+  .cover .authors b { color: #2FD8BF; display: block; font-size: 8.5pt; letter-spacing: .12em; text-transform: uppercase; margin-bottom: 1mm; }
+  /* Índice */
+  .toc { page-break-before: always; }
+  .toc h2 { margin-top: 0; font-size: 20pt; }
+  .toc ol { list-style: none; padding: 0; columns: 2; column-gap: 10mm; }
+  .toc li { margin: 0 0 1.6mm; break-inside: avoid; }
+  .toc li a { color: var(--ink); }
+  .toc li a span { color: var(--accent); font-weight: 600; display: inline-block; min-width: 7mm; }
+  .toc li ul { list-style: none; padding-left: 7mm; margin: .8mm 0 0; font-size: 9pt; }
+  .toc li ul a { color: var(--muted); }
+  .credits td:first-child { font-weight: 600; width: 45%; }
+</style>
+</head>
+<body>
+
+<section class="cover">
+  <div class="brand"><i><b style="height:4mm"></b><b style="height:7mm"></b><b style="height:5mm"></b><b style="height:8mm"></b></i>AudioTaller</div>
+  <div>
+    <h1 class="title">Manual de uso</h1>
+    <div class="subtitle">La sala de control del productor musical · versión 0.3.2 beta · noviembre de 2026</div>
+  </div>
+  <img class="shot" src="img/cancion.jpg" alt="AudioTaller: una canción abierta como proyecto">
+  <div class="authors"><b>Desarrollado por</b>Bravo, Nahuel · Paganini, Silvio · Ramírez, Pedro A. · Rearte, Hernán · Velasco, Zharelly</div>
+</section>
+
+<nav class="toc" id="indice">
+  <h2>Índice</h2>
+  <ol>
+    <li><a href="#que-es"><span>1</span>Qué es AudioTaller</a></li>
+    <li><a href="#primeros-pasos"><span>2</span>Primeros pasos</a></li>
+    <li><a href="#inicio"><span>3</span>Inicio</a></li>
+    <li><a href="#artistas"><span>4</span>Artistas y formulario del artista</a></li>
+    <li><a href="#producciones"><span>5</span>Producciones y discos</a></li>
+    <li><a href="#cancion"><span>6</span>La canción como proyecto</a>
+      <ul><li><a href="#ab">Transporte y comparación A/B</a></li><li><a href="#ficha-cancion">Ficha de la canción</a></li></ul></li>
+    <li><a href="#plan"><span>7</span>Plan de grabación</a>
+      <ul><li><a href="#plan-planta">Planta, escenario y micrófonos</a></li><li><a href="#plan-conexiones">Conexiones, auriculares y exportes</a></li></ul></li>
+    <li><a href="#catalogo"><span>8</span>Catálogo</a></li>
+    <li><a href="#microfonos"><span>9</span>Biblioteca de micrófonos</a></li>
+    <li><a href="#playlist"><span>10</span>Playlist y portal del artista</a></li>
+    <li><a href="#devoluciones"><span>11</span>Devoluciones</a></li>
+    <li><a href="#masters"><span>12</span>Comparar masters</a></li>
+    <li><a href="#loudness"><span>13</span>Loudness Penalty</a></li>
+    <li><a href="#lanzamientos"><span>14</span>Lanzamientos</a></li>
+    <li><a href="#presupuestos"><span>15</span>Presupuestos</a></li>
+    <li><a href="#audiovisual"><span>16</span>Producciones audiovisuales</a></li>
+    <li><a href="#arreglos"><span>17</span>Arreglos</a></li>
+    <li><a href="#composicion"><span>18</span>Composición</a></li>
+    <li><a href="#entidades"><span>19</span>Entidades</a></li>
+    <li><a href="#estudios"><span>20</span>Estudios</a></li>
+    <li><a href="#plugins"><span>21</span>Plugins</a></li>
+    <li><a href="#papelera"><span>22</span>Papelera</a></li>
+    <li><a href="#configuracion"><span>23</span>Configuración, actualizaciones y ayuda</a></li>
+    <li><a href="#datos"><span>24</span>Tus datos y tus archivos</a></li>
+    <li><a href="#unidades"><span>25</span>Unidades y glosario</a></li>
+    <li><a href="#creditos"><span>26</span>Créditos</a></li>
+  </ol>
+</nav>
+
+<h1 id="que-es"><span class="num">1</span> Qué es AudioTaller</h1>
+<p class="lead">AudioTaller es la sala de control del productor musical: reúne en un solo lugar a los artistas, cada canción con todas sus versiones y sesiones del DAW, las devoluciones del artista, los planes de grabación, los presupuestos y las herramientas de escucha.</p>
+<p>Funciona en <b>Windows 10 u 11</b> y en <b>macOS 13 o posterior</b> (Mac con chip Apple o con Intel). Es una aplicación de escritorio: tu biblioteca vive en tu computadora y los audios originales nunca se mueven ni se modifican.</p>
+<h2>Instalación</h2>
+<ul>
+  <li><b>Windows:</b> ejecutá <code>AudioTaller-0.3.2-beta-Setup-x64.exe</code>. Se instala para tu usuario, sin permisos de administrador.</li>
+  <li><b>Mac:</b> abrí el <code>.dmg</code> de tu tipo de Mac (<code>arm64</code> para chip Apple M1 a M4, <code>x86_64</code> para Intel) y arrastrá AudioTaller a Aplicaciones.</li>
+</ul>
+<p>Los instaladores están en la página de versiones del proyecto en GitHub. A partir de la 0.3.1, la app se actualiza sola (ver <a href="#configuracion">capítulo 23</a>).</p>
+<div class="warn"><b>Versión beta</b>La aplicación todavía no tiene firma de editor. Windows o macOS pueden mostrar una advertencia la primera vez que la abrís.</div>
+<a class="back" href="#indice">Volver al índice</a>
+
+<h1 id="primeros-pasos"><span class="num">2</span> Primeros pasos</h1>
+<h2>Tu perfil</h2>
+<p>La primera vez, AudioTaller te pide tu perfil: como <b>productor</b> (tu nombre) o como <b>estudio</b> (nombre del estudio y sus productores). Esos datos salen en el saludo de Inicio, en los presupuestos y en los mensajes al artista. Se cambian en <a href="#configuracion">Configuración</a>.</p>
+<h2>La pantalla</h2>
+<ul>
+  <li><b>Barra lateral:</b> todas las secciones. Los números en rojo avisan algo pendiente (por ejemplo, formularios de artistas para revisar o devoluciones nuevas).</li>
+  <li><b>Recientes:</b> abajo en la barra, las últimas canciones abiertas.</li>
+  <li><b>Atrás y migas de pan:</b> arriba de cada pantalla, para volver al disco o al artista.</li>
+  <li><b>Asistente (botón ✳ abajo a la derecha):</b> un chat que entiende lo que estás viendo. Podés pedirle, por ejemplo, «Redactá un pitch para el single» o «¿Qué le falta a este disco para subirlo a AMA?». Usa tu propia clave de Claude (ver <a href="#configuracion">Configuración</a>).</li>
+</ul>
+<div class="tip"><b>Atajo</b>En el Catálogo, <kbd>Ctrl</kbd> + <kbd>K</kbd> (<kbd>⌘</kbd> + <kbd>K</kbd> en Mac) lleva directo al buscador.</div>
+<a class="back" href="#indice">Volver al índice</a>
+
+<h1 id="inicio"><span class="num">3</span> Inicio</h1>
+<p>Es el tablero del día: el saludo, el buscador general, la producción en curso agrupada por etapa (Demo, Maquetado, Grabación, Mezcla y Mastering), las últimas devoluciones del artista y «Seguir trabajando», con las canciones tocadas hace poco.</p>
+<figure><img src="img/inicio.jpg" alt="Inicio"><figcaption>Inicio: producción en curso por etapa y últimas devoluciones.</figcaption></figure>
+<p>Cuando un artista respondió el formulario de datos, aparece la tarjeta <b>Formularios de artistas</b>, con «Revisar e importar» y el botón «Buscar respuestas» (ver <a href="#artistas">capítulo 4</a>).</p>
+<a class="back" href="#indice">Volver al índice</a>
+
+<h1 id="artistas"><span class="num">4</span> Artistas y formulario del artista</h1>
+<p>Cada proyecto artístico (solista, banda, dúo, agrupación, ensamble o alias) tiene su ficha: género, ubicación, integrantes con sus roles e instrumentos, datos de gestión colectiva (SADAIC, AADI e IPI), plataformas y contacto. La tarjeta avisa lo que falta para publicar.</p>
+<figure><img src="img/artistas.jpg" alt="Artistas"><figcaption>Artistas: tarjetas con el estado de cada ficha y el detalle a la derecha.</figcaption></figure>
+<h2>Listas estándar</h2>
+<p>Género, localidad, provincia, país e instrumentos sugieren valores normalizados mientras escribís, por ejemplo «mdq» → Mar del Plata o «roc» → Rock. Igual podés escribir texto libre.</p>
+<h2>Enviar un formulario al artista</h2>
+<ol>
+  <li>En la ficha, elegí <b>Enviar un formulario al artista</b>. Si solo querés registrar a un músico, destildá «Incluir los datos del proyecto».</li>
+  <li>Elegí el vencimiento del enlace (3, 7, 15 o 30 días) y compartilo por WhatsApp o correo.</li>
+  <li>El artista lo completa desde el celular, sin cuenta, con su foto y la de cada integrante.</li>
+  <li>AudioTaller revisa solo cada 15 minutos. También podés tocar «Buscar respuestas» en Inicio. Cuando llega una respuesta aparece un aviso en Inicio y en Artistas.</li>
+  <li>En <b>Revisar e importar</b> ves cada dato al lado del que ya tenías y marcás lo que querés pasar a la ficha.</li>
+</ol>
+<figure><img src="img/formulario.jpg" alt="Revisar el formulario del artista"><figcaption>Lo que mandó el artista, dato por dato, antes de importarlo.</figcaption></figure>
+<p><b>Pedir actualización</b> manda el formulario con los datos actuales cargados para que el artista los revise. Cada respuesta queda como registro, de solo lectura, en «Ver respuesta».</p>
+<a class="back" href="#indice">Volver al índice</a>
+
+<h1 id="producciones"><span class="num">5</span> Producciones y discos</h1>
+<p>Producciones es la biblioteca de discos y canciones sueltas. Podés filtrar por tipo y por estado (Borrador, En producción, Finalizado, Lanzado, En pausa), ordenar y ver en cuadrícula o en lista. La barra de colores de cada tarjeta muestra en qué etapa está cada canción.</p>
+<figure><img src="img/producciones.jpg" alt="Producciones"><figcaption>Producciones: arriba, el cambio entre Audio, Audiovisual y Comparar masters.</figcaption></figure>
+<p>Dentro de un disco ves sus canciones con la etapa, la versión de referencia, LUFS, dBTP, formato, devoluciones pendientes y duración. Desde ahí también accedés a créditos, exportación de metadata y campañas de lanzamiento.</p>
+<figure><img src="img/disco.jpg" alt="Disco"><figcaption>Un disco con sus canciones, su estado y las devoluciones pendientes.</figcaption></figure>
+<a class="back" href="#indice">Volver al índice</a>
+
+<h1 id="cancion"><span class="num">6</span> La canción como proyecto</h1>
+<p>Cada canción se ve como un proyecto de DAW: un <b>carril por etapa</b> (Demo, Maquetado, Grabación, Mezcla y Mastering). Cada carril tiene una fila para las <b>sesiones</b> del DAW y otra para los <b>audios</b> (bounces, tomas, mezclas y masters). Cada archivo aparece como un clip ubicado en el tiempo, con su forma de onda.</p>
+<figure><img src="img/cancion.jpg" alt="Canción"><figcaption>La canción: transporte arriba, carriles por etapa al centro y el inspector a la derecha.</figcaption></figure>
+<ul>
+  <li><b>Agregar material:</b> arrastrá archivos al carril o usá «+ Agregar audio o sesión». Los proyectos de DAW se vinculan por su ruta; los audios pueden copiarse a la biblioteca o quedar vinculados.</li>
+  <li><b>Mover entre etapas:</b> arrastrá una sesión a otra etapa para moverla o copiarla, o al «+» de un carril para duplicarla.</li>
+  <li><b>Alto de los carriles:</b> arrastrá el borde inferior de un carril para agrandarlo o achicarlo; las formas de onda se redibujan. Doble clic vuelve al tamaño normal. Se recuerda por etapa.</li>
+  <li><b>Doble clic</b> en un audio lo reproduce; en una sesión la abre en su DAW.</li>
+  <li><b>Inspector:</b> muestra el elemento elegido. Al bajar por la página acompaña la pantalla, así queda a la vista también con Mastering seleccionado.</li>
+</ul>
+<figure><img src="img/cancion-etapa.jpg" alt="Inspector de etapa"><figcaption>Inspector · etapa: documentación, notas y acciones de la etapa elegida.</figcaption></figure>
+<h2 id="ab">Transporte y comparación A/B</h2>
+<p>La barra de transporte reproduce el audio elegido. Para comparar dos versiones (por ejemplo, la mezcla V1 contra la V2), asignalas a <b>A</b> y <b>B</b> y alternás con un clic. El cambio es instantáneo y en el mismo punto: las dos versiones suenan juntas, sincronizadas, y AudioTaller elige cuál escuchás.</p>
+<h2 id="ficha-cancion">Ficha de la canción</h2>
+<p>En «Ficha de la canción» completás los metadatos, la letra, los créditos, los datos de publicación (ISRC e ISWC cuando los tengas), las etiquetas y las notas.</p>
+<figure><img src="img/cancion-ficha.jpg" alt="Ficha de la canción"><figcaption>Datos de la canción por pestañas.</figcaption></figure>
+<p>El menú <b>Más</b> tiene el historial, las devoluciones de esa canción, el plan de grabación, la incorporación de la producción a AudioTaller y el envío a la Papelera.</p>
+<a class="back" href="#indice">Volver al índice</a>
+
+<h1 id="plan"><span class="num">7</span> Plan de grabación</h1>
+<p>Se abre desde la etapa Grabación de la canción. Reúne la planta del estudio, los micrófonos con su técnica, el ruteo, las mezclas de auriculares y los exportes para el día de grabación. Se guarda solo.</p>
+<figure><img src="img/plan.jpg" alt="Plan de grabación"><figcaption>Arriba, el formato de grabación y los exportes; abajo, la planta.</figcaption></figure>
+<h2 id="plan-planta">Planta, escenario y micrófonos</h2>
+<ul>
+  <li><b>Salas:</b> «+ Sala» agrega una sala de toma, de control o de aislación. Se mueven desde la barra de título y se agrandan desde la esquina. Al mover una sala se mueve lo que tiene adentro.</li>
+  <li><b>Músicos e instrumentos:</b> «+ Músico o instrumento» agrega dibujos vistos desde arriba: cantante, guitarrista, bajista, tecladista, violinista, violista, violonchelista, contrabajista, trompetista, trombonista, saxofonista, flautista, clarinetista, percusionista, batería, piano de cola o vertical, amplificadores, monitores, atril, silla y tarima. Se giran desde el inspector; la tarima cambia de tamaño desde su esquina.</li>
+  <li><b>Fuentes con técnica:</b> «+ Fuente con técnica» suma los micrófonos de una técnica: puntual, doble, XY, ORTF, NOS, A/B, M/S, Blumlein, árbol Decca, Glyn Johns, Recorderman, overheads, ambiente, piano de cola, caja directa (DI) y <b>caja directa estéreo (DI L/R)</b>.</li>
+  <li><b>Un micrófono por cápsula:</b> en una toma de dos o más micrófonos elegís el modelo de cada uno. Si no hay dos iguales, poné otro modelo: el plan avisa para revisar nivel y fase.</li>
+  <li><b>Pares estéreo:</b> XY, M/S y Blumlein van en un solo punto. Los pares de geometría fija (ORTF, NOS, Decca) se mueven y giran juntos, sin separarse. Los pares espaciados A/B muestran la distancia en centímetros y avisan si es menor a la recomendada.</li>
+  <li><b>Etiquetas legibles:</b> cada micrófono muestra canal, modelo, técnica y fuente en un recuadro que no pisa a los demás. Los dibujos de instrumentos quedan más suaves para no confundirse con los micrófonos.</li>
+</ul>
+<figure><img src="img/plan-planta.jpg" alt="Planta"><figcaption>La planta: batería en tarima con Glyn Johns, voz, teclados en DI estéreo, bajo por DI y acústica en XY. Los cables van por el borde de la sala.</figcaption></figure>
+<div class="warn"><b>Phantom power</b>Si un micrófono de cinta está marcado con 48 V, el plan muestra una alerta: el phantom puede dañarlo.</div>
+<h2 id="plan-conexiones">Conexiones, auriculares y exportes</h2>
+<p>Los cables se dibujan solos: cada micrófono va al patchbay o stagebox de su sala, o a la consola si la sala no tiene. Los cables recorren el borde de la sala, cada uno en su carril, para que el centro quede libre.</p>
+<p>Si en el estudio el ruteo es distinto, usá <b>🔌 Conectar a mano</b>: tocá el origen y después el equipo de destino. La conexión a mano reemplaza a la automática. El punto que cargues completa la planilla: el punto del patchbay, la entrada del preamplificador o el bus de auriculares. El bus de auriculares pasa a su mezcla y a la sesión de REAPER.</p>
+<figure><img src="img/plan-conexiones.jpg" alt="Conexiones"><figcaption>La tabla de conexiones (automáticas y a mano), la biblioteca de micrófonos y las fichas técnicas y el rider.</figcaption></figure>
+<ul>
+  <li><b>Input list:</b> canal, fuente, técnica, micrófono, tipo, 48 V, sala, patch y quién aporta el micrófono. «Renumerar canales» los ordena por sala.</li>
+  <li><b>Mezclas de auriculares:</b> qué escucha cada músico, incluidos el click y la voz guía.</li>
+  <li><b>Fichas técnicas y rider:</b> subí el rider del artista o la ficha de equipos del estudio. Quedan como adjuntos de la etapa Grabación.</li>
+  <li><b>Exportes:</b> PDF del plan, Excel «Hoja de ruta» (con las hojas Consola, DAW, Rider de micrófonos y Conexiones), y la sesión del DAW lista para grabar: REAPER con entradas y envíos, o DAWproject para Cubase, Studio One y Bitwig.</li>
+  <li><b>Buscar estudio compatible:</b> compara el plan con los estudios de tu directorio (ver <a href="#estudios">capítulo 20</a>).</li>
+</ul>
+<a class="back" href="#indice">Volver al índice</a>
+
+<h1 id="catalogo"><span class="num">8</span> Catálogo</h1>
+<p>Todos los audios de todas las producciones en un solo lugar: tipo (master, mezcla, toma, maqueta o demo), versión, versión vigente, LUFS, dBTP, duración y las playlists donde está cada uno. Seleccioná audios para sumarlos a una playlist o crear una nueva.</p>
+<figure><img src="img/catalogo.jpg" alt="Catálogo"><figcaption>Catálogo: filtros por tipo, artista, versiones vigentes y favoritas.</figcaption></figure>
+<p>La sonoridad integrada (LUFS) y el pico verdadero (dBTP) se miden en segundo plano. Si el pico pasa de −1 dBTP, el valor se marca en ámbar.</p>
+<a class="back" href="#indice">Volver al índice</a>
+
+<h1 id="microfonos"><span class="num">9</span> Biblioteca de micrófonos</h1>
+<p>En <b>Catálogo › Biblioteca de micrófonos</b> están los micrófonos conocidos y los tuyos. Podés buscar por modelo o por característica (por ejemplo «cinta», «válvulas», «figura 8» o «voz») y filtrar por tipo.</p>
+<figure><img src="img/microfonos.jpg" alt="Biblioteca de micrófonos"><figcaption>Cada micrófono con su patrón polar y su curva de respuesta.</figcaption></figure>
+<ul>
+  <li><b>Patrón polar:</b> el diagrama teórico del patrón en dB (omnidireccional, cardioide, supercardioide, hipercardioide, figura 8 o semicardioide). En los multipatrón elegís cuál ver. El patrón real cambia con la frecuencia: consultá la ficha del fabricante.</li>
+  <li><b>Curva de respuesta automática:</b> subí la imagen de la curva o el PDF del manual del micrófono. AudioTaller encuentra el gráfico, lee la curva y la dibuja. Además la muestra en verde sobre tu imagen para que verifiques la lectura.</li>
+  <li><b>Corregir la escala:</b> AudioTaller propone los ejes (de 20 Hz a 20 kHz, 5 dB por división y 0 dB en 1 kHz). Si el gráfico usa otra escala, cargá «Hz desde», «Hz hasta», «dB arriba» y «dB abajo» y tocá «Recalcular».</li>
+  <li><b>Si no se puede leer</b> (imagen borrosa, escaneo torcido o curva dibujada como vector dentro del PDF), queda tu archivo para consultarlo y podés cargar los puntos a mano, por ejemplo <code>50:-3, 1000:0, 6000:+4</code>.</li>
+  <li><b>Fichas técnicas:</b> asociá el PDF o la imagen de la ficha, el enlace del fabricante, o buscala en la web con un clic.</li>
+</ul>
+<figure><img src="img/microfono-curva.jpg" alt="Curva y ficha"><figcaption>La curva de respuesta y la ficha técnica asociada.</figcaption></figure>
+<p>Los micrófonos que escribís en un plan de grabación y no estaban en la biblioteca se guardan solos.</p>
+<a class="back" href="#indice">Volver al índice</a>
+
+<h1 id="playlist"><span class="num">10</span> Playlist y portal del artista</h1>
+<p>Una playlist es una selección ordenada de audios para escuchar con el artista. Podés compartirla localmente o publicarla en tu <b>portal web</b>: una página privada, con usuario y contraseña y fecha de vencimiento, donde el artista escucha y deja devoluciones en el momento exacto del audio.</p>
+<figure><img src="img/playlist.jpg" alt="Playlist"><figcaption>Una playlist con sus audios, el estado del portal y las opciones de publicación.</figcaption></figure>
+<ul>
+  <li><b>Conectar el portal:</b> se usa tu propio proyecto de Firebase. Seguí el «Instructivo del portal» de la barra lateral, que también trae un texto para pedir ayuda a una IA.</li>
+  <li><b>Bandas:</b> al publicar, el correo sale de la ficha del artista. Cada integrante con correo recibe su propio acceso al mismo portal, con la invitación lista para copiar y un botón de WhatsApp.</li>
+  <li><b>En el portal</b> el artista compara A/B al instante y en el mismo punto, y puede marcar un bucle (inicio y fin) para repetir una parte mientras alterna las versiones.</li>
+  <li><b>Actualizar y revocar:</b> al actualizar la playlist se conserva la dirección. Revocar quita el acceso a la página.</li>
+</ul>
+<div class="warn"><b>Audios compartidos</b>Los audios se suben a tu Google Drive como copia y se comparten por enlace. Quien tenga ese enlace directo puede escucharlos aunque la playlist venza.</div>
+<a class="back" href="#indice">Volver al índice</a>
+
+<h1 id="devoluciones"><span class="num">11</span> Devoluciones</h1>
+<p>Acá llegan los comentarios que el artista dejó en el portal, cada uno con el audio y el momento exacto que escuchó. «Buscar devoluciones nuevas» consulta el portal.</p>
+<figure><img src="img/devoluciones.jpg" alt="Devoluciones"><figcaption>Devoluciones: lista con filtros, escucha A/B con bucle y el panel de respuesta.</figcaption></figure>
+<ul>
+  <li><b>Estados:</b> Pendiente, En revisión, Resuelta o Sin cambios. Con los filtros ocultás las resueltas; siguen en el historial de la canción.</li>
+  <li><b>Escuchar antes y después:</b> elegí la versión que tiene el cambio y compará «Lo que escuchó» contra «Con el cambio», con bucle alrededor del comentario.</li>
+  <li><b>Responder:</b> escribí la respuesta al artista y una nota interna (solo la ves vos). «Enviar respuestas al artista» las publica en el portal.</li>
+  <li>Desde una canción (menú <b>Más</b>) se abren solo las devoluciones de esa canción.</li>
+</ul>
+<a class="back" href="#indice">Volver al índice</a>
+
+<h1 id="masters"><span class="num">12</span> Comparar masters</h1>
+<p>En <b>Producciones › Comparar masters</b> elegís tu master y una referencia: del catálogo o un archivo de la computadora. AudioTaller analiza la canción completa, iguala el nivel de las dos y compara el balance tonal banda por banda: subgraves, graves, medios graves, medios, medios agudos, presencia, brillo y aire.</p>
+<figure><img src="img/masters.jpg" alt="Comparar masters"><figcaption>Las dos curvas a igual nivel, la diferencia por banda y qué cambiar primero.</figcaption></figure>
+<ul>
+  <li>Lee WAV y AIFF por partes, también de 32 bits flotantes y de 96 kHz o 192 kHz, sin cargarlos enteros en memoria. MP3, FLAC y M4A los decodifica el sistema.</li>
+  <li>«Qué cambiar primero» ordena las diferencias más grandes y sugiere la herramienta (shelving, paramétrico, EQ dinámico, de-esser o multibanda).</li>
+  <li>También compara el ancho estéreo por banda.</li>
+  <li>Para comparar dentro del DAW, sirven plugins como Metric AB, MCompare, Magic AB, REFERENCE y Diffonic. AudioTaller marca los que tenés instalados.</li>
+</ul>
+<a class="back" href="#indice">Volver al índice</a>
+
+<h1 id="loudness"><span class="num">13</span> Loudness Penalty</h1>
+<p>Subí un master y AudioTaller muestra cuánto lo baja (o sube) cada plataforma al normalizar: YouTube, Spotify, TIDAL, Apple Music, Amazon Music, Deezer y SoundCloud. Tocá una plataforma para escucharlo como va a sonar ahí. El análisis se hace en tu computadora: el audio no se sube a ningún lado.</p>
+<figure><img src="img/loudness.jpg" alt="Loudness Penalty"><figcaption>Sonoridad integrada, pico verdadero, short-term máximo, rango (LRA) y el ajuste de cada plataforma.</figcaption></figure>
+<a class="back" href="#indice">Volver al índice</a>
+
+<h1 id="lanzamientos"><span class="num">14</span> Lanzamientos</h1>
+<p>Las campañas de lanzamiento organizan etapas, fechas límite y una lista de chequeo con condición para avanzar. Por ejemplo: entrega a la distribuidora 28 días antes y pitch a las plataformas 7 días antes. Se crean desde un disco y AudioTaller sugiere un borrador. El «Calendario general» muestra todas las campañas juntas.</p>
+<figure><img src="img/lanzamientos.jpg" alt="Lanzamientos"><figcaption>Campañas de lanzamiento.</figcaption></figure>
+<a class="back" href="#indice">Volver al índice</a>
+
+<h1 id="presupuestos"><span class="num">15</span> Presupuestos</h1>
+<p>Armá presupuestos por bloques (locaciones, personal técnico, personal artístico, soporte, catering y postproducción) con ítems por hora (h), por unidad, por día, por sesión o por canción. Podés cotizar una canción, un disco o una cantidad de canciones, en pesos o en dólares con la cotización que indiques, con descuento, impuesto, adelanto y período de validez.</p>
+<figure><img src="img/presupuestos.jpg" alt="Presupuestos"><figcaption>Un presupuesto con su resumen. «Descargar PDF» arma el documento con tu perfil.</figcaption></figure>
+<a class="back" href="#indice">Volver al índice</a>
+
+<h1 id="audiovisual"><span class="num">16</span> Producciones audiovisuales</h1>
+<p>En <b>Producciones › Audiovisual</b> se organizan videoclips y otras piezas: etapas con tareas (desarrollo, preproducción, rodaje, postproducción, entregas y distribución), secciones del tema y planos, tomas, versiones de edición y perfiles de entrega (master, YouTube, formatos verticales y Spotify Canvas). Si el master de la canción cambia, el video avisa que hay audio nuevo.</p>
+<figure><img src="img/audiovisual.jpg" alt="Audiovisual"><figcaption>Biblioteca audiovisual.</figcaption></figure>
+<a class="back" href="#indice">Volver al índice</a>
+
+<h1 id="arreglos"><span class="num">17</span> Arreglos</h1>
+<p>Escuchá las pistas crudas de cada canción sin abrir el DAW, clasificalas por instrumento y armá una sesión nueva organizada por buses. El reproductor multipista lee los audios por partes, así que funciona también con sesiones grandes en 32 bits flotantes y alta frecuencia de muestreo.</p>
+<figure><img src="img/arreglos.jpg" alt="Arreglos"><figcaption>Arreglos: una tarjeta por canción.</figcaption></figure>
+<a class="back" href="#indice">Volver al índice</a>
+
+<h1 id="composicion"><span class="num">18</span> Composición</h1>
+<ul>
+  <li><b>Beats:</b> tu banco de beats importado desde carpetas, con listas, segmentos y listo para llevar al DAW.</li>
+  <li><b>Letras:</b> colecciones de letras en TXT o DOCX, con orden y visor. Quitar una letra de la colección no la borra de tu computadora.</li>
+  <li><b>Partituras:</b> PDF e imágenes (PNG o JPG) organizados y con visor.</li>
+</ul>
+<figure><img src="img/composicion.jpg" alt="Composición"><figcaption>Composición › Letras.</figcaption></figure>
+<a class="back" href="#indice">Volver al índice</a>
+
+<h1 id="entidades"><span class="num">19</span> Entidades</h1>
+<p>Dónde se registra, se distribuye y se cobra cada parte de una canción en Argentina: la obra (DNDA y SADAIC), el fonograma (DNDA, CAPIF y AADI) y la distribución (AMA o INAMU u otra distribuidora). Cada entidad tiene su ficha, qué te da, qué guarda AudioTaller, procedimientos y una guía en PDF. Con «Preparar con mis datos» se arma la información de una canción para el trámite.</p>
+<figure><img src="img/entidades.jpg" alt="Entidades"><figcaption>Entidades de gestión y registro.</figcaption></figure>
+<div class="tip"><b>Importante</b>AudioTaller prepara la información, pero no hace registros ni distribuye canciones automáticamente.</div>
+<a class="back" href="#indice">Volver al índice</a>
+
+<h1 id="estudios"><span class="num">20</span> Estudios</h1>
+<p>Tu directorio de estudios: salas, cabinas, entradas, mezclas de auriculares, frecuencia de muestreo máxima, micrófonos e instrumentos, consola, DAW y monitoreo. Se cargan a mano o importando una ficha <code>.studio.json</code>. En «Buscar afuera» buscás estudios en la web y cargás en tu directorio los que te interesen. «Compatibilidad con un plan» muestra qué estudio tiene lo que pide tu plan de grabación y qué le falta.</p>
+<figure><img src="img/estudios.jpg" alt="Estudios"><figcaption>Mis estudios.</figcaption></figure>
+<a class="back" href="#indice">Volver al índice</a>
+
+<h1 id="plugins"><span class="num">21</span> Plugins</h1>
+<p>Todo lo que tenés instalado, de qué fabricante es y cómo se licencia (central del fabricante, iLok, número de serie o gratis).</p>
+<figure><img src="img/plugins.jpg" alt="Mis plugins"><figcaption>Mis plugins: buscador, formatos, licencias y tamaño.</figcaption></figure>
+<ul>
+  <li><b>Por proceso:</b> elegí qué querés hacer con el sonido (filtros, shelving, paramétrico, EQ dinámico, tilt, compresión con sus tipos óptico, VCA, FET, Vari-Mu, digital, multibanda, limitador y de-esser, compresión ascendente, puerta, transientes, reverb, delay, chorus, phaser, flanger, trémolo, vibrato y wah). Para cada proceso ves qué hace, cuándo usarlo, tus plugins de ese tipo y los nativos de cada DAW, con la opción «Solo nativos de DAW».</li>
+  <li><b>Optimizador:</b> encuentra plugins duplicados en varios formatos o versiones.</li>
+  <li><b>Sugeridos:</b> una selección orientativa para mezclar y un instalador masivo de gratuitos desde el sitio oficial de cada fabricante.</li>
+  <li><b>Desactivados:</b> los plugins que desinstalaste quedan acá para restaurarlos.</li>
+  <li>El botón de carpeta (📁) muestra dónde está instalado cada plugin.</li>
+</ul>
+<figure><img src="img/plugins-proceso.jpg" alt="Plugins por proceso"><figcaption>Plugins › Por proceso: compresión descendente de tipo óptico.</figcaption></figure>
+<a class="back" href="#indice">Volver al índice</a>
+
+<h1 id="papelera"><span class="num">22</span> Papelera</h1>
+<p>Lo que quitás (archivos, perfiles y proyectos) va a la Papelera y se puede restaurar. La eliminación definitiva borra solo las copias que administra AudioTaller: nunca el audio original vinculado.</p>
+<figure><img src="img/papelera.jpg" alt="Papelera"><figcaption>Papelera.</figcaption></figure>
+<a class="back" href="#indice">Volver al índice</a>
+
+<h1 id="configuracion"><span class="num">23</span> Configuración, actualizaciones y ayuda</h1>
+<figure><img src="img/configuracion.jpg" alt="Configuración"><figcaption>Configuración: perfil, actualizaciones y ayuda, apariencia y migración.</figcaption></figure>
+<h2>Actualizaciones automáticas</h2>
+<p>AudioTaller busca versiones nuevas al abrirse y cada 6 horas. Cuando hay una, muestra un aviso con «Actualizar ahora»: descarga el instalador de tu sistema, comprueba que sea el publicado (suma SHA-256) y lo instala. Se reemplaza solo el programa: tu biblioteca, tus proyectos y tu configuración quedan como están. En Windows la app se cierra y se vuelve a abrir sola. En Mac reemplaza AudioTaller.app; si no puede, abre el instalador para que lo arrastres.</p>
+<p>Podés desactivar la búsqueda automática con «Buscar solo y avisarme» y buscar cuando quieras con «Buscar actualizaciones».</p>
+<h2>Reportar un problema</h2>
+<p>«Reportar un problema» abre tu correo con un mensaje dirigido a <b>pedroagustinramirezz@gmail.com</b>, con la versión y el sistema. No se adjuntan datos de tu biblioteca. Contá qué estabas haciendo y, si podés, sumá una captura.</p>
+<h2>Apariencia</h2>
+<p>Tema oscuro o claro y escala de la interfaz (del 75 % al 150 %). Se guardan en esa computadora.</p>
+<h2>Migrar a otra computadora</h2>
+<p>«Exportar todo» genera un solo archivo con la biblioteca, los proyectos del disco interno y los plugins gratuitos. En la computadora nueva lo importás, y AudioTaller te dice qué plugins con licencia reinstalar y con qué central.</p>
+<h2>Asistente Claude</h2>
+<p>El asistente usa tu propia clave de API de la Claude Console, que se factura aparte de la suscripción a claude.ai. La clave se guarda cifrada en tu computadora. Podés fijar un tope de uso mensual.</p>
+<h2>Este manual</h2>
+<p>Lo abrís cuando quieras con <b>Manual</b>, abajo en la barra lateral, o desde Configuración › Actualizaciones y ayuda › «Manual de uso».</p>
+<a class="back" href="#indice">Volver al índice</a>
+
+<h1 id="datos"><span class="num">24</span> Tus datos y tus archivos</h1>
+<ul>
+  <li><b>Dónde se guardan:</b> la base y la biblioteca de AudioTaller están en la carpeta de datos de tu usuario (en Windows, dentro de <code>%LOCALAPPDATA%\AudioTaller</code>; en Mac, en la carpeta de soporte de aplicaciones). Están separadas del programa, por eso las actualizaciones no las tocan.</li>
+  <li><b>Tus originales:</b> AudioTaller nunca borra, mueve ni sobrescribe tus archivos originales. Guarda sus rutas y los abre desde ahí. Cuando copia algo (un audio incorporado, una ficha de micrófono), trabaja sobre la copia.</li>
+  <li><b>Respaldos:</b> antes de cada cambio de estructura de la base, AudioTaller guarda un respaldo automático.</li>
+  <li><b>Portal web:</b> lo que publicás va a tu propio proyecto de Firebase y a tu Google Drive, no a servidores de AudioTaller.</li>
+</ul>
+<a class="back" href="#indice">Volver al índice</a>
+
+<h1 id="unidades"><span class="num">25</span> Unidades y glosario</h1>
+<p>AudioTaller escribe las magnitudes según el Sistema Internacional de Unidades (SI): un espacio entre el número y la unidad, coma decimal, miles separados con un espacio, y la unidad en cada valor de un rango (por ejemplo «de 2 kHz a 4 kHz»).</p>
+<table>
+  <tr><th>Símbolo</th><th>Nombre</th><th>Uso en AudioTaller</th></tr>
+  <tr><td>Hz, kHz</td><td>hertz, kilohertz</td><td>Frecuencia de muestreo (44,1 kHz; 48 kHz; 96 kHz) y bandas de ecualización.</td></tr>
+  <tr><td>s, ms, min, h</td><td>segundo, milisegundo, minuto, hora</td><td>Duraciones, tiempos de delay y horas de estudio en los presupuestos.</td></tr>
+  <tr><td>dB</td><td>decibel</td><td>Diferencias de nivel y ganancia; dB/oct para pendientes de filtros.</td></tr>
+  <tr><td>dBFS</td><td>decibel a fondo de escala</td><td>Nivel de muestra respecto del máximo digital.</td></tr>
+  <tr><td>dBTP</td><td>decibel de pico verdadero</td><td>Pico entre muestras (ITU-R BS.1770). Recomendado: −1 dBTP o menos.</td></tr>
+  <tr><td>LUFS, LU</td><td>sonoridad relativa al fondo de escala, unidad de sonoridad</td><td>Sonoridad integrada (EBU R128) y diferencias de sonoridad.</td></tr>
+  <tr><td>bit</td><td>bit</td><td>Resolución (16 bits, 24 bits, 32 bits flotante).</td></tr>
+  <tr><td>kB, MB, GB</td><td>kilobyte, megabyte, gigabyte</td><td>Tamaños de archivo con prefijos del SI (1 kB = 1000 B).</td></tr>
+  <tr><td>cm, m</td><td>centímetro, metro</td><td>Distancias entre micrófonos en el plan de grabación.</td></tr>
+  <tr><td>°</td><td>grado</td><td>Ángulos de micrófonos y del patrón polar (sin espacio: 90°).</td></tr>
+  <tr><td>V</td><td>volt</td><td>Phantom power (48 V).</td></tr>
+</table>
+<p>BPM (pulsos por minuto), LUFS, dBTP y dB/oct no son unidades del SI, pero son las convenciones estándar del audio.</p>
+<h2>Glosario</h2>
+<table>
+  <tr><th>Término</th><th>Significado</th></tr>
+  <tr><td>A/B</td><td>Comparar dos versiones alternando cuál se escucha, en el mismo punto.</td></tr>
+  <tr><td>DI</td><td>Caja directa: lleva la señal de línea de un instrumento a la consola sin micrófono.</td></tr>
+  <tr><td>Input list</td><td>Lista de entradas: qué micrófono o DI va a cada canal.</td></tr>
+  <tr><td>Patchbay / stagebox</td><td>Panel de conexiones de la sala hacia la consola.</td></tr>
+  <tr><td>Sesión vigente</td><td>La última sesión válida de una etapa.</td></tr>
+  <tr><td>Portal del artista</td><td>Página privada donde el artista escucha y comenta.</td></tr>
+</table>
+<a class="back" href="#indice">Volver al índice</a>
+
+<h1 id="creditos"><span class="num">26</span> Créditos</h1>
+<p class="lead">AudioTaller fue desarrollado por:</p>
+<table class="credits">
+  <tr><td>Bravo, Nahuel</td><td>Desarrollo</td></tr>
+  <tr><td>Paganini, Silvio</td><td>Desarrollo</td></tr>
+  <tr><td>Ramírez, Pedro A.</td><td>Desarrollo y responsable del producto</td></tr>
+  <tr><td>Rearte, Hernán</td><td>Desarrollo</td></tr>
+  <tr><td>Velasco, Zharelly</td><td>Desarrollo</td></tr>
+</table>
+<p>Manual de uso de AudioTaller 0.3.2 beta. Las capturas usan una biblioteca de demostración con artistas y canciones ficticios.</p>
+<p>Consultas y reportes de problemas: <b>pedroagustinramirezz@gmail.com</b> (desde la app: Configuración › Reportar un problema).</p>
+<a class="back" href="#indice">Volver al índice</a>
+
+</body>
+</html>
