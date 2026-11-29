@@ -382,7 +382,8 @@ def license_notes(plugins):
 
 
 def gb(size):
-    return f'{size / 1024 ** 3:.1f} GB' if size >= 1024 ** 3 else f'{size / 1024 ** 2:.0f} MB'
+    from units import size as si_size   # prefijos del SI (1 MB = 1 000 000 B) y coma decimal
+    return si_size(size)
 
 
 # ----------------------------------------------------------------- importar

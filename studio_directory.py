@@ -8,6 +8,7 @@ La compatibilidad es determinística y explicable: cada requerimiento del plan q
 posible», «falta», «lo llevás vos» o «sin dato». Un dato que no figura en una ficha incompleta es «sin dato», nunca «falta».
 """
 import json
+from units import khz
 import re
 import uuid
 from datetime import date
@@ -104,7 +105,7 @@ def evaluate(studio, plan):
     numeric('Salas', 'Cabinas de aislación', req['cabinas'], studio['cabinas'], 'cabinas')
     numeric('Monitoreo', 'Mezclas de auriculares', req['mezclas'], studio['mezclas_auriculares'], 'mezclas')
     if studio['frecuencia_max'] is not None and studio['frecuencia_max'] < req['frecuencia']:
-        add('Canales', f"Grabar a {req['frecuencia'] / 1000:g} kHz", 'falta', f"Graba hasta {studio['frecuencia_max'] / 1000:g} kHz.")
+        add('Canales', f"Grabar a {khz(req['frecuencia'])}", 'falta', f"Graba hasta {khz(studio['frecuencia_max'])}.")
     stock = {}
     for m in studio['microfonos']:
         stock[m['modelo']] = stock.get(m['modelo'], 0) + m['cantidad']

@@ -152,8 +152,8 @@ async function lpReset() {
     paintLoudness();
     notify('Listo: se borró el análisis. Soltá otro audio para empezar.');
 }
-const lpFmt = v => Number.isFinite(v) ? v.toFixed(1).replace('-', '−') : '—';
-const lpSigned = v => v === 0 ? '0.0' : (v > 0 ? '+' : '−') + Math.abs(v).toFixed(1);
+const lpFmt = v => Number.isFinite(v) ? v.toFixed(1).replace('-', '−').replace('.', ',') : '—';   // coma decimal
+const lpSigned = v => v === 0 ? '0,0' : (v > 0 ? '+' : '−') + Math.abs(v).toFixed(1).replace('.', ',');
 function paintLoudness() {
     const r = lp.result, root = $('loudnessPane');
     const pens = r ? lpPenalties(r) : [];
@@ -192,10 +192,10 @@ function lpResults(r, pens) {
     const worst = Math.min(...pens.map(p => p.ganancia));
     const tpWarn = r.truePeak > -1;
     const over = -14 - r.integrado;
-    const verdict = worst <= -3 ? `Está ${Math.abs(over).toFixed(1)} LU por encima de −14 LUFS: casi todas las plataformas lo bajan, y el volumen extra que ganaste comprimiendo se pierde.`
+    const verdict = worst <= -3 ? `Está ${Math.abs(over).toFixed(1).replace('.', ',')} LU por encima de −14 LUFS: casi todas las plataformas lo bajan, y el volumen extra que ganaste comprimiendo se pierde.`
         : worst < 0 ? 'Está cerca del objetivo: las plataformas lo bajan poco.'
         : 'No lo bajan: en las plataformas que solo bajan va a sonar más despacio que temas más fuertes.';
-    return `<section class="card lp-sum"><div class="lp-file"><b>${esc(lp.name)}</b><small class="mono">${Math.floor(r.duracion / 60)}:${String(Math.round(r.duracion % 60)).padStart(2, '0')} · ${r.canales === 1 ? 'mono' : 'estéreo'} · ${(r.fs / 1000).toFixed(1)} kHz</small></div>
+    return `<section class="card lp-sum"><div class="lp-file"><b>${esc(lp.name)}</b><small class="mono">${Math.floor(r.duracion / 60)}:${String(Math.round(r.duracion % 60)).padStart(2, '0')} · ${r.canales === 1 ? 'mono' : 'estéreo'} · ${formatRate(r.fs)}</small></div>
         <div class="mig-summary lp-meters">${[['LUFS integrado', lpFmt(r.integrado), ''], ['True peak', (r.truePeak > 0 ? '+' : '') + lpFmt(r.truePeak) + ' dBTP', tpWarn ? 'is-warn' : ''], ['Short-term máx.', lpFmt(r.cortoMax) + ' LUFS', ''], ['Rango (LRA)', lpFmt(r.rango) + ' LU', '']]
             .map(([l, v, c]) => `<div class="${c}"><small>${l}</small><b>${v}</b></div>`).join('')}</div>
         <p class="lp-verdict">${verdict}${tpWarn ? ' <span class="lp-warn">El true peak pasa de −1 dBTP: al convertirlo a MP3 o AAC puede saturar.</span>' : ''}</p></section>

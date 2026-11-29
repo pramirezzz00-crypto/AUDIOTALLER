@@ -1,5 +1,6 @@
 """Presupuestos por canción, disco o cantidad de canciones, con bloques de ítems y PDF con el logo del estudio."""
 import io
+from units import decimal
 import json
 import uuid
 from datetime import date, datetime, timedelta
@@ -9,20 +10,20 @@ from redesign import doc_get, doc_list, doc_put, short_text
 from metadata_export import pdf_text, text_width, wrap
 from studio_profile import load_profile
 
-UNITS = ('hs', 'UN', 'día', 'sesión', 'canción', 'mes')
+UNITS = ('h', 'UN', 'día', 'sesión', 'canción', 'mes')   # h: símbolo SI de hora (antes «hs»)
 STATES = ('Borrador', 'Enviado', 'Aceptado', 'Rechazado')
 
 # Bloques del modelo de presupuesto (A–E del ejemplo) más Postproducción.
 TEMPLATE = [
     dict(id='locaciones', titulo='Locaciones', items=[
-        dict(concepto='Estudio de grabación (con técnico)', valor=40, cantidad=6, unidad='hs'),
+        dict(concepto='Estudio de grabación (con técnico)', valor=40, cantidad=6, unidad='h'),
         dict(concepto='Estudio de mezcla', valor=60, cantidad=1, unidad='UN')]),
     dict(id='tecnico', titulo='Personal técnico', items=[
         dict(concepto='Ingeniero de grabación', valor=300, cantidad=1, unidad='UN'),
         dict(concepto='Ingeniero de mezcla', valor=300, cantidad=1, unidad='UN')]),
     dict(id='artistico', titulo='Personal artístico', items=[
-        dict(concepto='Guitarrista', valor=20, cantidad=3, unidad='hs'),
-        dict(concepto='Bajista', valor=20, cantidad=3, unidad='hs')]),
+        dict(concepto='Guitarrista', valor=20, cantidad=3, unidad='h'),
+        dict(concepto='Bajista', valor=20, cantidad=3, unidad='h')]),
     dict(id='soporte', titulo='Soporte', items=[
         dict(concepto='Disco rígido', valor=100, cantidad=1, unidad='UN')]),
     dict(id='catering', titulo='Catering', items=[
@@ -62,7 +63,7 @@ def clean_budget(data):
             raise ValueError('Demasiados ítems en un bloque.')
         clean_blocks.append(dict(id=short_text(block.get('id') or uuid.uuid4().hex[:8], 40), titulo=short_text(block.get('titulo', ''), 80) or 'Otros',
                                  items=[dict(concepto=short_text(i.get('concepto', ''), 160), valor=num(i.get('valor', 0)), cantidad=num(i.get('cantidad', 1)),
-                                             unidad=i.get('unidad') if i.get('unidad') in UNITS else 'UN', por_cancion=bool(i.get('por_cancion')),
+                                             unidad='h' if i.get('unidad') == 'hs' else i.get('unidad') if i.get('unidad') in UNITS else 'UN', por_cancion=bool(i.get('por_cancion')),
                                              nota=short_text(i.get('nota', ''), 200)) for i in items]))
     scope = data.get('alcance') or {}
     kind = scope.get('tipo', 'cantidad')
@@ -323,7 +324,7 @@ def budget_pdf_bytes(doc, calc, scope, songs, profile, logo):
             for line in lines:
                 text(cols[0] + 6, y, line, 9); y -= 12
             text(cols[2] - 6, top, money(conv(item['valor']), out_cur), 9, right=True)
-            qty = f"{item['cantidad']:g} {item['unidad']}"
+            qty = f"{decimal(item['cantidad'], 2)} {'h' if item['unidad'] == 'hs' else item['unidad']}"
             text(cols[3] - 6, top, qty, 9, right=True)
             text(cols[4] - 6, top, money(conv(item['total']), out_cur), 9, True, right=True)
             y -= 2
@@ -344,9 +345,9 @@ def budget_pdf_bytes(doc, calc, scope, songs, profile, logo):
         text(cols[4] - 6, y, value, size, bold, right=True); y -= size + 6
     total_line('Subtotal', money(conv(calc['subtotal']), out_cur))
     if calc['descuento']:
-        total_line(f"Descuento {doc['descuento']:g} %", '- ' + money(conv(calc['descuento']), out_cur))
+        total_line(f"Descuento {decimal(doc['descuento'], 2)} %", '- ' + money(conv(calc['descuento']), out_cur))
     if calc['impuesto']:
-        total_line(f"{doc['impuesto_nombre']} {doc['impuesto']:g} %", money(conv(calc['impuesto']), out_cur))
+        total_line(f"{doc['impuesto_nombre']} {decimal(doc['impuesto'], 2)} %", money(conv(calc['impuesto']), out_cur))
     y -= 8
     ops.append(f'{accent[0]} {accent[1]} {accent[2]} rg {cols[2] - 12} {y - 8} {W - M - cols[2] + 12} 26 re f')
     text(cols[2] - 4, y, 'TOTAL', 13, True, (1, 1, 1))
@@ -357,7 +358,7 @@ def budget_pdf_bytes(doc, calc, scope, songs, profile, logo):
     conditions = [f"Forma de pago: en {'dólares estadounidenses (USD)' if doc['moneda_pago'] == 'USD' else 'pesos argentinos (ARS)'}"
                   + (f" al tipo de cambio del día de pago." if doc['moneda_pago'] != out_cur else '.')]
     if doc['adelanto']:
-        conditions.append(f"Adelanto del {doc['adelanto']:g} % para reservar fechas: {money(conv(calc['adelanto']), out_cur)}.")
+        conditions.append(f"Adelanto del {decimal(doc['adelanto'], 2)} % para reservar fechas: {money(conv(calc['adelanto']), out_cur)}.")
     if doc['validez']['mostrar']:
         conditions.append(f"Presupuesto válido por {doc['validez']['dias']} días desde su emisión.")
     need(30 + 14 * len(conditions))

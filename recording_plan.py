@@ -17,6 +17,7 @@ from flask import jsonify, request, send_file
 
 from management import required_row
 from metadata_export import pdf_text, render_pdf, text_width
+from units import khz
 from redesign import doc_get, doc_list, doc_put
 
 KIND = 'plan_grabacion'
@@ -25,7 +26,7 @@ CANVAS = (1000, 620)
 # Técnicas de microfonía. dx/dy en centímetros respecto del punto de la fuente; ang en grados (0 = hacia arriba).
 TECHNIQUES = {
     'puntual': dict(nombre='Puntual (cercano)', mics=[dict(et='', dx=0, dy=0, ang=0)], patron='Cardioide',
-                    desc='Un micrófono cerca de la fuente (5 a 30 cm). Máxima definición y aislamiento; poca sala.'),
+                    desc='Un micrófono cerca de la fuente (de 5 cm a 30 cm). Máxima definición y aislamiento; poca sala.'),
     'doble': dict(nombre='Doble micrófono', mics=[dict(et='A', dx=-6, dy=0, ang=0), dict(et='B', dx=6, dy=0, ang=0)], patron='',
                   desc='Dos micrófonos distintos sobre la misma fuente (por ejemplo condensador + cinta) para elegir o combinar. Cuidar la fase.'),
     'xy': dict(nombre='Estéreo XY', mics=[dict(et='L', dx=0, dy=0, ang=-45), dict(et='R', dx=0, dy=0, ang=45)], patron='Cardioide',
@@ -51,7 +52,7 @@ TECHNIQUES = {
     'ambiente': dict(nombre='Ambiente / sala', mics=[dict(et='Amb L', dx=-80, dy=150, ang=180), dict(et='Amb R', dx=80, dy=150, ang=180)], patron='Omnidireccional',
                      desc='Micrófonos lejos de la fuente para captar la sala. Se mezclan por debajo de los cercanos.'),
     'piano_cola': dict(nombre='Piano de cola (par interno)', mics=[dict(et='Graves', dx=-35, dy=-20, ang=0), dict(et='Agudos', dx=35, dy=-20, ang=0)], patron='Cardioide',
-                       desc='Par dentro de la cola, sobre graves y agudos a 20-30 cm de las cuerdas, con la tapa abierta.'),
+                       desc='Par dentro de la cola, sobre graves y agudos a una distancia de 20 cm a 30 cm de las cuerdas, con la tapa abierta.'),
     'di': dict(nombre='Caja directa (DI)', mics=[dict(et='DI', dx=0, dy=0, ang=0)], patron='—',
                desc='Señal de línea del instrumento (bajo, teclado, guitarra) por caja directa. No lleva micrófono; phantom solo si la DI es activa.'),
     'di_estereo': dict(nombre='Caja directa estéreo (DI L/R)', mics=[dict(et='L', dx=-6, dy=0, ang=0), dict(et='R', dx=6, dy=0, ang=0)], patron='—',
@@ -317,7 +318,7 @@ def build_xlsx(plan, song_title):
 
     # Hoja 2 · DAW
     daw = Sheet('DAW', [16, 8, 24, 8, 16, 20] + [12] * max(1, len(mixes)))
-    daw.put(1, 1, f"FRECUENCIA DE MUESTREO: {plan['frecuencia'] / 1000:g} kHz · {plan['bits']} bits · {'grabación simultánea' if plan['modo'] == 'simultanea' else 'overdubs'}", 2)
+    daw.put(1, 1, f"FRECUENCIA DE MUESTREO: {khz(plan['frecuencia'])} · {plan['bits']} bits · {'grabación simultánea' if plan['modo'] == 'simultanea' else 'overdubs'}", 2)
     daw.put(2, 1, '01. PISTAS Y ENVÍOS', 1); daw.merge(2, 1, 2, 6)
     for c, h in enumerate(['Fuente', 'N.º pista', 'Nombre pista', 'Input', 'Salida', 'Micrófono'] + [m['nombre'] for m in mixes], 1):
         daw.put(3, c, h, 1)
@@ -462,7 +463,7 @@ def plan_drawing(plan, width):
 def build_pdf(plan, song_title, artist):
     width = 595 - 100
     blocks = [('kicker', 'Plan de grabación'), ('title', song_title), ('small', ' · '.join(x for x in (
-        artist, plan['estudio'], plan['fecha'], f"{plan['frecuencia'] / 1000:g} kHz / {plan['bits']} bits",
+        artist, plan['estudio'], plan['fecha'], f"{khz(plan['frecuencia'])} / {plan['bits']} bits",
         'grabación simultánea' if plan['modo'] == 'simultanea' else 'overdubs') if x)), ('h', 'Planta y conexiones')]
     if plan['salas'] or plan['equipos'] or plan['fuentes']:
         blocks.append(('raw', plan_drawing(plan, width)))

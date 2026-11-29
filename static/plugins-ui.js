@@ -1,7 +1,7 @@
 // Gestor de plugins: instalados, sugeridos y desactivados.
 const plg = {data: null, tab: 'mios', q: '', fmt: '', lic: '', keep: {}, skip: new Set(), job: null};
 const PLG_LIC = {central: ['Central', 'c'], ilok: ['iLok', 'i'], clave: ['Licencia', 'l'], gratis: ['Gratis', 'g'], desconocida: ['Sin identificar', 'u']};
-const plgSize = n => n >= 1024 ** 3 ? (n / 1024 ** 3).toFixed(1) + ' GB' : n >= 1024 ** 2 ? Math.round(n / 1024 ** 2) + ' MB' : Math.max(1, Math.round((n || 0) / 1024)) + ' KB';
+const plgSize = n => formatBytes(n || 0);   // prefijos del SI: kB, MB, GB
 
 async function renderPluginsPane(reload = false) {
     const root = $('pluginsPane');

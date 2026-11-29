@@ -1,6 +1,6 @@
 // Migrar a otra computadora: exportar todo, importar y lista de plugins para reinstalar.
 const mig = {plan: null, preview: null, timer: null, tab: 'exportar'};
-const migSize = n => { n = Number(n) || 0; return n >= 1024 ** 3 ? (n / 1024 ** 3).toFixed(1).replace('.', ',') + ' GB' : n >= 1024 ** 2 ? Math.round(n / 1024 ** 2) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB'; };
+const migSize = n => formatBytes(Number(n) || 0);   // prefijos del SI: kB, MB, GB
 const MIG_DISK = {interno: ['Disco interno', 'ok'], otro: ['Otro disco', 'warn'], externo: ['Disco externo', 'warn'], red: ['Red', 'warn']};
 const MIG_LICENSE = {central: 'Se reinstala con su central: iniciás sesión y la central descarga y activa todo.', ilok: 'Se reinstala desde el sitio del fabricante; la licencia va en tu iLok (USB, nube o esta computadora).',
     clave: 'Se reinstala desde el sitio del fabricante y se activa con tu número de serie o archivo de licencia.', copia: 'AudioTaller los copia y los instala solo en la computadora nueva.'};
@@ -86,7 +86,7 @@ function migProgress(state) {
     const eta = pct > 2 && pct < 100 ? Math.round(secs * (100 - pct) / pct / 60) : null;
     const title = {exportar: 'Generando el archivo de migración', importar: 'Importando la migración', plugins: 'Instalando plugins'}[state.tipo] || 'Migración';
     migShell(`<section class="card mig-run" aria-live="polite"><h2>${title}</h2><p>${esc(state.fase)}</p>
-        <div class="mig-bar"><i style="width:${pct}%"></i></div><p class="muted mono">${pct}% · ${migSize(state.hecho)} de ${migSize(state.total)}${eta !== null ? ` · faltan unos ${eta || 1} min` : ''}${state.archivo ? ' · ' + esc(state.archivo) : ''}</p>
+        <div class="mig-bar"><i style="width:${pct}%"></i></div><p class="muted mono">${pct} % · ${migSize(state.hecho)} de ${migSize(state.total)}${eta !== null ? ` · faltan unos ${eta || 1} min` : ''}${state.archivo ? ' · ' + esc(state.archivo) : ''}</p>
         <p class="muted">Podés seguir usando AudioTaller, pero no lo cierres hasta que termine.</p>
         <button class="mk-btn" onclick="api('/api/migracion/cancelar',{method:'POST'}).catch(report)">Cancelar</button></section>`);
     mig.timer = setTimeout(async () => {

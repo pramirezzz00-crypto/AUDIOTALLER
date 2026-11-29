@@ -58,7 +58,7 @@ function stEditor(s) {
       <span class="insp-label">Capacidad</span>
       <div class="st-form-grid">${f('Entradas simultáneas', `<input name="entradas" inputmode="numeric" value="${v(s.entradas)}" placeholder="Ej.: 32">`)}
         ${f('Cabinas de aislación', `<input name="cabinas" inputmode="numeric" value="${v(s.cabinas)}">`)}${f('Mezclas de auriculares', `<input name="mezclas_auriculares" inputmode="numeric" value="${v(s.mezclas_auriculares)}">`)}
-        ${f('Frecuencia máxima', `<select name="frecuencia_max"><option value="">Sin dato</option>${[48000, 96000, 192000].map(r => `<option value="${r}" ${s.frecuencia_max === r ? 'selected' : ''}>${r / 1000} kHz</option>`).join('')}</select>`)}
+        ${f('Frecuencia máxima', `<select name="frecuencia_max"><option value="">Sin dato</option>${[48000, 96000, 192000].map(r => `<option value="${r}" ${s.frecuencia_max === r ? 'selected' : ''}>${formatRate(r)}</option>`).join('')}</select>`)}
         ${f('Consola / preamps', `<input name="consola" value="${v(s.consola)}">`)}${f('DAW', `<input name="daw" value="${v(s.daw)}" placeholder="Pro Tools, Cubase…">`)}
         ${f('Monitoreo', `<input name="monitoreo" value="${v(s.monitoreo)}" placeholder="Monitores y sistema de auriculares">`, true)}</div>
       <span class="insp-label">Micrófonos</span>
@@ -131,7 +131,7 @@ function stCompatView() {
         ${st.song ? `<button class="link" onclick="openRecordingPlan('${st.song}').catch(report)">Abrir el plan</button>` : ''}</div>
       ${!st.plans.length ? '<p class="muted">Ninguna canción tiene plan de grabación todavía: armalo desde la etapa Grabación de la canción.</p>' : ''}
       ${req ? `<p class="muted">Necesita: <b>${req.entradas}</b> entradas ${req.simultanea ? 'simultáneas' : 'por toma (overdubs)'} · ${countLabel(req.mezclas, 'mezcla', 'mezclas')} de auriculares
-        ${req.cabinas ? '· ' + countLabel(req.cabinas, 'cabina', 'cabinas') : ''}${req.instrumentos.length ? ' · ' + req.instrumentos.join(', ') : ''} · ${req.frecuencia / 1000} kHz</p>` : ''}</section>
+        ${req.cabinas ? '· ' + countLabel(req.cabinas, 'cabina', 'cabinas') : ''}${req.instrumentos.length ? ' · ' + req.instrumentos.join(', ') : ''} · ${formatRate(req.frecuencia)}</p>` : ''}</section>
       ${r ? (r.resultados.length ? `<div class="st-results">${r.resultados.map(x => stResult(x)).join('')}</div>` : '<p class="muted">No tenés estudios cargados para comparar.</p>') : ''}`;
 }
 function stResult(x) {
@@ -151,7 +151,7 @@ async function stQuote(id) {
     const mine = sources.filter(f => f.aporta === 'Productor' && f.mic).map(f => f.mic);
     const pending = x.filas.filter(f => ['desconocido', 'reemplazo', 'falta'].includes(f.estado)).map(f => `- ${f.requisito}: ${f.detalle}`);
     const text = `Hola${s.nombre ? ' ' + s.nombre : ''}! Quería pedir una cotización para grabar «${cancion.titulo}»${cancion.artista ? ' de ' + cancion.artista : ''}.
-${plan.fecha ? 'Fecha tentativa: ' + plan.fecha + '. ' : ''}Grabación ${plan.modo === 'simultanea' ? 'simultánea' : 'por overdubs'} a ${plan.frecuencia / 1000} kHz / ${plan.bits} bits.
+${plan.fecha ? 'Fecha tentativa: ' + plan.fecha + '. ' : ''}Grabación ${plan.modo === 'simultanea' ? 'simultánea' : 'por overdubs'} a ${formatRate(plan.frecuencia)} / ${plan.bits} bits.
 Entradas (${sources.length}):
 ${sources.map(f => `${f.canal || '-'}. ${f.fuente}${f.etiqueta ? ' (' + f.etiqueta + ')' : ''} · ${f.mic || (String(f.tecnica).startsWith('di') ? 'DI' : 'micrófono a definir')}`).join('\n')}
 ${plan.mezclas.length ? `Mezclas de auriculares: ${plan.mezclas.length}.\n` : ''}${mine.length ? `Llevo: ${[...new Set(mine)].join(', ')}.\n` : ''}${pending.length ? `Para confirmar:\n${pending.join('\n')}\n` : ''}¿Qué disponibilidad y tarifa tendrían? ¡Gracias!`;

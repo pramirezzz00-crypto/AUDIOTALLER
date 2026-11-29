@@ -400,10 +400,10 @@ async function openConfig() {
         </label>
         <label class="fld" for="interfaceScale">Escala de interfaz
           <select id="interfaceScale" onchange="setInterfaceScale(this.value)">
-            ${interfaceScales.map(n => `<option value="${n}" ${n === Number(document.documentElement.dataset.interfaceScale || 100) ? 'selected' : ''}>${n}%</option>`).join('')}
+            ${interfaceScales.map(n => `<option value="${n}" ${n === Number(document.documentElement.dataset.interfaceScale || 100) ? 'selected' : ''}>${n} %</option>`).join('')}
           </select>
         </label>
-        <button type="button" class="alt" onclick="setInterfaceScale(100)">Restablecer al 100%</button></div>
+        <button type="button" class="alt" onclick="setInterfaceScale(100)">Restablecer al 100 %</button></div>
       </section><section class="card mig-card" aria-labelledby="migTitle">
         <div><div class="eyebrow">Computadora nueva</div><h2 id="migTitle">Migrar a otra computadora</h2>
           <p class="muted">Exportá en un solo archivo la biblioteca de AudioTaller, los proyectos del disco interno y los plugins gratuitos. En la computadora nueva lo importás y AudioTaller te dice qué plugins con licencia reinstalar y con qué central.</p></div>
@@ -419,7 +419,7 @@ async function openConfig() {
           ${field('Tope mensual (tokens)', `<input name="tope_tokens" inputmode="numeric" value="${c.tope_tokens}">`)}</div>
         <label class="check"><input type="checkbox" name="confirmar" ${c.confirmar ? 'checked' : ''}> Pedir confirmación antes de cualquier cambio</label>
         <label class="check"><input type="checkbox" name="compartir_audio" ${c.compartir_audio ? 'checked' : ''}> Permitir enviar audios para análisis</label>
-        <span class="muted">Uso este mes: ${Number(c.usados || 0).toLocaleString('es-AR')} de ${Number(c.tope_tokens).toLocaleString('es-AR')} tokens. WhatsApp nunca se envía solo: el asistente redacta y vos enviás.</span>
+        <span class="muted">Uso este mes: ${formatDecimal(c.usados || 0, 0)} de ${formatDecimal(c.tope_tokens, 0)} tokens. WhatsApp nunca se envía solo: el asistente redacta y vos enviás.</span>
         <div class="form-actions"><button class="btn-primary">Guardar</button></div></form>`;
 }
 async function saveConfig(form) {

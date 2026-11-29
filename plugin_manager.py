@@ -17,6 +17,7 @@ from flask import jsonify, request
 
 import plugin_catalog
 import plugin_downloads
+from units import size as si_size
 import plugin_inventory
 from runtime_paths import open_path, reveal_path
 
@@ -147,7 +148,7 @@ def install_worker(names):
                     folder.mkdir()
 
                     def progress(done, total, row=row):
-                        row['detalle'] = f'{done / 1024 ** 2:.1f} MB' + (f' de {total / 1024 ** 2:.1f} MB' if total else '')
+                        row['detalle'] = si_size(done) + (f' de {si_size(total)}' if total else '')
                     path = plugin_downloads.download(url, folder, progress)
                     row['estado'], row['detalle'] = 'preparando', path.name
                     plugins, installers = plugin_downloads.prepare(path, folder, find_plugins)

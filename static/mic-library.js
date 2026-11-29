@@ -89,9 +89,9 @@ function mlCurveSvg(points) {
     const y = db => T + (top - Math.max(bottom, Math.min(top, db))) / (top - bottom) * (H - T - 22);
     const path = points.map((p, i) => `${i ? 'L' : 'M'}${x(p[0]).toFixed(1)},${y(p[1]).toFixed(1)}`).join('');
     return `<svg class="ml-curve" viewBox="0 0 ${W} ${H}" role="img" aria-label="Curva de respuesta en frecuencia">
-      ${[20, 100, 1000, 10000, 20000].map(f => `<line x1="${x(f)}" x2="${x(f)}" y1="${T}" y2="${H - 22}" class="ml-ring"/><text x="${x(f)}" y="${H - 6}" text-anchor="middle" class="ml-axis">${f >= 1000 ? f / 1000 + 'k' : f}</text>`).join('')}
+      ${[20, 100, 1000, 10000, 20000].map(f => `<line x1="${x(f)}" x2="${x(f)}" y1="${T}" y2="${H - 22}" class="ml-ring"/><text x="${x(f)}" y="${H - 6}" text-anchor="middle" class="ml-axis">${f >= 1000 ? f / 1000 + ' kHz' : f + ' Hz'}</text>`).join('')}
       ${[10, 0, -10, -20].map(d => `<line x1="${L}" x2="${W - 8}" y1="${y(d)}" y2="${y(d)}" class="ml-ring${d === 0 ? ' is-zero' : ''}"/><text x="${L - 4}" y="${y(d) + 3}" text-anchor="end" class="ml-axis">${d > 0 ? '+' : ''}${d}</text>`).join('')}
-      <path d="${path}" class="ml-line"/>${points.map(p => `<circle cx="${x(p[0])}" cy="${y(p[1])}" r="2.5" class="ml-dot"><title>${p[0]} Hz: ${p[1]} dB</title></circle>`).join('')}</svg>`;
+      <text x="4" y="${T + 8}" class="ml-axis">dB</text><path d="${path}" class="ml-line"/>${points.map(p => `<circle cx="${x(p[0])}" cy="${y(p[1])}" r="2.5" class="ml-dot"><title>${p[0]} Hz: ${p[1]} dB</title></circle>`).join('')}</svg>`;
 }
 function mlNew() { mlib.list.unshift({modelo: '', tipo: 'Condensador', patron: 'Cardioide', phantom: true, nuevo: true}); mlib.sel = ''; mlib.edit = true; renderMicLibrary(); }
 function mlForm(m) {
@@ -104,7 +104,7 @@ function mlForm(m) {
         <label class="chk"><input id="mlPhantom" type="checkbox" ${m.phantom ?? true ? 'checked' : ''}> Necesita phantom 48 V</label>
         <label class="fld">Características (para buscarlo)<input id="mlChars" value="${esc(m.caracteristicas || '')}" placeholder="Ej.: voces, guitarras, brillante, alta presión"></label>
         <label class="fld">Enlace a la ficha del fabricante<input id="mlLink" type="url" value="${esc(m.ficha_url || '')}" placeholder="https://…"></label>
-        <label class="fld ml-wide">Puntos de la curva (Hz:dB, copiados de la ficha)<textarea id="mlPoints" rows="2" placeholder="20:-10, 50:-3, 100:0, 1k:0, 5k:+4, 10k:+2, 20k:-6">${esc(points)}</textarea></label>
+        <label class="fld ml-wide">Puntos de la curva: frecuencia en Hz y nivel en dB (por ejemplo 1000:0 o 1k:0)<textarea id="mlPoints" rows="2" placeholder="20:-10, 50:-3, 100:0, 1k:0, 5k:+4, 10k:+2, 20k:-6">${esc(points)}</textarea></label>
         <label class="fld ml-wide">Notas<textarea id="mlNotes" rows="2" maxlength="600">${esc(m.notas || '')}</textarea></label>
         <div class="row-tight"><button class="btn-primary" onclick="mlSave().catch(report)">Guardar</button><button class="alt" onclick="mlCancel()">Cancelar</button></div></div>`;
 }

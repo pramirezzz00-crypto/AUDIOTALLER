@@ -176,8 +176,10 @@ function studioDisplayHook(page) {
 }
 
 // Notación del SI: coma decimal, espacio entre número y unidad, múltiplos decimales.
+// Números según el SI: coma decimal y miles separados con un espacio que no se corta (1 234,5).
 function formatDecimal(value, digits = 1) {
-    return Number(value).toLocaleString('es-AR', {minimumFractionDigits: 0, maximumFractionDigits: digits, useGrouping: false});
+    const text = Number(value).toLocaleString('es-AR', {minimumFractionDigits: 0, maximumFractionDigits: digits, useGrouping: false});
+    return text.replace(/^(-?)(\d+)/, (_, sign, whole) => sign + (whole.length > 3 ? whole.replace(/\B(?=(\d{3})+$)/g, ' ') : whole));
 }
 function formatBytes(bytes) {
     if (bytes === null || bytes === undefined || Number.isNaN(Number(bytes))) return '—';

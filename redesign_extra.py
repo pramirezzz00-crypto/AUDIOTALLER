@@ -30,7 +30,18 @@ AV_TASKS = {'Desarrollo': ['Idea y concepto', 'Tratamiento audiovisual', 'Refere
             'Postproducción': ['Primer armado', 'Rough cut', 'Fine cut', 'Color', 'Audio del clip', 'Lock'],
             'Entregas': ['Master de archivo', 'YouTube 16:9', 'Short / Reel 9:16', 'Spotify Canvas'],
             'Distribución': ['Estreno', 'Recortes para redes', 'Spotify Canvas cargado']}
-DELIVERY_PROFILES = ['Master de archivo', 'YouTube 16:9', 'Short / Reel / TikTok 9:16', 'Spotify Canvas 9:16 (3–8 s, sin audio)', 'Teaser']
+DELIVERY_PROFILES = ['Master de archivo', 'YouTube 16:9', 'Short / Reel / TikTok 9:16', 'Spotify Canvas 9:16 (3 s a 8 s, sin audio)', 'Teaser']
+LEGACY_PROFILES = {'Spotify Canvas 9:16 (3–8 s, sin audio)': 'Spotify Canvas 9:16 (3 s a 8 s, sin audio)'}   # nombres anteriores de los perfiles de entrega
+
+
+def legacy_profiles(doc):
+    """Los proyectos guardados con un nombre de perfil anterior conservan sus marcas y rutas."""
+    for field in ('entregas', 'entregas_rutas'):
+        if isinstance(doc.get(field), dict):
+            doc[field] = {LEGACY_PROFILES.get(k, k): v for k, v in doc[field].items()}
+    return doc
+
+
 AV_STAGE_COLORS = {'Desarrollo': '#9B8CFF', 'Preproducción': '#5AA7FF', 'Rodaje': '#FFB547', 'Postproducción': '#5ED17E',
                    'Entregas': '#FF6B8B', 'Distribución': '#FFD166'}
 AV_TEXT_FIELDS = (('nombre', 150), ('cliente', 150), ('responsable', 150), ('direccion', 150), ('edicion', 150),
@@ -177,7 +188,7 @@ def register_extra(app, connect, data_folder):
     @app.get('/api/audiovisual')
     def rx_av_list():
         with connect() as db:
-            items = doc_list(db, 'audiovisual')
+            items = {k: legacy_profiles(v) for k, v in doc_list(db, 'audiovisual').items()}
             deleted = {(row['tipo'], row['id']) for row in db.execute('SELECT tipo,id FROM entidades_papelera')}
             items = {key: value for key, value in items.items()
                      if ('audiovisual', key) not in deleted and ('artista', value.get('artista_id', '')) not in deleted}
@@ -254,7 +265,8 @@ def register_extra(app, connect, data_folder):
     def rx_av_save(vid=None):
         data = request.get_json() or {}
         with connect() as db:
-            doc = doc_get(db, 'audiovisual', vid, {}) if vid else {}
+            doc = legacy_profiles(doc_get(db, 'audiovisual', vid, {})) if vid else {}
+            legacy_profiles(data)
             if not vid:
                 origin = data.get('origen', 'cancion')
                 template = data.get('plantilla', 'Videoclip')

@@ -9,13 +9,13 @@ const MC_REGIONS = [
 ];
 const MC_TOOLS = {
     Subgraves: 'filtro pasa altos suave, shelving de graves o compresión multibanda en el grave',
-    Graves: 'shelving o paramétrico ancho en 80–200 Hz; revisá la relación bombo/bajo',
-    'Medios graves': 'paramétrico en 250–500 Hz (la zona del «barro»)',
+    Graves: 'shelving o paramétrico ancho de 80 Hz a 200 Hz; revisá la relación bombo/bajo',
+    'Medios graves': 'paramétrico de 250 Hz a 500 Hz (la zona del «barro»)',
     Medios: 'paramétrico ancho; muchas veces es la voz o las guitarras',
-    'Medios agudos': 'paramétrico o EQ dinámico en 2–4 kHz (zona que cansa el oído)',
+    'Medios agudos': 'paramétrico o EQ dinámico de 2 kHz a 4 kHz (zona que cansa el oído)',
     Presencia: 'EQ dinámico o de-esser si es dureza; shelving si falta definición',
     Brillo: 'shelving de agudos o de-esser si son las eses y los platillos',
-    Aire: 'shelving tipo Pultec en 10–16 kHz',
+    Aire: 'shelving tipo Pultec de 10 kHz a 16 kHz',
 };
 const MC_PLUGINS = [
     ['Metric AB', 'ADPTR Audio', /metric ?ab/i], ['MCompare', 'MeldaProduction', /mcompare/i], ['Magic AB', 'Sample Magic', /magic ?ab/i],
@@ -270,11 +270,11 @@ const mcFmt = v => (v > 0 ? '+' : v < 0 ? '−' : '±') + Math.abs(v).toFixed(1)
 const mcHz = f => f >= 1000 ? (f / 1000).toString().replace('.', ',') + ' kHz' : Math.round(f) + ' Hz';
 function mcSentence(r) {
     if (r.diff === null) return `${r.name}: una de las dos versiones no llega a esas frecuencias.`;
-    if (r.empty) return `${r.name} (${mcHz(r.lo)}–${mcHz(r.hi)}): ${r.diff > 0 ? 'la referencia' : 'tu master'} casi no tiene sonido en esa zona; no se puede comparar.`;
+    if (r.empty) return `${r.name} (de ${mcHz(r.lo)} a ${mcHz(r.hi)}): ${r.diff > 0 ? 'la referencia' : 'tu master'} casi no tiene sonido en esa zona; no se puede comparar.`;
     const size = Math.abs(r.diff), more = r.diff > 0;
-    if (size < 1) return `${r.name} (${mcHz(r.lo)}–${mcHz(r.hi)}): parejo con la referencia.`;
+    if (size < 1) return `${r.name} (de ${mcHz(r.lo)} a ${mcHz(r.hi)}): parejo con la referencia.`;
     const how = size < 3 ? 'un poco' : size < 6 ? 'bastante' : 'mucho';
-    return `${r.name} (${mcHz(r.lo)}–${mcHz(r.hi)}): tu master tiene ${mcFmt(r.diff)} — ${how} ${more ? 'más' : 'menos'} que la referencia. Herramienta: ${MC_TOOLS[r.name]}.`;
+    return `${r.name} (de ${mcHz(r.lo)} a ${mcHz(r.hi)}): tu master tiene ${mcFmt(r.diff)} — ${how} ${more ? 'más' : 'menos'} que la referencia. Herramienta: ${MC_TOOLS[r.name]}.`;
 }
 function mcReport(res) {
     const W = 760, H = 240, pad = 34, lo = Math.log10(20), hi = Math.log10(20000);

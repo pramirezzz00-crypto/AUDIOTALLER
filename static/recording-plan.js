@@ -90,7 +90,7 @@ function paintRecPlan() {
           <button class="btn-primary" onclick="rpCreateSession().catch(report)">Crear sesión del DAW</button>
           <button class="link" onclick="rpDownload('daw').catch(report)">o descargarla</button>
           <button class="mk-btn" onclick="rpSaveNow().then(() => openStudios('compat', rp.sid)).catch(report)">Buscar estudio compatible</button></div></header>
-      <div class="rp-settings card"><label class="fld">Frecuencia<select onchange="rp.plan.frecuencia=Number(this.value);rpChanged('none')">${RP_RATES.map(r => `<option value="${r}" ${p.frecuencia === r ? 'selected' : ''}>${r / 1000} kHz</option>`).join('')}</select></label>
+      <div class="rp-settings card"><label class="fld">Frecuencia<select onchange="rp.plan.frecuencia=Number(this.value);rpChanged('none')">${RP_RATES.map(r => `<option value="${r}" ${p.frecuencia === r ? 'selected' : ''}>${formatRate(r)}</option>`).join('')}</select></label>
         <label class="fld">Resolución<select onchange="rp.plan.bits=Number(this.value);rpChanged('none')">${[16, 24, 32].map(b => `<option value="${b}" ${p.bits === b ? 'selected' : ''}>${b === 32 ? '32 bits flotante' : b + ' bits'}</option>`).join('')}</select></label>
         <div class="fld"><span>Modo</span><div class="seg">${[['overdubs', 'Por overdubs'], ['simultanea', 'Simultánea']].map(([k, l]) => `<button class="${p.modo === k ? 'is-on' : ''}" onclick="rp.plan.modo='${k}';rpChanged()">${l}</button>`).join('')}</div></div>
         <label class="fld">Tempo (BPM)<input inputmode="decimal" value="${esc(p.tempo)}" onchange="rp.plan.tempo=Number(this.value)||120;rpChanged('none')"></label>
