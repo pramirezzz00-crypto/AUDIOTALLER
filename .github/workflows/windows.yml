@@ -46,7 +46,10 @@ jobs:
         shell: pwsh
         run: |
           & "$PWD\build-win\AudioTaller\AudioTaller.exe" --self-test "$PWD\output\windows\diagnostico.json"
-          Start-Sleep -Seconds 5
+          # La app es de ventana: vuelve enseguida y escribe el diagnóstico unos segundos después. Se espera hasta 90 s.
+          $deadline = (Get-Date).AddSeconds(90)
+          while (-not (Test-Path "$PWD\output\windows\diagnostico.json") -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 2 }
+          Start-Sleep -Seconds 2
           Get-Content "$PWD\output\windows\diagnostico.json"
           $diag = Get-Content -Raw "$PWD\output\windows\diagnostico.json" | ConvertFrom-Json
           foreach ($f in $diag.pantallas_fallidas) { Write-Output "::warning title=Pantalla con error::$f" }
