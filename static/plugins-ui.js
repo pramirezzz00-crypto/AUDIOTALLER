@@ -53,7 +53,7 @@ function plgRows() {
 function plgSuggested() {
     const missing = plgAutoMissing();
     return `<p class="muted plg-intro">Una selección orientativa para mezclar. No hace falta tenerlos todos: los plugins son como las zapatillas, usá los que te resulten cómodos.</p>
-      <div class="card plg-mass"><div><div class="eyebrow">Instalador masivo</div><h2>${missing.length ? `${missing.length} gratuitos para instalar con un clic` : 'Tenés todos los gratuitos que AudioTaller instala solo'}</h2>
+      <div class="card plg-mass"><div><div class="eyebrow">Instalador masivo</div><h2>${missing.length ? (missing.length === 1 ? '1 gratuito para instalar con un clic' : `${missing.length} gratuitos para instalar con un clic`) : 'Tenés todos los gratuitos que AudioTaller instala solo'}</h2>
         <p class="muted">AudioTaller los descarga del sitio oficial de cada fabricante y los instala en las carpetas estándar. Nunca reemplaza un plugin que ya tengas. Los que piden cuenta o registro se descargan desde su ficha.</p></div>
         ${missing.length ? `<button class="btn-primary" onclick="plgMassDialog()" ${plg.job?.estado === 'trabajando' ? 'disabled' : ''}>Instalar gratuitos que faltan…</button>` : ''}</div>
       ${plg.data.sugeridos.map(sec => `<section class="plg-sec"><h2>${esc(sec.titulo)}</h2><p class="muted">${esc(sec.descripcion)}</p>

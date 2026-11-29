@@ -64,7 +64,7 @@ function campaignDetail(c) {
         ${s.fecha ? `<span class="muted">Subir a la distribuidora antes del <b>${fmtD(s.limites.distribuidora)}</b> · pitch antes del <b>${fmtD(s.limites.pitch)}</b></span>` : ''}
         ${field('Canciones', `<select data-k="canciones" multiple size="4">${camp.songs.map(x => `<option value="${x.id}" ${s.canciones.includes(x.id) ? 'selected' : ''}>${esc(x.titulo)} · ${esc(x.disco || 'suelta')}</option>`).join('')}</select>`)}
         <div class="row-tight">${CHECKS.map(([k, l]) => `<label class="check"><input type="checkbox" data-check="${k}" ${s.chequeo?.[k] ? 'checked' : ''}> ${l}</label>`).join('')}</div>
-        ${field('Condición para avanzar («abrir camino»)', `<input data-k="condicion" value="${esc(s.condicion || '')}" placeholder="Ej.: el single anterior supera 10.000 escuchas en 4 semanas">`)}
+        ${field('Condición para avanzar («abrir camino»)', `<input data-k="condicion" value="${esc(s.condicion || '')}" placeholder="Ej.: el single anterior supera 10 000 escuchas en 4 semanas">`)}
         <span class="${s.lista ? 'ok-green' : 'warn-amber'}">${s.lista ? '✓ Lista para publicar' : 'Falta completar la lista de chequeo'}</span>
         <button class="btn-ghost" onclick="campStageRemove(${i})">Quitar etapa</button></section>`).join('')}</div>
       <div class="row-tight"><button onclick="campStageAdd()">+ Etapa</button><span class="spacer"></span><button class="alt" onclick="campDelete().catch(report)">Borrar campaña</button><button class="btn-primary" onclick="campSave().catch(report)">Guardar</button></div>
