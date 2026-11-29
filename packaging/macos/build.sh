@@ -29,6 +29,13 @@ mkdir -p build/dmg
 ditto dist/AudioTaller.app build/dmg/AudioTaller.app
 ln -s /Applications build/dmg/Applications
 cp packaging/macos/LEEME.txt build/dmg/LEEME.txt
-hdiutil create -volname AudioTaller -srcfolder build/dmg -format UDZO "output/macos/AudioTaller-${APP_VERSION}-beta-macos-${ARCH}.dmg"
+# hdiutil falla a veces en los runners de GitHub («Resource busy»): se reintenta hasta 3 veces antes de dar error.
+DMG="output/macos/AudioTaller-${APP_VERSION}-beta-macos-${ARCH}.dmg"
+for TRY in 1 2 3; do
+  rm -f "$DMG"
+  if hdiutil create -volname AudioTaller -srcfolder build/dmg -format UDZO "$DMG"; then break; fi
+  if [ "$TRY" = 3 ]; then echo "::error title=hdiutil::No se pudo crear el .dmg después de 3 intentos"; exit 1; fi
+  echo "::warning title=hdiutil::Falló el intento $TRY; se reintenta en 15 s"; sleep 15
+done
 (cd output/macos && shasum -a 256 ./*.dmg > SHA256SUMS.txt)
 python -m pip freeze > "output/macos/dependencias-${ARCH}.txt"
