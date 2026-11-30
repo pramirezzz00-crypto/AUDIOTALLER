@@ -94,6 +94,14 @@ def attach_songs(db, album_id, songs):
                    (uuid.uuid4().hex, sid, 'Asociada a disco', album_id))
 
 
+def set_track(db, sid, number):
+    """Número de pista de una canción dentro de su disco (se guarda en su detalle, sin tocar archivos)."""
+    old = db.execute('SELECT datos FROM detalle_cancion WHERE id=?', (sid,)).fetchone()
+    details = json.loads(old['datos']) if old else {}
+    details['pista'] = int(number) if number else None
+    db.execute('INSERT OR REPLACE INTO detalle_cancion VALUES(?,?)', (sid, json.dumps(details)))
+
+
 def save_registration(db, kind, identity, data):
     """Guarda la ficha dentro de la transacción del llamador, sin perder vínculos de audio."""
     parent, table, fields = ENTITIES[kind]
@@ -152,11 +160,35 @@ def register_publication(app, connect):
         with connect() as db:
             album = required_row(db, 'discos', did)
             db.execute('BEGIN IMMEDIATE')
-            songs = (request.get_json() or {}).get('canciones', [])
+            data = request.get_json() or {}
+            songs = data.get('canciones', [])
             validate_loose_songs(db, album['artista_id'], songs)
             attach_songs(db, did, songs)
+            # Opcional: el número de pista de cada canción suelta que se suma al disco.
+            for sid, number in (data.get('pistas') or {}).items():
+                if sid in songs and str(number).strip():
+                    if not str(number).isdigit() or not 0 < int(number) < 1000:
+                        raise ValueError('Número de pista inválido.')
+                    set_track(db, sid, int(number))
             db.execute('UPDATE detalle_disco SET actualizado=CURRENT_TIMESTAMP WHERE id=?', (did,))
         return jsonify(id=did, incorporadas=len(songs))
+
+    @app.post('/api/discos/<did>/orden')
+    def album_order(did):
+        """Tracklist: el orden que el productor arrastró pasa a ser el número de pista (1, 2, 3…)."""
+        order = (request.get_json() or {}).get('canciones', [])
+        if not isinstance(order, list) or len(order) > 500:
+            raise ValueError('Orden inválido.')
+        with connect() as db:
+            required_row(db, 'discos', did)
+            own = {row['id'] for row in db.execute('SELECT id FROM canciones WHERE disco_id=?', (did,))}
+            if set(order) - own or len(set(order)) != len(order):
+                raise ValueError('Esas canciones no son todas de este disco.')
+            db.execute('BEGIN IMMEDIATE')
+            for number, sid in enumerate(order, 1):
+                set_track(db, sid, number)
+            db.execute('UPDATE detalle_disco SET actualizado=CURRENT_TIMESTAMP WHERE id=?', (did,))
+        return jsonify(ok=True, pistas=len(order))
 
     @app.route('/api/produccion-creditos/<kind>/<identity>', methods=['GET', 'POST'])
     def credits(kind, identity):

@@ -26,18 +26,18 @@ function paintArtists() {
     if (ppl.wizard) return paintWizard(root);
     if (ppl.view === 'radar') return paintRadar(root);
     const q = ppl.q.trim().toLowerCase();
-    const list = ppl.list.filter(a => (!q || [a.nombre, ...a.personas.map(p => p.nombre)].join(' ').toLowerCase().includes(q))
+    const list = ppl.list.filter(a => (!q || [a.nombre, ...a.personas.map(p => p.nombre + ' ' + (p.instrumentos || ''))].join(' ').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().includes(q.normalize('NFD').replace(/\p{Diacritic}/gu, '')))
         && (!ppl.type || a.tipo_proyecto === ppl.type) && (!ppl.relation || a.relacion === ppl.relation));
     const cur = ppl.list.find(a => a.id === ppl.sel);
     const keepFocus = document.activeElement?.id === 'pplQ';
     root.innerHTML = `
       ${artistsTabsHeader()}
       <div class="prod-tools"><label class="search-box"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
-          <input id="pplQ" type="search" placeholder="Buscar artista o integrante…" value="${esc(ppl.q)}"></label>
-        <select aria-label="Relación" onchange="ppl.relation=this.value;paintArtists()"><option value="">Toda relación</option>${RELATIONS.map(r => `<option ${ppl.relation === r ? 'selected' : ''}>${r}</option>`).join('')}</select></div>
+          <input id="pplQ" type="search" placeholder="Buscar artista, integrante o instrumento…" value="${esc(ppl.q)}"></label>
+        ${viewSeg('artistas')}<select aria-label="Relación" onchange="ppl.relation=this.value;paintArtists()"><option value="">Toda relación</option>${RELATIONS.map(r => `<option ${ppl.relation === r ? 'selected' : ''}>${r}</option>`).join('')}</select></div>
       <div class="chips">${[['', 'Todos'], ...PROJECT_TYPES.map(t => [t, t])].map(([id, label]) => `<button class="chip-btn ${ppl.type === id ? 'is-on' : ''}" onclick="ppl.type='${id}';paintArtists()">${label} <span class="mono">${id ? ppl.list.filter(a => a.tipo_proyecto === id).length : ppl.list.length}</span></button>`).join('')}</div>
       <div class="ppl-layout">
-        <div class="ppl-grid">${list.map(a => `<button class="ppl-card ${a.id === ppl.sel ? 'is-on' : ''}" onclick="if(ppl.sel!=='${a.id}'){ppl.sel='${a.id}';paintArtists()}" ondblclick="openArtist('${a.id}',true).catch(report)" title="Doble clic para ver todas sus producciones">
+        <div class="ppl-grid" data-view="artistas">${list.map(a => `<button class="ppl-card ${a.id === ppl.sel ? 'is-on' : ''}" onclick="if(ppl.sel!=='${a.id}'){ppl.sel='${a.id}';paintArtists()}" ondblclick="openArtist('${a.id}',true).catch(report)" title="Doble clic para ver todas sus producciones">
             ${avatar(a)}${a.alertas.length ? '<i class="ppl-alert" title="Tiene datos pendientes"></i>' : ''}
             ${afStateOf(a.id) === 'recibido' ? '<span class="ppl-form ok">● Respondió el formulario</span>' : afStateOf(a.id) === 'pendiente' ? '<span class="ppl-form">○ Formulario enviado</span>' : ''}
             <strong>${esc(a.nombre)}</strong><small>${esc(a.tipo_proyecto)} · ${esc(a.relacion)}</small>
@@ -70,14 +70,16 @@ function artistDetail(a) {
 }
 
 // ── Alta en 4 pasos (también para editar), igual al mockup. Se puede guardar incompleto. ──
-const WIZ_STEPS = [['Proyecto artístico', 'Foto, nombre, tipo, género'], ['Personas', 'Integrantes y autores'], ['Plataformas', 'Spotify, Apple, YouTube'], ['Contacto y portal', 'WhatsApp, mail, acceso']];
+const WIZ_STEPS = [['Datos del artista/banda', 'Foto, nombre, tipo, género'], ['Otros datos del artista', 'Identidad, roles e instrumentos'], ['Plataformas existentes', 'Spotify, Apple, YouTube'], ['Contacto y portal', 'WhatsApp, mail, acceso']];
+const isSolo = d => d.tipo_proyecto === 'Solista';
+const wizSteps = d => WIZ_STEPS.map((s, i) => i === 1 ? [isSolo(d) ? 'Otros datos del artista' : 'Otros datos de sus artistas', isSolo(d) ? 'Identidad, roles e instrumentos' : 'Integrantes, autores e instrumentos'] : s);
 function newArtist() { go('artistsPane'); (ppl.list.length ? Promise.resolve() : loadArtistsPane()).then(() => startWizard()).catch(report); }
 function startWizard(id, step = 0) {
     if (trail.at(-1) !== 'artistsPane') go('artistsPane');
     const a = ppl.list.find(x => x.id === id);
     const pick = a ? JSON.parse(JSON.stringify({nombre: a.nombre, imagen: a.imagen || '', tipo_proyecto: a.tipo_proyecto, relacion: a.relacion, genero: a.genero || '', ciudad: a.ciudad || '',
         sello: a.sello || '', bio: a.bio || '', personas: a.personas, plataformas: a.plataformas, contacto: a.contacto, portal: a.portal, portal_activo: a.portal_activo !== false,
-        primer_lanzamiento: !!a.primer_lanzamiento, ...artistPlace(a)})) : null;
+        primer_lanzamiento: !!a.primer_lanzamiento, historial_integrantes: a.historial_integrantes || [], ...artistPlace(a)})) : null;
     ppl.wizard = {step, id: id || '', path: 'manual', open: 0, data: pick || {nombre: '', imagen: '', tipo_proyecto: 'Solista', relacion: 'Cliente', genero: '', ciudad: '',
         localidad: '', provincia: '', pais: 'Argentina', sello: '', bio: '',
         personas: [{nombre: '', roles: ['Intérprete']}], plataformas: {}, contacto: {}, portal: '', portal_activo: true, primer_lanzamiento: false}};
@@ -131,7 +133,7 @@ function paintWizard(root) {
           <button class="wz-path ${w.path === 'form' ? 'on' : ''}" onclick="readWizard();ppl.wizard.path='form';paintArtists()"><b>✆ Enviar un formulario al artista</b><span>Le llega un enlace por WhatsApp o mail, lo completa desde el celular y vos revisás e importás lo que mandó.</span></button></div></header>
       ${w.path === 'form' ? `<section class="card wiz-form" id="afPanel">${artistFormPanel()}</section>` : `
       <div class="wz-body">
-        <aside class="wz-side">${WIZ_STEPS.map(([t, sub], i) => `<button class="wz-step ${i === w.step ? 'on' : ''}" onclick="wizardGo(${i})"><i class="${wizStepDone(d, i) && i !== w.step ? 'done' : ''}">${wizStepDone(d, i) && i !== w.step ? '✓' : i + 1}</i><span><b>${t}</b><small>${sub}</small></span></button>`).join('')}
+        <aside class="wz-side">${wizSteps(d).map(([t, sub], i) => `<button class="wz-step ${i === w.step ? 'on' : ''}" onclick="wizardGo(${i})"><i class="${wizStepDone(d, i) && i !== w.step ? 'done' : ''}">${wizStepDone(d, i) && i !== w.step ? '✓' : i + 1}</i><span><b>${t}</b><small>${sub}</small></span></button>`).join('')}
           <div class="wz-sum" id="wzSum">${wizSummary(d)}</div></aside>
         <div class="wz-main"><section class="card wz-card">${[wizProject, wizPeople, wizPlatforms, wizContact][w.step](d)}</section>
           <div class="wz-foot">${w.step ? '<button class="alt" onclick="wizardGo(ppl.wizard.step-1)">← Anterior</button>' : '<span></span>'}
@@ -166,13 +168,13 @@ const wzField = (label, html, wide) => `<label class="wz-f ${wide ? 'wide' : ''}
 const wzIn = (key, val, ph = '', attrs = '') => `<input data-w="${key}" value="${esc(val || '')}" placeholder="${esc(ph)}" ${attrs}>`;
 function wizProject(d) {
     const shape = roundType(d.tipo_proyecto) ? 'round' : 'square';
-    return `<div class="avx-cardhead"><strong>Proyecto artístico</strong><span class="muted">El nombre con el que sale en las plataformas. Las personas reales se cargan en el paso siguiente.</span></div>
+    return `<div class="avx-cardhead"><strong>Datos del artista/banda</strong><span class="muted">El nombre con el que sale en las plataformas. Los discos se registran aparte, en Producciones. ${isSolo(d) ? 'Los datos personales van en el paso siguiente.' : 'Cada integrante se carga en el paso siguiente.'}</span></div>
       <div class="wz-proj">
         <label id="wzPhoto" class="wz-photo ${shape}" title="Elegí o arrastrá la foto">${d.imagen ? `<img src="${d.imagen}" alt="Foto de ${esc(d.nombre)}">` : `<span>＋<b>Foto o logo</b><small>JPG o PNG · arrastrala o hacé clic</small></span>`}
           <input type="file" accept="image/jpeg,image/png" onchange="wizardPhoto(this.files[0]).catch(report)" hidden></label>
         <div class="wz-grid">
           ${wzField('Nombre artístico', wzIn('nombre', d.nombre, 'Luna Austral', 'maxlength="150"'), true)}
-          <div class="wz-f wide"><span>Tipo</span><div class="wz-chips">${PROJECT_TYPES.map(t => `<button type="button" class="wz-chip ${d.tipo_proyecto === t ? 'on' : ''}" onclick="readWizard();ppl.wizard.data.tipo_proyecto='${t}';paintArtists()">${t}</button>`).join('')}</div></div>
+          <div class="wz-f wide"><span>Tipo</span><div class="wz-chips">${PROJECT_TYPES.map(t => `<button type="button" class="wz-chip ${d.tipo_proyecto === t ? 'on' : ''}" onclick="wizSetType('${t}')">${t}</button>`).join('')}</div></div>
           ${wzField('Género principal', wzIn('genero', d.genero, 'Elegí o escribí: Pop alternativo', stdAttrs('genero')))}
           ${wzField('Relación con el estudio', `<select data-w="relacion">${RELATIONS.map(t => `<option ${d.relacion === t ? 'selected' : ''}>${t}</option>`).join('')}</select>`)}
           <div class="wz-f wide"><span>Ciudad, provincia y país</span><div class="wz-grid three">
@@ -189,8 +191,11 @@ function wizProject(d) {
 function wizPeople(d) {
     const open = ppl.wizard.open;
     const badge = (ok, label, need) => need ? `<span class="wz-badge ${ok ? 'ok' : 'warn'}">${label}${ok ? ' ✓' : ' · falta'}</span>` : '';
-    return `<div class="avx-cardhead"><strong>Personas: integrantes y autores</strong><span class="muted">Una persona puede ser intérprete, autora o las dos cosas. Se cargan una vez y sirven para todas las canciones.</span></div>
-      ${d.personas.map((p, i) => { const author = p.roles.some(r => r.startsWith('Autor')), perf = p.roles.includes('Intérprete');
+    const solo = isSolo(d);
+    if (solo && !d.personas.length) d.personas.push({nombre: d.nombre, roles: ['Intérprete']});
+    const list = solo ? d.personas.slice(0, 1) : d.personas;
+    return `<div class="avx-cardhead"><strong>${solo ? 'Otros datos del artista' : 'Otros datos de sus artistas'}</strong><span class="muted">${solo ? 'La persona detrás del proyecto: identidad, roles e instrumentos.' : 'Cada integrante con sus roles e instrumentos. Al guardar, cada músico queda también registrado por separado (para trabajarlo después como sesionista).'}</span></div>
+      ${list.map((p, i) => { const author = p.roles.some(r => r.startsWith('Autor')), perf = p.roles.includes('Intérprete');
         return `<div class="wz-person ${open === i ? 'open' : ''}">
           <button type="button" class="wz-phead" onclick="readWizard();ppl.wizard.open=${open === i ? -1 : i};paintArtists()"><span class="wz-ini">${esc(artistInitials(p.nombre || '?'))}</span>
             <span><b>${esc(p.nombre || 'Persona nueva')}</b><small>${esc([p.nombre_legal, p.roles.join(', ')].filter(Boolean).join(' · ') || 'Sin roles')}</small></span>
@@ -201,16 +206,19 @@ function wizPeople(d) {
               ${wzField('Nombre artístico', `<input data-p="${i}" data-k="nombre" value="${esc(p.nombre)}">`)}${wzField('Nombre y apellido legal', `<input data-p="${i}" data-k="nombre_legal" value="${esc(p.nombre_legal || '')}">`)}
               ${wzField('CUIT / CUIL', `<input data-p="${i}" data-k="cuit" value="${esc(p.cuit || '')}" inputmode="numeric">`)}${wzField('Nacionalidad', `<input data-p="${i}" data-k="nacionalidad" value="${esc(p.nacionalidad || '')}" placeholder="Argentina" ${stdAttrs('pais')}>`)}
               ${wzField('Mail', `<input data-p="${i}" data-k="email" value="${esc(p.email || '')}" type="email">`)}${wzField('Teléfono', `<input data-p="${i}" data-k="telefono" value="${esc(p.telefono || '')}">`)}</div>
+            <span class="avx-lbl">Instrumentos <small class="muted">· todos los que toca (sirve para buscarlo como sesionista)</small></span>${wizInstruments(p, i)}
             ${author ? `<span class="avx-lbl">Autoría · para SADAIC y la metadata</span><div class="wz-grid">
               ${wzField('¿Socia/o de SADAIC?', `<select data-p="${i}" data-k="sadaic_estado" data-repaint>${['', 'Sí', 'No', 'En trámite', 'No sé'].map(o => `<option value="${o}" ${(p.sadaic_estado || '') === o ? 'selected' : ''}>${o || 'Elegir…'}</option>`).join('')}</select>`)}
               ${p.sadaic_estado !== 'No' ? wzField('N.º de socio SADAIC', `<input data-p="${i}" data-k="sadaic" value="${esc(p.sadaic || '')}">`) + wzField('Código IPI (autor)', `<input data-p="${i}" data-k="ipi" value="${esc(p.ipi || '')}" inputmode="numeric" placeholder="9 a 11 dígitos">`) : ''}</div>` : ''}
             ${perf ? `<span class="avx-lbl">Interpretación · para AADI</span><div class="wz-grid">
               ${wzField('¿Asociada/o a AADI?', `<select data-p="${i}" data-k="aadi_estado" data-repaint>${['', 'Sí', 'No', 'En trámite', 'No sé'].map(o => `<option value="${o}" ${(p.aadi_estado || '') === o ? 'selected' : ''}>${o || 'Elegir…'}</option>`).join('')}</select>`)}
               ${p.aadi_estado !== 'No' ? wzField('N.º AADI', `<input data-p="${i}" data-k="aadi" value="${esc(p.aadi || '')}">`) : ''}
-              ${wzField('Instrumentos habituales', `<input data-p="${i}" data-k="instrumentos" value="${esc(p.instrumentos || '')}" placeholder="Voz, guitarra" ${stdAttrs('instrumento', true)}>`)}</div>` : ''}
-            <button class="link" onclick="readWizard();ppl.wizard.data.personas.splice(${i},1);ppl.wizard.open=-1;paintArtists()">Quitar persona</button></div>` : ''}</div>`; }).join('')}
-      <div class="row-tight"><button class="alt" onclick="readWizard();ppl.wizard.data.personas.push({nombre:'',roles:['Intérprete']});ppl.wizard.open=ppl.wizard.data.personas.length-1;paintArtists()">+ Agregar persona</button>
-        <button class="btn-ghost" onclick="go('entidades')">Buscar en Entidades</button></div>
+              ${wzField('N.º CAPIF (si tiene)', `<input data-p="${i}" data-k="capif" value="${esc(p.capif || '')}">`)}</div>` : ''}
+            ${p.artista_id ? `<p class="insp-help">Ficha individual: <button class="link" onclick="ppl.sel='${p.artista_id}';ppl.wizard=null;paintArtists()">ver a ${esc(p.nombre)} como músico</button></p>` : ''}
+            ${solo ? '' : `<button class="link" onclick="readWizard();ppl.wizard.data.personas.splice(${i},1);ppl.wizard.open=-1;paintArtists()">Quitar del proyecto</button>`}</div>` : ''}</div>`; }).join('')}
+      ${solo ? '' : `<div class="row-tight"><button class="alt" onclick="readWizard();ppl.wizard.data.personas.push({nombre:'',roles:['Intérprete']});ppl.wizard.open=ppl.wizard.data.personas.length-1;paintArtists()">+ Agregar integrante</button>
+        <button class="alt" onclick="wizPickMusician().catch(report)">Sumar un músico ya registrado</button></div>`}
+      ${!solo && d.historial_integrantes?.length ? `<details class="avx-edit"><summary>Historial de integrantes</summary>${d.historial_integrantes.slice().reverse().map(h => `<div class="muted">${esc(new Date(h.fecha).toLocaleDateString('es-AR'))} · ${esc(h.nombre)} · ${esc(h.accion)}</div>`).join('')}</details>` : ''}
       <p class="insp-help">No se piden datos bancarios: SADAIC, AADI y la distribuidora pagan directo a cada titular. «No sé» está bien: se completa después.</p>`;
 }
 function wizRole(i, role) {
@@ -232,10 +240,18 @@ function wizContact(d) {
       <div class="wz-grid">${wzField('Persona de contacto', `<input data-c="nombre" value="${esc(d.contacto.nombre || '')}" placeholder="Manager o integrante">`)}
         ${wzField('WhatsApp', `<input data-c="whatsapp" value="${esc(d.contacto.whatsapp || '')}" placeholder="+54 9 11 …">`)}
         ${wzField('Mail', `<input data-c="email" value="${esc(d.contacto.email || '')}" type="email">`)}</div>
+      <span class="avx-lbl">Mánager (si tiene)</span>
+      <div class="wz-grid">${wzField('Nombre y apellido', `<input data-c="manager_nombre" value="${esc(d.contacto.manager_nombre || '')}">`)}
+        ${wzField('Teléfono', `<input data-c="manager_telefono" value="${esc(d.contacto.manager_telefono || '')}">`)}
+        ${wzField('Mail', `<input data-c="manager_email" value="${esc(d.contacto.manager_email || '')}" type="email">`)}</div>
       <span class="avx-lbl">Portal de escucha</span>
       <div class="wz-chips"><button type="button" class="wz-chip ${d.portal_activo ? 'on' : ''}" onclick="readWizard();ppl.wizard.data.portal_activo=true;paintArtists()">Crear acceso al portal</button>
         <button type="button" class="wz-chip ${!d.portal_activo ? 'on' : ''}" onclick="readWizard();ppl.wizard.data.portal_activo=false;paintArtists()">Sin portal por ahora</button></div>
-      ${d.portal_activo ? wzField('Mail con el que entra al portal', wzIn('portal', d.portal || d.contacto.email, 'Con este mail escucha y deja devoluciones'), true) : ''}`;
+      ${d.portal_activo ? (isSolo(d) ? wzField('Mail con el que entra al portal', wzIn('portal', d.portal || d.personas[0]?.email || d.contacto.email, 'Con este mail escucha y deja devoluciones'), true)
+        : `${wzField('Mail principal del portal', wzIn('portal', d.portal || d.contacto.email || d.personas.find(p => p.email)?.email, 'Con este mail se publica la playlist'), true)}
+          <div class="wz-portal-members"><span class="avx-lbl">Acceso individual de cada integrante</span>
+          ${d.personas.filter(p => p.nombre).map(p => `<div class="row-tight"><b>${esc(p.nombre)}</b><span class="${p.email ? '' : 'warn-amber'}">${esc(p.email || 'sin mail: cargalo en «Otros datos de sus artistas»')}</span></div>`).join('') || '<p class="muted">Todavía no hay integrantes.</p>'}
+          <p class="insp-help">Cada integrante entra al portal con su propio mail y una contraseña que se genera al publicar.</p></div>`) : ''}`;
 }
 function readWizard() {
     const d = ppl.wizard.data, root = $('artistsPane');
@@ -252,7 +268,17 @@ async function saveWizard(stay) {
     const legacyType = roundType(d.tipo_proyecto) ? 'Solista' : 'Banda';
     for (const [key, list] of [['genero', 'genero'], ['provincia', 'provincia'], ['pais', 'pais']]) d[key] = stdNormalize(list, d[key]);
     d.ciudad = placeText(d);
+    if (isSolo(d)) { d.personas = d.personas.slice(0, 1); if (d.personas[0] && !d.personas[0].nombre) d.personas[0].nombre = d.nombre.trim(); if (!d.portal) d.portal = d.personas[0]?.email || ''; }
     if (!w.id) w.id = (await api('/api/artistas', body({nombre: d.nombre.trim(), tipo: legacyType}))).id;
+    if (!isSolo(d)) {
+        // Registro individual de cada integrante (sin duplicar: si ya tiene ficha, se usa esa).
+        for (const p of d.personas.filter(p => p.nombre && !p.artista_id)) {
+            const same = ppl.list.find(a => a.tipo_proyecto === 'Solista' && a.nombre.trim().toLowerCase() === p.nombre.trim().toLowerCase());
+            p.artista_id = same?.id || (await api('/api/artistas', body({nombre: p.nombre.trim(), tipo: 'Solista'}))).id;
+            if (!same) await api('/api/artistas-rediseno/' + p.artista_id, body({nombre: p.nombre.trim(), tipo_proyecto: 'Solista', relacion: 'Colaborador', personas: [{...p, artista_id: ''}],
+                contacto: {email: p.email || '', telefono: p.telefono || ''}, portal: p.email || '', portal_activo: true, genero: d.genero, localidad: d.localidad, provincia: d.provincia, pais: d.pais}));
+        }
+    }
     await api('/api/artistas-rediseno/' + w.id, body({...d, nombre: d.nombre.trim()}));
     ppl.sel = w.id;
     if (stay) { ppl.list = await api('/api/artistas-rediseno'); paintArtists(); notify('Guardado. Podés seguir completando.'); return; }
@@ -271,7 +297,7 @@ async function artistPhoto(id, file) {
 // ── Formulario para que el artista complete su ficha (portal del artista, enlace privado con vencimiento) ──
 const AF_STATE = {pendiente: ['Esperando respuesta', 'warn-amber'], recibido: ['Respondido: revisalo', 'ok-green'], importado: ['Importado', 'muted'],
     vencido: ['Venció sin respuesta', 'muted'], anulado: ['Anulado', 'muted']};
-ppl.af = {list: [], loadedFor: null, dias: 15, review: null, withProject: true};
+ppl.af = {list: [], loadedFor: null, dias: 15, review: null, withProject: true, tipo: '', members: null};
 function artistFormPanel() {
     const w = ppl.wizard, d = w.data, af = ppl.af;
     if (af.loadedFor !== (w.id || '')) { af.loadedFor = w.id || ''; af.list = []; af.review = null; if (w.id) afRefresh().catch(report); }
@@ -279,17 +305,17 @@ function artistFormPanel() {
     const until = days => new Date(Date.now() + days * 86400000).toLocaleDateString('es-AR', {day: 'numeric', month: 'long'});
     setTimeout(() => afPortalStatus().catch(() => {}), 0);
     return `<h2>Formulario para que el artista complete sus datos</h2>
-      <p class="muted">AudioTaller crea un enlace privado en tu portal. Se lo mandás por WhatsApp o mail, el artista lo completa desde el celular sin crear cuenta
-        (proyecto, integrantes y autores, SADAIC/AADI, plataformas y contacto) y vos revisás e importás dato por dato. Se puede enviar una sola vez y vence.</p>
+      <p class="muted">AudioTaller crea un enlace privado en tu portal. Se lo mandás por WhatsApp o mail, cada persona lo completa desde el celular sin crear cuenta
+        (sus datos, instrumentos, SADAIC/AADI/CAPIF, plataformas y mánager) y vos revisás e importás dato por dato. Se envía una sola vez y vence.</p>
+      ${afTypePicker(d)}
       ${w.id ? '' : `<label class="wz-f"><span>Nombre artístico (para crear la ficha)</span><input id="afName" value="${esc(d.nombre)}" placeholder="Luna Austral"></label>`}
       <div class="row-tight"><label class="wz-f"><span>El enlace vence en</span><select id="afDays" onchange="ppl.af.dias=Number(this.value)">${[3, 7, 15, 30].map(n => `<option value="${n}" ${af.dias === n ? 'selected' : ''}>${n} días (hasta el ${until(n)})</option>`).join('')}</select></label>
-        <button class="btn-primary" onclick="afCreate().catch(afError)">Crear enlace para el artista</button>
+        <button class="btn-primary" onclick="afCreate().catch(afError)">${(af.tipo || d.tipo_proyecto) === 'Solista' ? 'Crear enlace para el artista' : 'Crear un enlace por integrante'}</button>
         ${w.id && d.personas.some(p => p.nombre) ? '<button class="mk-btn" onclick="afCreate(true).catch(afError)" title="El enlace llega con los datos actuales para que el artista los revise y complete">Pedir actualización</button>' : ''}</div>
-      <label class="chk"><input type="checkbox" ${af.withProject ? 'checked' : ''} onchange="ppl.af.withProject=this.checked"> Incluir los datos del proyecto (nombre, tipo, género, biografía y logo).
-        Destildalo si solo querés registrar a un músico sin asociarlo a un proyecto.</label>
+
       <p id="afStatus" class="muted" role="status"></p>
       ${af.list.length ? `<span class="avx-lbl">Pedidos enviados</span><div class="af-list">${af.list.map(f => { const [label, cls] = AF_STATE[f.estado] || [f.estado, 'muted'];
-        return `<div class="af-row"><span class="${cls}">${esc(label)}</span><small class="muted">creado ${esc(new Date(f.creado).toLocaleDateString('es-AR'))} · vence ${esc(new Date(f.vence).toLocaleDateString('es-AR'))}</small>
+        return `<div class="af-row"><span class="${cls}">${esc(label)}${f.integrante ? ` · <b>${esc(f.integrante)}</b>` : ''}</span><small class="muted">creado ${esc(new Date(f.creado).toLocaleDateString('es-AR'))} · vence ${esc(new Date(f.vence).toLocaleDateString('es-AR'))}</small>
           <span class="row-tight">${f.estado === 'pendiente' ? `<button class="mk-btn" onclick="afInvite('${f.id}')">Copiar invitación</button><button class="mk-btn" onclick="afFetch('${f.id}').catch(afError)">Buscar respuesta</button><button class="link" onclick="afClose('${f.id}',false).catch(afError)">Anular</button>` : ''}
             ${f.estado === 'recibido' ? `<button class="btn-primary" onclick="afFetch('${f.id}',true).catch(afError)">Revisar e importar</button>` : ''}
             ${f.estado === 'importado' && f.tiene_respuesta ? `<button class="mk-btn" onclick="afHistory('${f.id}').catch(afError)">Ver respuesta</button>` : ''}</span></div>`; }).join('')}</div>` : ''}
@@ -327,15 +353,25 @@ async function afCreate(update = false) {
         await saveWizard(true);
     }
     const status = $('afStatus'); status.className = 'muted'; status.textContent = 'Preparando el enlace…';
-    const result = await cloudOperation('/api/portal/formularios', {artista_id: w.id, dias: ppl.af.dias, con_proyecto: ppl.af.withProject, precargar: update}, status);
+    const tipo = ppl.af.tipo || w.data.tipo_proyecto || 'Solista';
+    const payload = update ? {artista_id: w.id, dias: ppl.af.dias, con_proyecto: true, precargar: true}
+        : tipo === 'Solista' ? {artista_id: w.id, dias: ppl.af.dias, modo: 'solista', tipo_registro: 'Solista'}
+        : {artista_id: w.id, dias: ppl.af.dias, modo: 'integrantes', tipo_registro: tipo, integrantes: afMembers(w.data).filter(m => m.on && m.nombre.trim())};
+    if (payload.modo === 'integrantes' && !payload.integrantes.length) throw Error('Marcá al menos un integrante o agregá uno con su nombre.');
+    const result = await cloudOperation('/api/portal/formularios', payload, status);
     afRefreshAlerts().catch(() => {});
     await afRefresh();
-    afInvite(result.id, result);
+    if (result.enlaces?.length > 1) {
+        status.className = 'ok-green';
+        status.innerHTML = `✓ Se crearon ${result.enlaces.length} enlaces, uno por integrante. Copiá la invitación de cada uno en «Pedidos enviados».`;
+    } else afInvite(result.id, result);
 }
 function afInviteText(form) {
     const d = ppl.wizard.data, until = new Date(form.vence).toLocaleDateString('es-AR', {day: 'numeric', month: 'long'});
+    if (form.integrante) return `¡Hola ${form.integrante.split(' ')[0]}! Te paso el formulario para cargar tus datos como integrante de ${d.nombre || 'el proyecto'} `
+        + `(tus datos, instrumentos, SADAIC/AADI/CAPIF y plataformas). Lo completás desde el celular, sin crear cuenta: ${form.url}\nEl enlace vence el ${until}.`;
     return `¡Hola${d.contacto?.nombre ? ' ' + d.contacto.nombre.split(' ')[0] : ''}! Te paso el formulario para cargar los datos de ${d.nombre || 'tu proyecto'} `
-        + `(integrantes, autores, SADAIC/AADI, plataformas y contacto). Lo completás desde el celular, sin crear cuenta: ${form.url}\nEl enlace vence el ${until}.`;
+        + `(tus datos, instrumentos, SADAIC/AADI/CAPIF, plataformas y mánager). Lo completás desde el celular, sin crear cuenta: ${form.url}\nEl enlace vence el ${until}.`;
 }
 async function afInvite(id, created) {
     const form = created || ppl.af.list.find(f => f.id === id); if (!form) return;
@@ -397,10 +433,11 @@ function afRows(form) {
     const lead = (r.personas || [])[0] || {};
     const contact = {nombre: r.contacto?.nombre || (r.personas?.length === 1 ? lead.nombre : ''), whatsapp: r.contacto?.whatsapp || lead.telefono, email: r.contacto?.email || lead.email};
     for (const key of ['nombre', 'whatsapp', 'email']) add('Contacto', {nombre: 'Persona de contacto', whatsapp: 'WhatsApp', email: 'Mail'}[key], 'contacto.' + key, d.contacto[key], contact[key]);
+    for (const key of ['manager_nombre', 'manager_telefono', 'manager_email']) add('Contacto', {manager_nombre: 'Mánager', manager_telefono: 'Teléfono del mánager', manager_email: 'Mail del mánager'}[key], 'contacto.' + key, d.contacto[key], r.contacto?.[key]);
     (r.personas || []).forEach((person, i) => {
         const match = d.personas.find(x => stdKey(x.nombre) === stdKey(person.nombre));
         const fields = {nombre_legal: 'Nombre legal', cuit: 'CUIT / CUIL', nacionalidad: 'Nacionalidad', email: 'Mail', telefono: 'Teléfono', instrumentos: 'Instrumentos',
-            sadaic_estado: '¿SADAIC?', sadaic: 'N.º SADAIC', ipi: 'IPI', aadi_estado: '¿AADI?', aadi: 'N.º AADI'};
+            sadaic_estado: '¿SADAIC?', sadaic: 'N.º SADAIC', ipi: 'IPI', aadi_estado: '¿AADI?', aadi: 'N.º AADI', capif: 'N.º CAPIF'};
         if (!match) { rows.push({group: 'Personas', label: 'Persona nueva', path: 'persona.' + i, current: '', incoming: person.nombre + (person.roles?.length ? ' · ' + person.roles.join(', ') : ''), use: true}); return; }
         const norm = (k, v) => k === 'nacionalidad' ? stdNormalize('pais', v) : k === 'instrumentos' ? stdNormalize('instrumento', v, true) : v;
         for (const [k, label] of Object.entries(fields)) add('Personas', `${match.nombre} · ${label}`, `persona.${i}.${k}`, match[k], norm(k, person[k]));
@@ -499,3 +536,60 @@ async function afOpenFor(artistId) {
 }
 setTimeout(() => afRefreshAlerts().then(() => afCheckAll(false)).catch(() => {}), 8000);
 setInterval(() => afCheckAll(false).catch(() => {}), 15 * 60 * 1000);
+
+// Tipo de proyecto: al pasar a Solista se conserva solo la primera persona (un solista es una persona).
+function wizSetType(type) {
+    readWizard();
+    const d = ppl.wizard.data;
+    d.tipo_proyecto = type;
+    if (type === 'Solista') { d.personas = d.personas.slice(0, 1); if (!d.personas.length) d.personas.push({nombre: d.nombre, roles: ['Intérprete']}); ppl.wizard.open = 0; }
+    paintArtists();
+}
+// Instrumentos: varios por persona, como chips. Se elige de la lista estándar o se escribe uno nuevo.
+const wizInstrList = p => String(p.instrumentos || '').split(',').map(x => x.trim()).filter(Boolean);
+function wizInstruments(p, i) {
+    return `<div class="wz-instr">${wizInstrList(p).map((x, k) => `<span class="wz-chip on">${esc(x)} <button type="button" class="link" aria-label="Quitar ${esc(x)}" onclick="wizInstrRemove(${i},${k})">✕</button></span>`).join('')}
+      <input class="wz-instr-in" placeholder="Agregar instrumento: guitarra clásica…" ${stdAttrs('instrumento')} onkeydown="if(event.key==='Enter'){event.preventDefault();wizInstrAdd(${i},this.value)}" onchange="wizInstrAdd(${i},this.value)"></div>`;
+}
+function wizInstrAdd(i, value) {
+    const v = String(value || '').trim(); if (!v) return;
+    readWizard();
+    const p = ppl.wizard.data.personas[i], list = wizInstrList(p);
+    if (!list.some(x => x.toLowerCase() === v.toLowerCase())) list.push(typeof stdNormalize === 'function' ? stdNormalize('instrumento', v) : v);
+    p.instrumentos = list.join(', '); paintArtists();
+    setTimeout(() => document.querySelectorAll('.wz-instr-in')[0]?.focus(), 0);
+}
+function wizInstrRemove(i, k) { readWizard(); const p = ppl.wizard.data.personas[i], list = wizInstrList(p); list.splice(k, 1); p.instrumentos = list.join(', '); paintArtists(); }
+// Sumar a la banda un músico que ya tiene ficha (por ejemplo, un sesionista).
+async function wizPickMusician() {
+    readWizard();
+    const d = ppl.wizard.data, taken = new Set(d.personas.map(p => p.artista_id).filter(Boolean));
+    const options = ppl.list.filter(a => a.tipo_proyecto === 'Solista' && a.id !== ppl.wizard.id && !taken.has(a.id));
+    if (!options.length) throw Error('No hay otros músicos registrados. Agregá un integrante nuevo.');
+    formDialog('Sumar un músico registrado', `<label>Músico<select name="id">${options.map(a => `<option value="${a.id}">${esc(a.nombre)}${a.personas?.[0]?.instrumentos ? ' · ' + esc(a.personas[0].instrumentos) : ''}</option>`).join('')}</select></label>`, async data => {
+        const a = ppl.list.find(x => x.id === data.id), p = a.personas?.[0] || {};
+        d.personas.push({...p, nombre: p.nombre || a.nombre, roles: p.roles?.length ? p.roles : ['Intérprete'], artista_id: a.id});
+        ppl.wizard.open = d.personas.length - 1; paintArtists();
+    });
+}
+
+// Tipo de registro: lo elige el productor antes de generar el formulario (el artista no lo cambia).
+// Solista: un enlace. Banda, dúo, agrupación…: un enlace individual por integrante; se importan a medida que responden.
+function afMembers(d) {
+    if (!ppl.af.members || ppl.af.membersFor !== ppl.wizard.id) {
+        ppl.af.membersFor = ppl.wizard.id;
+        ppl.af.members = (d.personas || []).filter(p => p.nombre).map(p => ({nombre: p.nombre, email: p.email || '', on: true}));
+        if (!ppl.af.members.length) ppl.af.members.push({nombre: '', email: '', on: true});
+    }
+    return ppl.af.members;
+}
+function afTypePicker(d) {
+    const tipo = ppl.af.tipo || d.tipo_proyecto || 'Solista';
+    const members = tipo === 'Solista' ? [] : afMembers(d);
+    return `<div class="wz-f wide"><span>Tipo de registro (no lo modifica quien recibe el formulario)</span><div class="wz-chips">${PROJECT_TYPES.map(t => `<button type="button" class="wz-chip ${tipo === t ? 'on' : ''}" onclick="ppl.af.tipo='${t}';afRepaint()">${t}</button>`).join('')}</div></div>
+      ${tipo === 'Solista' ? '<p class="insp-help">El artista recibe un formulario con sus datos individuales, plataformas y contacto del mánager.</p>' : `<div class="af-members"><span class="avx-lbl">Integrantes que reciben su formulario</span>
+        ${members.map((m, i) => `<div class="row-tight af-member"><input type="checkbox" ${m.on ? 'checked' : ''} onchange="ppl.af.members[${i}].on=this.checked" aria-label="Enviar a ${esc(m.nombre || 'integrante')}">
+          <input value="${esc(m.nombre)}" placeholder="Nombre del integrante" oninput="ppl.af.members[${i}].nombre=this.value"><input value="${esc(m.email)}" placeholder="Mail (opcional)" type="email" oninput="ppl.af.members[${i}].email=this.value"></div>`).join('')}
+        <button class="link" onclick="ppl.af.members.push({nombre:'',email:'',on:true});afRepaint()">+ Otro integrante</button>
+        <p class="insp-help">Cada integrante completa sus datos individuales. Las plataformas que cargue uno aparecen solas en los formularios del resto. Vas importando a medida que responden.</p></div>`}`;
+}

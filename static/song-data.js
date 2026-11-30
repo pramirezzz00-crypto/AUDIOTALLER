@@ -29,8 +29,8 @@ function addSongRecording(record = {}) {
     block.dataset.id = record.id || '';
     block.innerHTML = `<legend>${esc(record.nombre || 'Nueva grabación')}</legend><div class="song-data-grid">${publicationInputs(recordingFields,record)}</div>
         <button type="button" class="alt">Quitar de la ficha</button>`;
-    block.querySelector('button').onclick = () => {
-        if (confirm('¿Quitar esta grabación de la ficha? Los audios y las sesiones se conservan.')) { block.remove(); songDataDirty=true; }
+    block.querySelector('button').onclick = async () => {
+        if (await appConfirm({title: 'Quitar grabación', message: '¿Quitar esta grabación de la ficha? Los audios y las sesiones se conservan.', confirmLabel: 'Quitar'})) { block.remove(); songDataDirty=true; }
     };
     $('songRecordings').append(block);
 }
@@ -57,7 +57,7 @@ async function songDataDialog(id) {
         <label>Estado<select name="estado">${productionStates.filter(state=>state!=='Sin estado').map(state=>`<option ${song.estado===state?'selected':''}>${state}</option>`).join('')}</select></label>
         ${songInput('bpm','BPM',song.bpm || '','number')}${songInput('tonalidad','Tonalidad',song.tonalidad)}${songInput('duracion','Duración de referencia (mm:ss)',song.duracion)}
       </div><div id="songWork" class="song-data-grid">${publicationInputs(publicationFields.obra.filter(([key])=>!['notas','iswc','editorial','sociedad','registro_local','copyright'].includes(key)),bundle.obra)}</div>
-      <p class="muted">La duración exacta de cada WAV se consulta en Catálogo. Cambiar de disco conserva las rutas del DAW.</p></section>
+      <p class="muted">La duración exacta de cada WAV se consulta en la Mediateca. Cambiar de disco conserva las rutas del DAW.</p></section>
       <section data-song-section="lyrics" role="tabpanel" hidden><label>Letra completa<textarea id="songLyrics" rows="18" maxlength="100000" placeholder="Versos, estribillos y estructura…">${esc(extra.letra)}</textarea></label>
         <p class="muted">Letra sin sincronizar. Se incluye en la exportación editorial; no se publica automáticamente.</p></section>
       <section data-song-section="credits" role="tabpanel" hidden><p class="muted">Asociá fichas existentes y especificá cada función. Los créditos del disco se mantienen separados.</p><div id="songCredits"></div>
@@ -131,5 +131,5 @@ async function saveSongData(event) {
     }catch(error){$('songDataError').textContent=error.message;}
     finally{$('saveSongData').disabled=false;}
 }
-function closeSongData(){if($('saveSongData').disabled)return;if(!songDataDirty || confirm('Hay cambios sin guardar en la ficha. ¿Querés descartarlos?')){$('songDataDialog').close();songDataDirty=false;}}
+function closeSongData(force){if($('saveSongData').disabled)return;if(songDataDirty && !force){appConfirm({title:'Cambios sin guardar',message:'Hay cambios sin guardar en la ficha. ¿Querés descartarlos?',confirmLabel:'Descartar y salir'}).then(ok=>ok&&closeSongData(true));return;}{$('songDataDialog').close();songDataDirty=false;}}
 $('songDataDialog').addEventListener('cancel',event=>{event.preventDefault();closeSongData();});

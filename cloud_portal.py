@@ -21,7 +21,7 @@ from flask import jsonify,request
 from catalog import playlist_data
 from cloud_auth import CredentialStore,GoogleSession,http_request,CloudError
 from management import required_row
-from redesign import doc_put
+from redesign import doc_get, doc_put
 
 ASSETS=Path(__file__).parent/'artist_web'
 
@@ -347,7 +347,11 @@ class Publisher:
         days=data.get('dias',7)
         try:days=int(days)
         except (ValueError,TypeError):raise ValueError('Ingresá la cantidad de días.')
-        if not 1<=days<=365:raise ValueError('El vencimiento debe ser de 1 a 365 días.')
+        if not 0<=days<=365:raise ValueError('El vencimiento debe ser de 1 a 365 días, o 0 para que no venza.')
+        # 0 = sin vencimiento: el productor decide (por ejemplo, con la app de Google en producción). Las reglas de Firestore
+        # piden una fecha, así que se usan 10 años y el portal no muestra «vence el…».
+        no_expiry=days==0
+        if no_expiry:days=3650
         project=self.config['projectId']
         with self.connect() as db:
             playlist=playlist_data(db,pid)
@@ -412,7 +416,7 @@ class Publisher:
                 peaks=audio_peaks(audio['ruta'])))
         payload=dict(title=playlist['nombre'],producerName=self.config['producerName'],color=self.config['color'],
             artistEmail=email,artistUid=artist_uid,memberEmails=members,expiresAt=datetime.fromtimestamp(time.time()+days*86400,timezone.utc),
-            revoked=False,allowDownload=bool(data.get('descarga',False)),items=json.dumps(items,ensure_ascii=False),
+            revoked=False,noExpiry=no_expiry,allowDownload=bool(data.get('descarga',False)),items=json.dumps(items,ensure_ascii=False),
             updatedAt=datetime.now(timezone.utc),publicAudio=True,
             revision=int(existing.get('revision',0))+1,
             audioKeys={item['id']:item['driveId'] for item in items},
@@ -429,6 +433,9 @@ class Publisher:
                 url=excluded.url,estado=excluded.estado,actualizado=CURRENT_TIMESTAMP''',
                 (identity,pid,project,email,artist_uid,url,'Publicado'))
             doc_put(db,'portal_miembros',identity,dict(miembros=members))
+            options=doc_get(db,'playlist_opc',pid,{})   # el vencimiento elegido al publicar es el que muestra la app
+            options.update(vence='0' if no_expiry else str(days))
+            doc_put(db,'playlist_opc',pid,options)
         message='Playlist publicada. El enlace conserva su dirección al actualizarla.'
         if skipped:message+=' Sin acceso nuevo (ya tienen cuenta con otra contraseña): '+', '.join(skipped)+'.'
         return dict(id=identity,url=url,email=email,password=created_password,mensaje=message,
@@ -501,6 +508,8 @@ def register_cloud_portal(app,connect,data_folder):
     register_feedback(app,connect,lambda:Publisher(connect,session(),config()),data_folder)
     from artist_forms import register_artist_forms
     register_artist_forms(app,connect,lambda:Publisher(connect,session(),config()),run)
+    from budget_portal import register_budget_portal
+    register_budget_portal(app,connect,lambda:Publisher(connect,session(),config()),run)
     @app.get('/api/portal/config')
     def cloud_status():
         with connect() as db:row=db.execute('SELECT datos FROM portal_config WHERE id=1').fetchone()

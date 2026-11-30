@@ -350,6 +350,12 @@ from redesign_arr import register_arrangement_waves
 register_arrangement_waves(app)
 from recording_plan import register_recording_plan
 register_recording_plan(app, db_open, lambda: DB.parent)
+from mediateca import register_mediateca
+register_mediateca(app, db_open, lambda: DB.parent)
+from av_edit import register_av_edit
+register_av_edit(app, db_open)
+from mediateca import register_file_actions
+register_file_actions(app, db_open)
 from studio_directory import register_studio_directory
 register_studio_directory(app, db_open)
 from redesign_extra import register_extra
@@ -357,7 +363,7 @@ register_extra(app, db_open, lambda: DB.parent)
 from session_tools import register_session_tools
 from studio_profile import register_studio_profile
 from budgets import register_budgets
-register_budgets(app, db_open, register_studio_profile(app, db_open, lambda: DB.parent))
+register_budgets(app, db_open, register_studio_profile(app, db_open, lambda: DB.parent), lambda: DB.parent)
 from plugin_manager import register_plugin_manager
 register_plugin_manager(app, lambda: DB.parent)
 from loudness_store import register_loudness_store

@@ -16,7 +16,7 @@ const stageDescriptions = {
 };
 async function openSong(id) {
     if (currentSong?.id !== id && hasUnsavedSongNotes() &&
-        !confirm('Hay notas sin guardar. Se conservarán en esta ventana. ¿Querés abrir otra canción?')) return;
+        !(await appConfirm({title: 'Notas sin guardar', message: 'Hay notas sin guardar. Se conservarán en esta ventana. ¿Querés abrir otra canción?', confirmLabel: 'Abrir', danger: false}))) return;
     const sequence = ++songLoad;
     const data = await api('/api/produccion/' + id);
     if (sequence !== songLoad) return;
@@ -208,11 +208,11 @@ function sessionDialog(stage = activeStages.prod, baseId) {
           await openSong(currentSong.id);
       }, form => {
           $('pickDawFile').onclick = () => pickLocalPath(form.elements.ruta);
-          const discoverFolder = () => {
+          const discoverFolder = async () => {
               const path = form.elements.ruta.value.trim();
               if (!path || /\.(cpr|rpp|ptx|als|song|flp|npr|wpr)$/i.test(path)) return;
               if ((form.elements.nombre.value.trim() || form.elements.notas.value.trim()) &&
-                  !confirm('Para buscar sesiones vamos a abrir el explorador de carpeta. El nombre y las notas de este formulario no se guardarán. ¿Continuar?')) return;
+                  !(await appConfirm({title: 'Buscar sesiones', message: 'Para buscar sesiones vamos a abrir el explorador de carpeta. El nombre y las notas de este formulario no se guardarán. ¿Continuar?', confirmLabel: 'Continuar', danger: false}))) return;
               const selectedStage = form.elements.etapa.value;
               dialogDirty = false;
               $('iterationDialog').close();

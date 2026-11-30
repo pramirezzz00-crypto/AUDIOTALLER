@@ -157,7 +157,7 @@ function dragWindow(win, handle) {
 async function attachToNote() {
     let path = '';
     if (window.pywebview?.api?.choose_path) path = await window.pywebview.api.choose_path(false);
-    else path = prompt('Ruta completa del archivo a adjuntar:') || '';
+    else path = (await appPrompt({title: 'Ruta completa del archivo a adjuntar:'})) || '';
     if (path) { notesWin.pending.push(path); await paintNotesWin(); }
 }
 async function addSessionNote() {

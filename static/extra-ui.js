@@ -34,10 +34,13 @@ function paintLaunches() {
         ${camp.tab === 'campanas' ? campaignList() : calendarView()}`}`;
 }
 function campaignList() {
-    return `<div class="camp-list">${camp.list.map(c => `<button class="card camp-card" onclick="camp.sel='${c.id}';paintLaunches()">
+    const archived = camp.list.filter(c => c.archivada);
+    return `<div class="row-tight camp-view">${viewSeg('campanas')}</div><div class="camp-list" data-view="campanas">${camp.list.filter(c => !c.archivada).map(c => `<button class="card camp-card" onclick="camp.sel='${c.id}';paintLaunches()">
       <span><strong>${esc(c.nombre)}</strong><small class="muted">${esc(c.disco || 'Canción suelta')}</small></span>
       <span class="camp-bar">${c.etapas.map(s => `<i class="st-${s.estado.replace(/ /g, '')}" title="${esc(s.nombre)} · ${esc(s.estado)}">${esc(s.tipo)}</i>`).join('')}</span>
-      <span>${c.proximo ? `Próximo: <b>${esc(c.proximo.nombre)}</b> · ${fmtD(c.proximo.fecha)}` : '<span class="muted">Sin hitos pendientes</span>'}</span></button>`).join('') || '<p class="muted">Todavía no hay campañas. Creá una desde un disco: AudioTaller sugiere un borrador.</p>'}</div>`;
+      <span>${c.proximo ? `Próximo: <b>${esc(c.proximo.nombre)}</b> · ${fmtD(c.proximo.fecha)}` : '<span class="muted">Sin hitos pendientes</span>'}</span></button>`).join('') || '<p class="muted">Todavía no hay campañas. Creá una desde un disco: AudioTaller sugiere un borrador.</p>'}</div>
+      ${archived.length ? `<details class="camp-archived"><summary>Campañas archivadas (${archived.length})</summary>${archived.map(c => `<div class="pl-history-row"><span><strong>${esc(c.nombre)}</strong><small class="muted">${esc(c.disco || 'Canción suelta')} · archivada el ${esc(c.archivada_en)}</small></span>
+        <span class="row-tight"><button class="link" onclick="camp.sel='${c.id}';paintLaunches()">Ver</button><button class="link" onclick="campRestore('${c.id}').catch(report)">Volver a activas</button></span></div>`).join('')}</details>` : ''}`;
 }
 function calendarView() {
     const [y, m] = camp.month.split('-').map(Number);
@@ -81,8 +84,16 @@ function campRead() {
 }
 async function campSave() { const c = campRead(); await api('/api/campanas/' + c.id, body(c)); await loadLaunches(); notify('Campaña guardada.'); }
 function campStageAdd() { const c = campRead(); c.etapas.push({nombre: 'Nueva etapa', tipo: 'Single', fecha: '', distribuidora: 'AMA', canciones: [], estado: 'Planificada', chequeo: {}, limites: {}}); paintLaunches(); }
-function campStageRemove(i) { const c = campRead(); c.etapas.splice(i, 1); paintLaunches(); }
-async function campDelete() { if (!await appConfirm({title: 'Borrar campaña', message: '¿Borrar esta campaña?', detail: 'Las canciones y los discos no se modifican.', confirmLabel: 'Borrar campaña'})) return; await api('/api/campanas/' + camp.sel + '/borrar', body({})); camp.sel = ''; await loadLaunches(); }
+function campStageRemove(i) {
+    const c = campRead(); const [removed] = c.etapas.splice(i, 1); paintLaunches();
+    // Deshacer (botón del aviso o Ctrl+Z): la etapa vuelve a su lugar. Recién se guarda con «Guardar».
+    atUndo.push({label: `Se quitó la etapa «${removed.nombre}»`, undo: () => { c.etapas.splice(i, 0, removed); paintLaunches(); }, redo: () => { c.etapas.splice(i, 1); paintLaunches(); }});
+}
+async function campDelete() {
+    const c = camp.list.find(x => x.id === camp.sel);
+    if (!await appConfirm({title: 'Quitar campaña', message: `¿Quitar «${c?.nombre || 'esta campaña'}»?`, detail: 'Si todavía no tiene ejecución ni seguimiento, se borra. Si ya está en curso, se archiva: deja de verse como activa y se consulta desde el disco.', confirmLabel: 'Quitar campaña'})) return;
+    const r = await api('/api/campanas/' + camp.sel + '/borrar', body({})); notify(r.mensaje); camp.sel = ''; await loadLaunches();
+}
 async function newBlankCampaign() { const c = await api('/api/campanas', body({nombre: 'Nueva campaña', etapas: [{tipo: 'Single', nombre: 'Single'}]})); camp.sel = c.id; await loadLaunches(); }
 async function homeUpcoming() {
     const list = await api('/api/campanas').catch(() => []);
@@ -97,21 +108,38 @@ async function homeUpcoming() {
 // ── Audiovisual ──
 async function renderAvLibrary(root) {
     av.list = await api('/api/audiovisual').catch(() => []);
+    av.query ??= '';
     root.innerHTML = `<header class="prod-head"><div><div class="eyebrow">Biblioteca</div><h1>Producciones</h1></div>
         <div class="row"><div class="seg"><button onclick="prod.media='audio';renderGlobalProjects()">Audio</button><button class="is-on">Audiovisual</button><button onclick="prod.media='masters';renderGlobalProjects()">Comparar masters</button></div>
           <button class="btn-primary" onclick="newAvProject()">+ Nuevo audiovisual</button></div></header>
-      <div class="prod-grid">${av.list.map(v => `<article class="prod-card"><div class="prod-cover av-cover" onclick="openAv('${v.id}')">▶<span class="prod-state" style="--c:#5AA7FF">${esc(v.estado)}</span></div>
-        <button class="prod-copy" onclick="openAv('${v.id}')"><strong>${esc(v.nombre)}</strong><span class="muted">${esc(v.plantilla)} · ${esc({cancion: 'desde canción', independiente: 'independiente', audio_desde_video: 'el audio nace del video'}[v.origen])}</span></button>
-        <span class="prod-meta">${[v.artista, ...v.canciones_det.map(s => '♫ ' + s.titulo)].filter(Boolean).map(esc).join(' · ') || esc(v.cliente || '')}</span></article>`).join('') || '<p class="muted">Todavía no hay audiovisuales.</p>'}</div>`;
+      <div class="filters av-filters"><input id="avSearch" type="search" placeholder="Buscar audiovisual, artista, canción, director…" value="${esc(av.query)}" oninput="av.query=this.value;paintAvCards()" aria-label="Buscar audiovisuales">
+        ${viewSeg('audiovisual')}<select id="avTypeFilter" onchange="av.type=this.value;paintAvCards()" aria-label="Tipo"><option value="">Todos los tipos</option>${[...new Set(av.list.map(v => v.plantilla))].map(t => `<option ${av.type === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></div>
+      <div class="prod-grid" id="avCards" data-view="audiovisual"></div>`;
+    paintAvCards();
 }
-async function newAvProject(songId) {
+// Tarjeta de un audiovisual: con su miniatura (como en YouTube) si tiene una, o el ícono de play.
+function avCardHtml(v) {
+    const cover = v.miniatura ? `style="background-image:url('${v.miniatura}')"` : '';
+    return `<article class="prod-card"><div class="prod-cover av-cover ${v.miniatura ? 'has-thumb' : ''}" ${cover} onclick="openAv('${v.id}')">${v.miniatura ? '' : '▶'}<span class="prod-state" style="--c:#5AA7FF">${esc(v.estado)}</span></div>
+        <button class="prod-copy" onclick="openAv('${v.id}')"><strong>${esc(v.nombre)}</strong><span class="muted">${esc(v.plantilla)} · ${esc({cancion: 'desde canción', independiente: 'independiente', audio_desde_video: 'el audio nace del video'}[v.origen] || '')}</span></button>
+        <span class="prod-meta">${[v.artista, v.disco ? '◉ ' + v.disco : '', ...v.canciones_det.map(s => '♫ ' + s.titulo)].filter(Boolean).map(esc).join(' · ') || esc(v.cliente || '')}</span></article>`;
+}
+function paintAvCards() {
+    const box = $('avCards'); if (!box) return;
+    const q = projectText(av.query || '');
+    const list = av.list.filter(v => (!av.type || v.plantilla === av.type) &&
+        projectText([v.nombre, v.artista, v.disco, v.plantilla, v.direccion, v.edicion, v.cliente, v.estado, ...v.canciones_det.map(s => s.titulo)].join(' ')).includes(q));
+    box.innerHTML = list.map(avCardHtml).join('') || `<p class="muted">${av.list.length ? 'No hay audiovisuales que coincidan.' : 'Todavía no hay audiovisuales.'}</p>`;
+}
+async function newAvProject(songId, artistId) {
     av.opts ||= await api('/api/audiovisual/opciones');
-    const songs = await api('/api/composicion/letras');
+    const [songs, people] = await Promise.all([api('/api/composicion/letras'), api('/api/personas').catch(() => [])]);
     formDialog('Nuevo audiovisual', `<label>Nombre<input name="nombre" required></label>
       <label>Origen<select name="origen"><option value="cancion">Desde una canción (videoclip, lyric video)</option><option value="independiente">Independiente (entrevista, institucional, redes)</option><option value="audio_desde_video">El audio nace del video (sesión en vivo, recital)</option></select></label>
       <label>Plantilla<select name="plantilla">${av.opts.plantillas.map(p => `<option>${p}</option>`).join('')}</select></label>
+      <label>Artista<select name="artista_id"><option value="">— Sin artista —</option>${people.map(a => `<option value="${a.id}" ${a.id === artistId ? 'selected' : ''}>${esc(a.nombre)}</option>`).join('')}</select></label>
       <label>Canción (si parte de una)<select name="cancion"><option value="">—</option>${songs.map(s => `<option value="${s.id}" ${s.id === songId ? 'selected' : ''}>${esc(s.titulo)}</option>`).join('')}</select></label>`,
-      async data => { const v = await api('/api/audiovisual', body({nombre: data.nombre, origen: data.origen, plantilla: data.plantilla, canciones: data.cancion ? [data.cancion] : []})); openAv(v.id); });
+      async data => { const v = await api('/api/audiovisual', body({nombre: data.nombre, origen: data.origen, plantilla: data.plantilla, artista_id: data.artista_id || '', canciones: data.cancion ? [data.cancion] : []})); openAv(v.id); });
 }
 async function openAv(id) {
     av.sel = id; av.sec = null; av.cut = 0; go('avPane');
@@ -191,15 +219,17 @@ function avTask(op, j, value) {
     const st = etapas.find(s => s.nombre === av.tab); if (!st) return;
     if (op === 'toggle') st.tareas[j].hecha = !st.tareas[j].hecha;
     if (op === 'who') st.tareas[j].responsable = value;
+    const before = avClone('etapas').map(({color, progreso, ...s}) => s), vid = av.sel;
     if (op === 'del') st.tareas.splice(j, 1);
     if (op === 'add' && value) st.tareas.push({nombre: value, hecha: false, responsable: ''});
+    if (op === 'del') atUndo.push({label: 'Se quitó una tarea', undo: () => av.sel === vid && avSet({etapas: before}, true), redo: () => av.sel === vid && avSet({etapas}, true)});
     return avSet({etapas}, true);
 }
 // Filas genéricas (planos, tomas, versiones, referencias, jornadas, plataformas, secciones).
 function avRow(key, op, i, col, value) {
-    const rows = avClone(key);
+    const rows = avClone(key), before = avClone(key), vid = av.sel;
     if (op === 'add') rows.push(value || {});
-    if (op === 'del') rows.splice(i, 1);
+    if (op === 'del') { rows.splice(i, 1); atUndo.push({label: 'Se quitó una fila', undo: () => av.sel === vid && avSet({[key]: before}, true), redo: () => av.sel === vid && avSet({[key]: rows}, true)}); }
     if (op === 'set') rows[i][col] = value;
     return avSet({[key]: rows}, true);
 }
@@ -309,7 +339,8 @@ function paintAv() {
     root.innerHTML = `<div class="avx">
       <div class="avx-top"><button class="btn-ghost" onclick="prod.media='audiovisual';openArtistManager(true)">← Audiovisuales</button><button class="menu-danger" onclick="moveEntityToTrash('audiovisual','${v.id}').catch(report)">Mover a Papelera</button></div>
       <header class="avx-hero">
-        <button class="avx-thumb" ${lastCut ? `onclick="avOpen('version',${lastCutIndex}).catch(report)" title="Abrir ${esc(avBase(lastCut.ruta))}"` : 'disabled title="Vinculá un corte en Postproducción para verlo desde acá"'}><span class="avx-play">▶</span>${lastCut ? `<span class="avx-cutlbl">${esc(lastCut.numero || lastCut.tipo || 'Corte')}</span>` : ''}</button>
+        <div class="avx-thumbwrap"><button class="avx-thumb ${v.miniatura ? 'has-thumb' : ''}" ${v.miniatura ? `style="background-image:url('${v.miniatura}')"` : ''} ${v.video ? `onclick="avOpen('video').catch(report)" title="Abrir ${esc(avBase(v.video))}"` : lastCut ? `onclick="avOpen('version',${lastCutIndex}).catch(report)" title="Abrir ${esc(avBase(lastCut.ruta))}"` : 'disabled title="Vinculá un video o un corte en Postproducción para verlo desde acá"'}><span class="avx-play">▶</span>${v.video ? `<span class="avx-cutlbl">${esc(avBase(v.video))}</span>` : lastCut ? `<span class="avx-cutlbl">${esc(lastCut.numero || lastCut.tipo || 'Corte')}</span>` : ''}</button>
+          <div class="avx-thumbacts"><button class="link" onclick="avLinkVideo().catch(report)">${v.video ? 'Cambiar video' : '＋ Vincular video'}</button> · <button class="link" onclick="avPickThumb()">${v.miniatura ? 'Cambiar miniatura' : '＋ Miniatura'}</button>${v.video ? ' · <button class="link" onclick="avFrameThumb().catch(report)">Usar un fotograma</button>' : ''}</div></div>
         <div class="avx-info"><div class="eyebrow">${esc(v.plantilla)} · ${esc(origin)}</div><h1>${esc(v.nombre)}</h1>
           <div class="avx-chips"><button class="avx-chip" onclick="avEditData().catch(report)" title="Cambiar artista y canción">${crumbs.length ? '♪ ' + crumbs.map(esc).join(' › ') : '＋ Elegir artista y canción'}</button>
             <span class="avx-kv">Dirección: <b>${esc(v.direccion || '—')}</b></span><span class="avx-kv">Edición: <b>${esc(v.edicion || v.responsable || '—')}</b></span>
@@ -321,12 +352,13 @@ function paintAv() {
             <span>${audioNew ? `⚠ Hay un master más nuevo (${esc(m.vigente.nombre)}). El clip no se cambia solo: revisá y reemplazá el audio en ${esc(v.editor_programa || 'el editor')}.` : audioOk ? '✓ Coincide con el master vigente de la canción' : m?.estado === 'sin-master' ? 'La canción todavía no tiene master' : 'Vinculá una canción para seguir su master'}</span></div>
           ${v.proyecto_editor ? `<button class="btn-ghost avx-open" onclick="avOpen('proyecto_editor').catch(report)" ${v.editor_disponible ? '' : 'disabled title="No se encuentra el archivo"'}>↗ Abrir en ${esc(v.editor_programa)}</button><code class="avx-path" title="${esc(v.proyecto_editor)}">${esc(avBase(v.proyecto_editor))}${v.editor_disponible ? '' : ' · no encontrado'}</code> <button class="link" onclick="avLinkEditor().catch(report)">Cambiar proyecto</button>`
             : `<button class="btn-primary avx-open" onclick="avLinkEditor().catch(report)">＋ Vincular proyecto de Premiere</button>`}
-          <div class="avx-audiosess">${v.sesion_audio ? `<button class="link" onclick="avOpen('sesion_audio').catch(report)" ${v.sesion_disponible ? '' : 'disabled'}>♪ Abrir sesión de audio · ${esc(avBase(v.sesion_audio))}</button> <button class="link" onclick="avLinkAudio().catch(report)">Cambiar</button>` : `<button class="link" onclick="avLinkAudio().catch(report)">＋ Vincular sesión de audio (Cubase)</button>`}
+          <div class="avx-audiosess">${v.sesion_audio ? `<button class="link" onclick="avOpen('sesion_audio').catch(report)" ${v.sesion_disponible ? '' : 'disabled'}>♪ Abrir sesión de audio · ${esc(avBase(v.sesion_audio))}</button> <button class="link" onclick="avLinkAudio().catch(report)">Cambiar</button>` : `<button class="link" onclick="avLinkAudio().catch(report)">＋ Vincular sesión de audio</button>`}
             · <button class="link" onclick="avSplitDialog()">Desprender música</button></div>
         </div>
       </header>
       <nav class="avx-tabs" aria-label="Etapas">${v.etapas.map(s => `<button class="${s.nombre === av.tab ? 'on' : ''}" onclick="av.tab='${esc(s.nombre)}';paintAv()"><span class="avx-tabname"><i style="background:${s.color}"></i>${esc(s.nombre)}</span><span class="avx-prog"><i style="width:${s.progreso}%;background:${s.color}"></i></span><span class="avx-pct">${s.progreso} %</span></button>`).join('')}</nav>
       ${avMap(v)}
+      ${['Desarrollo', 'Preproducción', 'Postproducción'].includes(av.tab) ? avScript(v) : ''}
       ${stage ? avStageBody(v, stage) : ''}
     </div>`;
 }
@@ -389,7 +421,7 @@ async function openConfig() {
     const c = await api('/api/asistente/config');
     const currentTheme = document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
     const profileCard = typeof profileCardHtml === 'function' ? await profileCardHtml().catch(() => '') : '';
-    $('configPane').innerHTML = profileCard + (typeof updatesCardHtml === 'function' ? updatesCardHtml() : '') + (typeof portalCardHtml === 'function' ? portalCardHtml() : '') + `<section class="card appearance-settings" aria-labelledby="appearanceTitle">
+    $('configPane').innerHTML = profileCard + (typeof updatesCardHtml === 'function' ? updatesCardHtml() : '') + (typeof portalCardHtml === 'function' ? portalCardHtml() : '') + (typeof budgetsCardHtml === 'function' ? budgetsCardHtml() : '') + (typeof shortcutsCardHtml === 'function' ? shortcutsCardHtml() : '') + `<section class="card appearance-settings" aria-labelledby="appearanceTitle">
         <div><div class="eyebrow">Interfaz</div><h2 id="appearanceTitle">Apariencia</h2>
           <p class="muted">Elegí el tema y la escala de la interfaz. Las preferencias se guardan en este dispositivo.</p></div>
         <div class="appearance-control"><label class="fld" for="themeMode">Tema
@@ -429,3 +461,91 @@ async function saveConfig(form) {
     await api('/api/asistente/config', body(payload)); notify('Configuración guardada.'); openConfig();
 }
 paintChat();
+
+// ── Miniatura y video del audiovisual ──
+// La miniatura puede ser una imagen propia (como en YouTube) o un fotograma del video vinculado. El video no se copia: se guarda su ruta.
+function avShrinkImage(source, maxWidth = 640) {
+    const scale = Math.min(1, maxWidth / (source.videoWidth || source.naturalWidth || source.width));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round((source.videoWidth || source.naturalWidth || source.width) * scale);
+    canvas.height = Math.round((source.videoHeight || source.naturalHeight || source.height) * scale);
+    canvas.getContext('2d').drawImage(source, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL('image/jpeg', 0.82);
+}
+function avPickThumb() {
+    const input = document.createElement('input'); input.type = 'file'; input.accept = 'image/png,image/jpeg,image/webp';
+    input.onchange = () => {
+        const file = input.files[0]; if (!file) return;
+        const img = new Image(); const url = URL.createObjectURL(file);
+        img.onload = () => { avSet({miniatura: avShrinkImage(img), miniatura_auto: false}).catch(report); URL.revokeObjectURL(url); };
+        img.onerror = () => report(Error('No se pudo leer esa imagen.'));
+        img.src = url;
+    };
+    input.click();
+}
+async function avLinkVideo() {
+    const v = avCur();
+    const path = await avChoose('Video del audiovisual', v.video, 'C:\Videos\Mareas\Mareas_final.mp4');
+    if (!path) return;
+    await avSet({video: path});
+    if (!avCur().miniatura || avCur().miniatura_auto) await avFrameThumb(true).catch(() => notify('Video vinculado. No se pudo sacar un fotograma de ese formato: elegí una miniatura a mano.'));
+}
+function avFrameThumb(quiet) {
+    return new Promise((resolve, reject) => {
+        const video = document.createElement('video');
+        video.muted = true; video.preload = 'auto'; video.crossOrigin = 'anonymous';
+        const fail = () => reject(Error('No se pudo leer el video para sacar un fotograma (el formato puede no ser compatible). Elegí una miniatura a mano.'));
+        const timer = setTimeout(fail, 15000);
+        video.onerror = () => { clearTimeout(timer); fail(); };
+        video.onloadedmetadata = () => { video.currentTime = Math.min(Math.max(1, video.duration * 0.2 || 1), Math.max(0, (video.duration || 1) - 0.1)); };
+        video.onseeked = async () => {
+            clearTimeout(timer);
+            try { await avSet({miniatura: avShrinkImage(video), miniatura_auto: true}, quiet); resolve(); } catch (error) { reject(error); }
+            video.removeAttribute('src'); video.load();
+        };
+        video.src = '/api/audiovisual/' + av.sel + '/video?t=' + Date.now();
+    });
+}
+
+async function campRestore(id) { await api('/api/campanas/' + id + '/restaurar', body({})); notify('La campaña volvió a las activas.'); await loadLaunches(); }
+
+// ── Guion y decupage ──
+// Cada sección del tema es una escena: su letra (traída de Composición), el guion y los planos con la toma elegida.
+// Desde acá se genera el montaje por escenas para Premiere Pro o DaVinci Resolve (XML) o una EDL.
+function avScript(v) {
+    const secs = v.secciones || [];
+    const pick = code => { const own = (v.tomas || []).filter(t => t.plano === code && t.ruta); return own.find(t => /seleccionada/i.test(t.calificacion || '')) || own.find(t => /buena/i.test(t.calificacion || '')) || own[0]; };
+    const rows = secs.map((s, i) => {
+        const shots = (v.planos || []).filter(p => p.seccion === s.nombre);
+        return `<div class="avx-scene" style="--c:${avSecColor(s.nombre)}"><div class="avx-scene-head"><b>${i + 1}. ${esc(s.nombre || 'Sección')}</b><span class="muted">${esc(s.inicio || '')}${s.fin ? '–' + esc(s.fin) : ''}</span></div>
+          <div class="avx-scene-cols"><label><span class="avx-lbl">Letra</span><textarea class="avx-text" rows="3" placeholder="Versos de esta sección" onchange="avRow('secciones','set',${i},'letra',this.value).catch(report)">${esc(s.letra || '')}</textarea></label>
+            <label><span class="avx-lbl">Guion · qué pasa en imagen</span><textarea class="avx-text" rows="3" placeholder="Acción, personajes, locación, clima…" onchange="avRow('secciones','set',${i},'guion',this.value).catch(report)">${esc(s.guion || '')}</textarea></label>
+            <div><span class="avx-lbl">Decupage</span>${shots.map(p => { const t = pick(p.codigo); return `<div class="avx-shot"><code>${esc(p.codigo || '')}</code> ${esc(p.descripcion || p.tipo || '')}<span class="${t ? 'ok' : 'muted'}">${t ? '✓ ' + esc(t.numero || avBase(t.ruta)) : 'sin toma'}</span></div>`; }).join('') || '<p class="insp-help">Sin planos. Sumalos en Preproducción eligiendo esta sección.</p>'}</div></div></div>`;
+    }).join('');
+    return `<section class="avx-card avx-script"><div class="avx-cardhead"><div><strong>Guion y decupage</strong> <span class="muted">· escena por escena, sobre la letra</span></div>
+        <div class="row"><button class="mk-btn" onclick="avPullLyrics().catch(report)">Traer letra de la canción</button>
+          <details class="menu"><summary class="menu-button btn-primary">Generar proyecto de edición</summary><div class="menu-list">
+            <button onclick="avExportCut('xml').catch(report)">Premiere Pro / DaVinci Resolve (XML)</button><button onclick="avExportCut('edl').catch(report)">EDL (CMX 3600)</button>
+            <label class="avx-fps">Cuadros por segundo <select id="avFps">${[24, 25, 30, 50, 60].map(f => `<option ${f === 25 ? 'selected' : ''}>${f}</option>`).join('')}</select></label></div></details></div></div>
+      ${rows || '<p class="muted">Cargá las secciones del tema en el Mapa de la canción, o traé la letra: se crea una escena por sección.</p>'}
+      <p class="insp-help">El montaje pone cada plano en el tramo de su escena con la toma ★ seleccionada (o la buena). Los archivos de rodaje no se mueven: el editor los abre desde donde están.</p></section>`;
+}
+async function avPullLyrics() {
+    const v = avCur(), r = await api('/api/audiovisual/' + av.sel + '/letra');
+    const norm = t => String(t || '').toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, '');
+    const secs = avClone('secciones'), before = avClone('secciones');
+    if (!secs.length) r.secciones.forEach(b => secs.push({nombre: b.nombre, inicio: '', fin: '', letra: b.lineas.join('\n')}));
+    else secs.forEach((s, i) => { const b = r.secciones.find(x => norm(x.nombre) === norm(s.nombre)) || r.secciones[i]; if (b && !s.letra) s.letra = b.lineas.join('\n'); });
+    const vid = v.id;
+    await avSet({secciones: secs}, true);
+    atUndo.push({label: 'Se trajo la letra', undo: () => av.sel === vid && avSet({secciones: before}, true), redo: () => av.sel === vid && avSet({secciones: secs}, true)});
+    notify('Letra cargada por sección. Las secciones que ya tenían texto no se tocaron.');
+}
+async function avExportCut(fmt) {
+    const fps = $('avFps')?.value || 25, name = (avCur().nombre || 'Audiovisual') + (fmt === 'xml' ? ' - montaje por escenas.xml' : ' - montaje.edl');
+    const url = `/api/audiovisual/${av.sel}/montaje.${fmt}?fps=${fps}`;
+    const check = await fetch(url);
+    if (!check.ok) throw Error((await check.json().catch(() => ({}))).error || 'No se pudo generar el montaje.');
+    if (window.pywebview?.api?.save_download) { const saved = await window.pywebview.api.save_download(url, name); if (saved) notify('Guardado en ' + saved); return; }
+    const link = document.createElement('a'); link.href = url; link.download = name; document.body.append(link); link.click(); link.remove();
+}

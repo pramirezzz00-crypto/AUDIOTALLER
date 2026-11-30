@@ -42,7 +42,7 @@ function display() {
     if(page==='entidades') $('crumbPath').innerHTML = `<button onclick="go('home')">Inicio</button> › Entidades`;
     if (page === 'songPane' && currentSong && workflow) renderWorkflow();
     if (page === 'albumPane' && currentAlbum) renderAlbumPage();
-    if (page === 'catalogPane') { $('crumbPath').innerHTML = `<button onclick="go('home')">Inicio</button> › Catálogo`; loadCatalog(); }
+    if (page === 'catalogPane') { $('crumbPath').innerHTML = `<button onclick="go('home')">Inicio</button> › Mediateca`; loadCatalog(); }
     if (page === 'playlistsPane') { $('crumbPath').innerHTML = `<button onclick="go('home')">Inicio</button> › Playlist`; loadPlaylists(); }
     $('sideCatalog').setAttribute('aria-current',page === 'catalogPane' ? 'page' : 'false');
     $('sidePlaylists').setAttribute('aria-current',page === 'playlistsPane' ? 'page' : 'false');
@@ -59,19 +59,23 @@ function display() {
     }
     if (typeof studioDisplayHook === 'function') studioDisplayHook(page);
 }
-function go(page) {
-    if (trail.at(-1) === 'songPane' && page !== 'songPane' && hasUnsavedSongNotes() &&
-        !confirm('Hay notas sin guardar. Se conservarán como borrador mientras esta ventana siga abierta. ¿Querés continuar?')) return;
+function go(page, force) {
+    if (!force && trail.at(-1) === 'songPane' && page !== 'songPane' && hasUnsavedSongNotes()) {
+        appConfirm({title: 'Notas sin guardar', message: 'Hay notas sin guardar. Se conservarán como borrador mientras esta ventana siga abierta. ¿Querés continuar?', confirmLabel: 'Continuar', danger: false}).then(ok => ok && go(page, true));
+        return;
+    }
     if (page === 'home') trail.splice(1);
     else if (trail.at(-1) !== page) trail.push(page);
     display();
 }
-function back() {
-    if (trail.at(-1) === 'songPane' && hasUnsavedSongNotes() &&
-        !confirm('Hay notas sin guardar. Se conservarán como borrador mientras esta ventana siga abierta. ¿Querés volver?')) return;
-    if (trail.at(-1) === 'composition' && typeof comp !== 'undefined' && comp.lyricDirty) {
-        if (!confirm('Hay cambios sin guardar en la letra. ¿Salir igual?')) return;
-        comp.lyricDirty = false;
+function back(force) {
+    if (!force && trail.at(-1) === 'songPane' && hasUnsavedSongNotes()) {
+        appConfirm({title: 'Notas sin guardar', message: 'Hay notas sin guardar. Se conservarán como borrador mientras esta ventana siga abierta. ¿Querés volver?', confirmLabel: 'Volver', danger: false}).then(ok => ok && back(true));
+        return;
+    }
+    if (!force && trail.at(-1) === 'composition' && typeof comp !== 'undefined' && comp.lyricDirty) {
+        appConfirm({title: 'Cambios sin guardar', message: 'Hay cambios sin guardar en la letra. ¿Salir igual?', confirmLabel: 'Descartar y salir', danger: true}).then(ok => { if (ok) { comp.lyricDirty = false; back(true); } });
+        return;
     }
     if (trail.length > 1) trail.pop();
     display();

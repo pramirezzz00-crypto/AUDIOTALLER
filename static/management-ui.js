@@ -217,9 +217,10 @@ function formDialog(title, fields, save, prepare) {
     if (prepare) prepare(form);
     dialog.showModal();
 }
-function closeIterationDialog() {
+function closeIterationDialog(force) {
     if (iterationBusy) { $('iterationError').textContent = 'Hay una operación en curso. Esperá a que termine para cerrar.'; return; }
-    if (!dialogDirty || confirm('Hay cambios sin guardar. ¿Querés descartarlos?')) {
+    if (dialogDirty && !force) { appConfirm({title: 'Cambios sin guardar', message: 'Hay cambios sin guardar. ¿Querés descartarlos?', confirmLabel: 'Descartar y salir', danger: true}).then(ok => ok && closeIterationDialog(true)); return; }
+    {
         dialogDirty = false;
         $('iterationDialog').close();
     }

@@ -6,9 +6,10 @@ let projectRequest = 0;
 async function loadProjects(reset = false, selection) {
     const request = ++projectRequest;
     const owner = artist;
-    const content = await api('/api/artistas/' + owner.id + '/contenido');
+    const [content, avList] = await Promise.all([api('/api/artistas/' + owner.id + '/contenido'), api('/api/audiovisual').catch(() => null)]);
     if (request !== projectRequest || artist.id !== owner.id) return;
     projects = content;
+    if (avList && typeof av !== 'undefined') av.list = avList;
     artist.discos = content.discos.length;
     artist.canciones = content.canciones.length;
     if (reset || selection !== undefined) {
@@ -20,8 +21,9 @@ async function loadProjects(reset = false, selection) {
     $('projectArtistCrumb').textContent = owner.nombre;
     $('projectArtistCover').innerHTML = projectImage(owner.imagen, '♫');
     $('projectSearch').placeholder = 'Buscar en las producciones de ' + owner.nombre + '…';
+    const avCount = artistAudiovisuals(owner.id).length;
     $('projectCounts').textContent = owner.tipo + ' · ' + countLabel(projects.discos.length, 'disco', 'discos') + ' · ' +
-        countLabel(projects.canciones.length, 'canción', 'canciones');
+        countLabel(projects.canciones.length, 'canción', 'canciones') + (avCount ? ' · ' + countLabel(avCount, 'audiovisual', 'audiovisuales') : '');
     renderProjects();
     // Editar el disco, agregar canciones o asociar sueltas actualiza también la
     // vista del lanzamiento sin regresar al explorador de artistas.
@@ -49,7 +51,9 @@ function renderProjects() {
     const filter = $('projectType').value;
     const order = $('projectOrder').value;
     const matches = song => projectText(song.titulo+' '+(song.busqueda_metadata || '')).includes(query);
-    const albums = projects.discos.filter(album => filter !== 'loose' && (!filter || projectType(album) === filter) &&
+    const audiovisuals = (!filter || filter === 'av') ? artistAudiovisuals(artist.id).filter(v =>
+        projectText([v.nombre, v.plantilla, v.disco, ...v.canciones_det.map(s => s.titulo)].join(' ')).includes(query)) : [];
+    const albums = projects.discos.filter(album => filter !== 'loose' && filter !== 'av' && (!filter || projectType(album) === filter) &&
         (projectText(album.nombre).includes(query) || albumTracks(album.id).some(matches)));
     albums.sort((a, b) => (order === 'nombre' ? 0 : (b[order] || '').localeCompare(a[order] || '')) ||
         a.nombre.localeCompare(b.nombre, 'es'));
@@ -69,7 +73,11 @@ function renderProjects() {
         </article>`).join('')}</div>
         ${loose.length ? `<h3 class="project-subhead">Canciones independientes</h3>
           <button class="alt" aria-pressed="${selectedProject === 'loose'}" onclick="selectProject('loose')">♫ ${trackCount(loose)} · Ver canciones</button>` : ''}
-        ${!albums.length && !loose.length ? '<p class="muted">No hay producciones que coincidan.</p>' : ''}`;
+        ${audiovisuals.length ? `<h3 class="project-subhead">Audiovisuales</h3><div class="project-tiles ${projectMode === 'list' ? 'list-mode' : ''}">
+          ${audiovisuals.map(v => `<article class="project-tile"><button class="project-select" aria-label="Abrir audiovisual ${esc(v.nombre)}" onclick="openAv('${v.id}').catch(report)">
+            <span class="project-art av-art" ${v.miniatura ? `style="background-image:url('${v.miniatura}')"` : ''}>${v.miniatura ? '' : '▶'}</span><span><strong>${esc(v.nombre)}</strong></span>
+            <span class="muted">${esc(v.plantilla)} · ${esc(v.estado)}</span></button></article>`).join('')}</div>` : ''}
+        ${!albums.length && !loose.length && !audiovisuals.length ? '<p class="muted">No hay producciones que coincidan.</p>' : ''}`;
     const album = albums.find(item => item.id === selectedProject);
     const allSongs = album ? albumTracks(album.id) : loose;
     const songs = album && query && !projectText(album.nombre).includes(query) ? allSongs.filter(matches) : allSongs;
@@ -94,12 +102,34 @@ function renderProjectDetail(album, songs, total) {
     ${album ? `<div class="row"><button class="alt" onclick="associateLooseSongs('${album.id}').catch(report)">Incorporar canciones sueltas</button><button class="alt" onclick="publicationDialog('lanzamiento','${album.id}').catch(report)">Ficha de lanzamiento</button><button class="alt" onclick="productionCreditsDialog('disco','${album.id}').catch(report)">Artistas y músicos</button></div>` : ''}
     ${album?.lanzamiento ? `<p>Lanzamiento previsto: ${esc(album.lanzamiento)}</p>` : ''}
     ${album?.notas ? `<p>${esc(album.notas)}</p>` : ''}
-    <div class="heading"><h3>♫ Canciones (${songs.length})</h3><button class="alt" onclick="projectForm('song', '${album?.id || ''}')">＋ Agregar canción</button></div>
-    <div class="list">${songs.map(song => `<button class="alt project-track" onclick="openSong('${song.id}')">
+    <div class="heading"><h3>♫ Canciones (${songs.length})</h3><button class="btn-primary" onclick="projectForm('song', '${album?.id || ''}')">＋ Agregar canción</button></div>
+    ${album && songs.length > 1 && songs.length === total ? '<p class="muted small-hint">Arrastrá las canciones para ordenar el tracklist: el orden pasa a ser el número de pista.</p>' : ''}
+    <div class="list ${album && songs.length === total ? 'track-sortable' : ''}" ${album ? `data-album="${album.id}"` : ''}>${songs.map(song => `<button class="alt project-track" data-song="${song.id}" ${album && songs.length === total ? 'draggable="true"' : ''} onclick="openSong('${song.id}')">
       <span>${song.pista ? String(song.pista).padStart(2, '0') : '—'}</span><span>${esc(song.titulo)}</span>
       <span class="muted">${esc(song.estado || 'En producción')}<small>${esc(song.actualizado || '')}</small></span>
       ${song.duracion ? `<span>${esc(song.duracion)}</span>` : ''}<span title="Abrir producción">›</span></button>`).join('') ||
       '<p class="muted">Todavía no hay canciones.</p>'}</div>`;
+    if (album) bindTrackSort(panel.querySelector('.track-sortable'), () => loadProjects(false, album.id));
+}
+
+// Tracklist: mantener apretado y arrastrar una canción la cambia de lugar; al soltar se guarda el número de pista.
+function bindTrackSort(list, after) {
+    if (!list) return;
+    let dragged = null;
+    list.addEventListener('dragstart', event => { dragged = event.target.closest('[data-song]'); dragged?.classList.add('dragging'); event.dataTransfer.effectAllowed = 'move'; });
+    list.addEventListener('dragend', () => { dragged?.classList.remove('dragging'); dragged = null; });
+    list.addEventListener('dragover', event => {
+        if (!dragged) return; event.preventDefault();
+        const over = event.target.closest('[data-song]'); if (!over || over === dragged) return;
+        const box = over.getBoundingClientRect();
+        list.insertBefore(dragged, event.clientY > box.top + box.height / 2 ? over.nextSibling : over);
+    });
+    list.addEventListener('drop', async event => {
+        event.preventDefault();
+        const order = [...list.querySelectorAll('[data-song]')].map(row => row.dataset.song);
+        try { await api('/api/discos/' + list.dataset.album + '/orden', body({canciones: order})); notify('Tracklist ordenado.'); await after?.(); }
+        catch (error) { report(error); }
+    });
 }
 
 async function projectForm(kind, id = '') {
@@ -184,3 +214,6 @@ $('projectType').onchange = renderProjects;
 $('projectOrder').onchange = renderProjects;
 $('projectGrid').onclick = () => { projectMode = 'grid'; renderProjects(); };
 $('projectList').onclick = () => { projectMode = 'list'; renderProjects(); };
+
+// Audiovisuales del artista: los que tienen al artista elegido o una de sus canciones.
+function artistAudiovisuals(id) { return (typeof av !== 'undefined' && av.list || []).filter(v => v.artista_id === id); }

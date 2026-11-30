@@ -243,8 +243,10 @@ function fbFamily(note) {
 function nextVersionName(name) {
     const match = /^(.*?)([_ -]?)V(\d+)(\.[^.]+)$/i.exec(name || '');
     if (match) return `${match[1]}${match[2] || '_'}V${String(Number(match[3]) + 1).padStart(match[3].length, '0')}${match[4]}`;
-    const dot = (name || 'audio.wav').lastIndexOf('.');
-    return dot > 0 ? name.slice(0, dot) + '_V2' + name.slice(dot) : (name || 'audio') + '_V2.wav';
+    // El audio puede ya no estar en la biblioteca (borrado o en la papelera): entonces el nombre llega vacío.
+    name = name || 'audio.wav';
+    const dot = name.lastIndexOf('.');
+    return dot > 0 ? name.slice(0, dot) + '_V2' + name.slice(dot) : name + '_V2.wav';
 }
 function fbDetailMarkup(note) {
     const family = fbFamily(note);
@@ -298,7 +300,7 @@ async function saveFeedback(note, changes, rerender = true) {
 async function fbSetState(state) {
     const note = fbNote(); if (!note) return;
     const respuesta = $('fbReply')?.value ?? note.respuesta;
-    if (state === 'Resuelta' && !note.resuelve_archivo && !confirm('Esta devolución no tiene una versión con el cambio. Podés cargarla abajo. ¿Marcarla como resuelta igual?')) return;
+    if (state === 'Resuelta' && !note.resuelve_archivo && !(await appConfirm({title: 'Confirmar', message: 'Esta devolución no tiene una versión con el cambio. Podés cargarla abajo. ¿Marcarla como resuelta igual?', confirmLabel: 'Continuar', danger: false}))) return;
     if (state === 'Sin cambios' && !respuesta.trim()) { $('fbReply').focus(); return report(Error('Para «Sin cambios», contá en la respuesta por qué no se cambia.')); }
     await saveFeedback(note, {estado: state, respuesta, nota_interna: $('fbInternal')?.value ?? note.nota_interna}).catch(report);
 }

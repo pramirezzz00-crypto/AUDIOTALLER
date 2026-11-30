@@ -46,7 +46,8 @@ AV_STAGE_COLORS = {'Desarrollo': '#9B8CFF', 'Preproducción': '#5AA7FF', 'Rodaje
                    'Entregas': '#FF6B8B', 'Distribución': '#FFD166'}
 AV_TEXT_FIELDS = (('nombre', 150), ('cliente', 150), ('responsable', 150), ('direccion', 150), ('edicion', 150),
                   ('proyecto_editor', 1000), ('sesion_audio', 1000), ('estreno', 10), ('estado', 40), ('notas', 4000),
-                  ('concepto', 4000), ('artista_id', 64), ('plataforma_estreno', 100))
+                  ('concepto', 4000), ('artista_id', 64), ('plataforma_estreno', 100), ('video', 1000), ('disco_id', 64))
+AV_VIDEO = {'.mp4', '.mov', '.m4v', '.webm', '.mkv', '.avi', '.mxf'}
 AV_LIST_FIELDS = ('etapas', 'secciones', 'planos', 'tomas', 'versiones', 'referencias', 'jornadas', 'plataformas')
 # Proyectos de edición que se pueden abrir desde la ficha (se abren con el programa asociado en el sistema).
 EDITOR_PROJECTS = {'.prproj': 'Premiere Pro', '.drp': 'DaVinci Resolve', '.fcpbundle': 'Final Cut Pro', '.fcpxml': 'Final Cut Pro',
@@ -86,6 +87,22 @@ def register_extra(app, connect, data_folder):
         with connect() as db:
             prefs = doc_get(db, 'preferencias', 'interfaz', {})
         return jsonify(tema=prefs.get('tema', 'dark'))
+
+    @app.get('/api/atajos')
+    def rx_shortcuts():
+        with connect() as db:
+            return jsonify(doc_get(db, 'preferencias', 'atajos', {}))
+
+    @app.post('/api/atajos')
+    def rx_shortcuts_save():
+        """Comandos de teclado elegidos por el productor ({comando: combinación}); vacío = sin atajo."""
+        data = request.get_json() or {}
+        if not isinstance(data, dict) or len(data) > 80:
+            raise ValueError('Atajos inválidos.')
+        clean = {short_text(k, 40): short_text(v, 40) for k, v in data.items() if isinstance(k, str) and isinstance(v, str)}
+        with connect() as db:
+            doc_put(db, 'preferencias', 'atajos', clean)
+        return jsonify(ok=True)
 
     @app.post('/api/preferencias')
     def rx_preferences_save():
@@ -134,15 +151,41 @@ def register_extra(app, connect, data_folder):
             if data.get('disco_id'):
                 required_row(db, 'discos', data['disco_id'])
             cid = cid or uuid.uuid4().hex
+            old = doc_get(db, 'campana', cid, {}) if cid else {}
             doc = dict(nombre=name, disco_id=short_text(data.get('disco_id', ''), 64), artista=short_text(data.get('artista', ''), 150),
-                       fecha=max((s['fecha'] for s in clean if s['fecha']), default=''), etapas=clean, notas=short_text(data.get('notas', ''), 4000))
+                       fecha=max((s['fecha'] for s in clean if s['fecha']), default=''), etapas=clean, notas=short_text(data.get('notas', ''), 4000),
+                       archivada=bool(old.get('archivada')), archivada_en=old.get('archivada_en', ''))
             doc_put(db, 'campana', cid, doc)
             return jsonify(campaign_view(db, cid, doc))
 
+    def campaign_started(doc):
+        """Una campaña tiene ejecución o seguimiento si alguna etapa avanzó o tiene ítems de la lista de chequeo marcados."""
+        return any(s.get('estado', 'Planificada') != 'Planificada' or any((s.get('chequeo') or {}).values()) or any((s.get('enlaces') or {}).values())
+                   for s in doc.get('etapas', []))
+
     @app.post('/api/campanas/<cid>/borrar')
     def rx_campaign_delete(cid):
+        """Sin ejecución ni seguimiento se borra. Si ya está en curso, se archiva: deja de verse como activa pero
+        queda para consultar desde el disco (no se pierde la trazabilidad)."""
         with connect() as db:
+            doc = doc_get(db, 'campana', cid, None)
+            if doc is None:
+                raise ValueError('Campaña inexistente.')
+            if campaign_started(doc):
+                doc.update(archivada=True, archivada_en=date.today().isoformat())
+                doc_put(db, 'campana', cid, doc)
+                return jsonify(ok=True, archivada=True, mensaje='La campaña ya estaba en curso: dejó de verse como activa y quedó archivada para consultarla desde el disco.')
             db.execute("DELETE FROM rediseno_datos WHERE tipo='campana' AND id=?", (cid,))
+        return jsonify(ok=True, archivada=False, mensaje='Campaña borrada. Las canciones y los discos no se modificaron.')
+
+    @app.post('/api/campanas/<cid>/restaurar')
+    def rx_campaign_restore(cid):
+        with connect() as db:
+            doc = doc_get(db, 'campana', cid, None)
+            if doc is None:
+                raise ValueError('Campaña inexistente.')
+            doc.update(archivada=False, archivada_en='')
+            doc_put(db, 'campana', cid, doc)
         return jsonify(ok=True)
 
     @app.get('/api/discos/<did>/campana-sugerida')
@@ -196,11 +239,12 @@ def register_extra(app, connect, data_folder):
                 FROM canciones c JOIN artistas a ON a.id=c.artista_id LEFT JOIN discos d ON d.id=c.disco_id
                 WHERE NOT EXISTS (SELECT 1 FROM entidades_papelera p WHERE (p.tipo='artista' AND p.id=a.id) OR (p.tipo='disco' AND p.id=d.id) OR (p.tipo='cancion' AND p.id=c.id))''')}
             artists = {r['id']: r['nombre'] for r in db.execute("SELECT a.id,a.nombre FROM artistas a WHERE NOT EXISTS (SELECT 1 FROM entidades_papelera p WHERE p.tipo='artista' AND p.id=a.id)")}
+            albums = {r['id']: r['nombre'] for r in db.execute('SELECT id,nombre FROM discos')}
         # Un audiovisual cuyas canciones están todas en la Papelera (por la canción, su disco o su artista) también se oculta.
         items = {k: v for k, v in items.items() if not v.get('canciones') or any(s in songs for s in v['canciones'])}
-        return jsonify([av_view(k, v, songs, artists) for k, v in items.items()])
+        return jsonify([av_view(k, v, songs, artists, albums) for k, v in items.items()])
 
-    def av_view(vid, doc, songs, artists):
+    def av_view(vid, doc, songs, artists, albums=None):
         linked = [songs[s] for s in doc.get('canciones', []) if s in songs]
         artist_id = doc.get('artista_id') or (linked[0]['artista_id'] if linked else '')
         stages = []
@@ -211,7 +255,7 @@ def register_extra(app, connect, data_folder):
                                progreso=round(100 * done / len(tasks)) if tasks else 0))
         editor = doc.get('proyecto_editor', '')
         return dict(doc, id=vid, etapas=stages, artista_id=artist_id, artista=artists.get(artist_id, ''),
-                    disco=linked[0]['disco'] if linked and linked[0]['disco'] else '',
+                    disco=(albums or {}).get(doc.get('disco_id', '')) or (linked[0]['disco'] if linked and linked[0]['disco'] else ''),
                     canciones_det=[dict(id=s['id'], titulo=s['titulo']) for s in linked],
                     editor_programa=EDITOR_PROJECTS.get(Path(editor).suffix.lower(), 'el editor') if editor else '',
                     editor_disponible=bool(editor) and Path(editor).exists(),
@@ -229,7 +273,9 @@ def register_extra(app, connect, data_folder):
         if doc is None:
             raise ValueError('Audiovisual inexistente.')
         lists = {'version': 'versiones', 'toma': 'tomas', 'referencia': 'referencias'}
-        if field in ('proyecto_editor', 'sesion_audio'):
+        if field == 'video':
+            raw, allowed = doc.get('video', ''), AV_MEDIA | AV_VIDEO
+        elif field in ('proyecto_editor', 'sesion_audio'):
             raw, allowed = doc.get(field, ''), (EDITOR_PROJECTS if field == 'proyecto_editor' else DAW_PROJECTS)
         elif field in lists:
             rows = doc.get(lists[field], [])
@@ -256,6 +302,16 @@ def register_extra(app, connect, data_folder):
             raise ValueError('No se pudo abrir. Revisá que el programa esté instalado y asociado a ese tipo de archivo.') from error
         return jsonify(ok=True)
 
+    @app.get('/api/audiovisual/<vid>/video')
+    def rx_av_video(vid):
+        """Sirve el video vinculado (con rangos) para mostrarlo y sacar un fotograma de miniatura. No copia ni modifica el original."""
+        with connect() as db:
+            doc = doc_get(db, 'audiovisual', vid, None)
+        path = Path((doc or {}).get('video', ''))
+        if not doc or not doc.get('video') or path.suffix.lower() not in AV_VIDEO or not path.is_file():
+            raise ValueError('No hay un video vinculado o no se encuentra el archivo.')
+        return send_file(str(path), conditional=True)
+
     @app.get('/api/audiovisual/opciones')
     def rx_av_options():
         return jsonify(plantillas=list(AV_TEMPLATES), entregas=DELIVERY_PROFILES)
@@ -280,6 +336,16 @@ def register_extra(app, connect, data_folder):
                     doc[key] = iso(data[key]) if key == 'estreno' else short_text(data[key], size)
             if doc.get('artista_id'):
                 required_row(db, 'artistas', doc['artista_id'])
+            if doc.get('disco_id'):
+                required_row(db, 'discos', doc['disco_id'])
+            if 'miniatura' in data:   # miniatura como en YouTube: imagen elegida o un fotograma del video (data URL liviana)
+                thumb = str(data['miniatura'] or '')
+                if thumb and (not re.fullmatch(r'data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+', thumb) or len(thumb) > 2_500_000):
+                    raise ValueError('La miniatura debe ser una imagen PNG, JPG o WebP de hasta 1,8 MB.')
+                doc['miniatura'] = thumb
+                doc['miniatura_auto'] = bool(data.get('miniatura_auto')) and bool(thumb)
+            if data.get('video') and Path(doc['video']).suffix.lower() not in AV_VIDEO:
+                raise ValueError('Elegí un archivo de video (MP4, MOV, M4V, WebM, MKV, AVI o MXF).')
             if 'entregas_rutas' in data and isinstance(data['entregas_rutas'], dict):
                 doc['entregas_rutas'] = {k: short_text(v, 1000) for k, v in data['entregas_rutas'].items() if k in DELIVERY_PROFILES}
             for key in AV_LIST_FIELDS:
@@ -305,7 +371,8 @@ def register_extra(app, connect, data_folder):
             songs = {r['id']: dict(r) for r in db.execute('''SELECT c.id,c.titulo,c.artista_id,a.nombre AS artista,d.nombre AS disco
                 FROM canciones c JOIN artistas a ON a.id=c.artista_id LEFT JOIN discos d ON d.id=c.disco_id''')}
             artists = {r['id']: r['nombre'] for r in db.execute('SELECT id,nombre FROM artistas')}
-        return jsonify(av_view(vid, doc, songs, artists))
+            albums = {r['id']: r['nombre'] for r in db.execute('SELECT id,nombre FROM discos')}
+        return jsonify(av_view(vid, doc, songs, artists, albums))
 
     @app.get('/api/audiovisual/<vid>/master')
     def rx_av_master(vid):

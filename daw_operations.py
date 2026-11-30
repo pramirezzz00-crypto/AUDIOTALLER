@@ -62,6 +62,52 @@ def ensure_revisions(db, sid):
         db.execute('INSERT INTO revision_sesion VALUES(?,?,?,?,?,?)',(row['id'],number,group,None,date,criterion))
 
 
+def template_dirs(item):
+    """Carpetas donde cada DAW guarda sus plantillas (de fábrica y del usuario).
+
+    Antes solo se miraba «Project Templates» junto al ejecutable, que es donde las pone Cubase en algunas versiones:
+    FL Studio (Data/Templates), REAPER (ProjectTemplates en AppData) o Ableton (User Library) no mostraban ninguna.
+    """
+    exe = Path(item['ejecutable']); base = exe.parent; name = item.get('nombre','').lower()
+    home = Path.home(); docs = home/'Documents'
+    appdata = Path(os.environ.get('APPDATA') or home/'AppData'/'Roaming')
+    dirs = [base/'Project Templates', base/'Templates']
+    if 'fl studio' in name:
+        dirs += [base/'Data'/'Templates', base.parent/'Data'/'Templates', docs/'Image-Line'/'FL Studio'/'Projects'/'Templates',
+                 docs/'Image-Line'/'Data'/'FL Studio'/'Projects'/'Templates']
+    if 'cubase' in name or 'nuendo' in name:
+        dirs += [p/'Project Templates' for p in (appdata/'Steinberg').glob('*') if p.is_dir() and p.name.lower().startswith(('cubase','nuendo'))]
+        dirs += [docs/'Steinberg'/'Cubase'/'Project Templates']
+    if 'reaper' in name:
+        dirs += [appdata/'REAPER'/'ProjectTemplates', base/'ProjectTemplates']
+    if 'ableton' in name:
+        dirs += [docs/'Ableton'/'User Library'/'Templates', home/'Music'/'Ableton'/'User Library'/'Templates']
+    if 'wavelab' in name:
+        dirs += [p/'Project Templates' for p in (appdata/'Steinberg').glob('WaveLab*') if p.is_dir()]
+    if exe.suffix.lower() == '.app':   # macOS: plantillas dentro del paquete y en la carpeta del usuario
+        dirs += [exe/'Contents'/'Resources'/'Templates', home/'Library'/'Application Support'/'Steinberg'/'Project Templates']
+    return list(dict.fromkeys(dirs))
+
+
+def native_templates(item, limit=200):
+    """Plantillas nativas del DAW: proyectos reales con su extensión, no archivos vacíos con extensión falsa."""
+    templates, seen = [], set()
+    for directory in template_dirs(item):
+        try:
+            if not directory.is_dir():
+                continue
+            for path in sorted(directory.rglob('*'+item['extension'])):
+                key = path_key(path)
+                if path.is_file() and key not in seen and path.suffix.lower() == item['extension']:
+                    seen.add(key)
+                    templates.append(dict(ruta=str(path), nombre=str(path.relative_to(directory).with_suffix(''))))
+                    if len(templates) >= limit:
+                        return templates
+        except OSError:
+            continue
+    return templates
+
+
 def installed_daws(db):
     roots = list(dict.fromkeys(Path(os.environ[key]) for key in ('ProgramFiles','ProgramFiles(x86)','ProgramData') if os.environ.get(key)))
     found = {}
@@ -86,14 +132,7 @@ def installed_daws(db):
         if Path(row['ejecutable']).is_file() or (sys.platform == 'darwin' and Path(row['ejecutable']).is_dir() and Path(row['ejecutable']).suffix.lower() == '.app'):
             found[row['id']] = dict(row)
     for item in found.values():
-        templates = []
-        # Las plantillas del fabricante son proyectos nativos, no archivos vacíos con extensión falsa.
-        directory = Path(item['ejecutable']).parent/'Project Templates'
-        if directory.is_dir():
-            for path in sorted(directory.rglob('*'+item['extension'])):
-                if path.is_file():
-                    templates.append(dict(ruta=str(path),nombre=str(path.relative_to(directory))))
-        item['plantillas'] = templates
+        item['plantillas'] = native_templates(item)
         item['vacio'] = item['extension']=='.rpp'
     return sorted(found.values(),key=lambda item:(item['nombre'],item['ejecutable']))
 

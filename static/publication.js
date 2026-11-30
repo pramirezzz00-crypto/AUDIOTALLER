@@ -12,7 +12,9 @@ function readCollaborators(form) {
 }
 function looseSongFields(songs) {
     return `<fieldset><legend>Incorporar canciones sueltas</legend><p class="muted">Conservan archivos, sesiones y créditos. Dejan de aparecer como sueltas.</p>
-        ${songs.map(song => `<label class="filter-box"><input type="checkbox" data-loose value="${song.id}">${esc(song.titulo)}</label>`).join('') || '<p>No hay canciones sueltas de este artista.</p>'}</fieldset>`;
+        ${songs.map(song => `<div class="loose-row"><label class="filter-box"><input type="checkbox" data-loose value="${song.id}">${esc(song.titulo)}</label>
+          <label class="loose-track">N.º de pista <input type="number" min="1" max="999" data-loose-track="${song.id}" placeholder="—"></label></div>`).join('') || '<p>No hay canciones sueltas de este artista.</p>'}
+        <p class="muted">El número de pista es opcional: después podés ordenar el tracklist arrastrando las canciones.</p></fieldset>`;
 }
 function artistSearchField(people) {
     const listId = 'artistSearchOptions';
@@ -50,7 +52,8 @@ async function associateLooseSongs(id) {
     formDialog('Incorporar canciones a ' + album.nombre, looseSongFields(projects.sueltas), async () => {
         const ids = [...$('iterationForm').querySelectorAll('[data-loose]:checked')].map(input => input.value);
         if (!ids.length) throw Error('Seleccioná al menos una canción.');
-        await api('/api/discos/' + id + '/incorporar-canciones', body({canciones:ids}));
+        const pistas = Object.fromEntries(ids.map(sid => [sid, $('iterationForm').querySelector(`[data-loose-track="${sid}"]`)?.value || '']).filter(([, n]) => n));
+        await api('/api/discos/' + id + '/incorporar-canciones', body({canciones:ids, pistas}));
         await loadProjects(false, id);
     });
 }
@@ -98,8 +101,8 @@ async function publicationDialog(kind, id) {
                 block.disabled = !editing;
                 block.innerHTML = `<legend>${esc(data.nombre || 'Nueva grabación')}</legend>${publicationInputs(recordingFields,data)}
                     <button type="button" class="alt">Quitar grabación de esta ficha</button>`;
-                block.querySelector('button').onclick = () => {
-                    if (confirm('¿Quitar esta grabación de la ficha? No se eliminarán archivos de audio.')) { block.remove(); dialogDirty = true; }
+                block.querySelector('button').onclick = async () => {
+                    if (await appConfirm({title: 'Quitar grabación', message: '¿Quitar esta grabación de la ficha? No se eliminarán archivos de audio.', confirmLabel: 'Quitar'})) { block.remove(); dialogDirty = true; }
                 };
                 $('publicationRecordings').append(block);
             };

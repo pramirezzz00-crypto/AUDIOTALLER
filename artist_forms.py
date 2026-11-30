@@ -43,19 +43,38 @@ def clean_answer(text):
     for person in (data.get('personas') if isinstance(data.get('personas'), list) else [])[:40]:
         if not isinstance(person, dict):
             continue
-        row = {k: text_of(person.get(k)) for k in ('nombre', 'nombre_legal', 'cuit', 'nacionalidad', 'email', 'telefono', 'instrumentos',
-                                                   'sadaic_estado', 'sadaic', 'ipi', 'aadi_estado', 'aadi')}
+        row = {k: text_of(person.get(k)) for k in ('nombre', 'nombre_legal', 'cuit', 'nacionalidad', 'email', 'telefono',
+                                                   'sadaic_estado', 'sadaic', 'ipi', 'aadi_estado', 'aadi', 'capif')}
+        row['instrumentos'] = text_of(person.get('instrumentos'), 600)
         row['roles'] = [r for r in (person.get('roles') if isinstance(person.get('roles'), list) else []) if isinstance(r, str)][:6]
         row['foto'] = picture(person.get('foto'))[:900_000]   # la foto es de la persona, no solo del proyecto
         if row['nombre']:
             people.append(row)
     platforms = data.get('plataformas') if isinstance(data.get('plataformas'), dict) else {}
     contact = data.get('contacto') if isinstance(data.get('contacto'), dict) else {}
+    mode = data.get('modo') if data.get('modo') in ('solista', 'integrante') else ''
+    if mode:
+        # Formulario según el tipo (versión 3): una persona con sus datos individuales; el tipo y el nombre del proyecto
+        # los fija el productor y no llegan del artista. Se lleva a la forma de siempre para revisar e importar dato por dato.
+        profile = data.get('perfil') if isinstance(data.get('perfil'), dict) else {}
+        place = data.get('ubicacion') if isinstance(data.get('ubicacion'), dict) else {}
+        manager = data.get('manager') if isinstance(data.get('manager'), dict) else {}
+        person = people[:1]
+        if mode == 'solista':
+            project = dict(genero=profile.get('genero'), sello=profile.get('sello'), bio=profile.get('bio'), localidad=place.get('localidad'),
+                           provincia=place.get('provincia'), pais=place.get('pais'), imagen=(person[0].get('foto') if person else ''))
+        else:
+            project = {}
+        contact = dict(nombre=manager.get('nombre', ''), manager_nombre=manager.get('nombre', ''), manager_telefono=manager.get('telefono', ''),
+                       manager_email=manager.get('email', ''))
+        people = person
+    if mode:
+        image = picture(project.get('imagen'))
     return dict(proyecto=dict({k: text_of(project.get(k)) for k in ('nombre', 'tipo_proyecto', 'genero', 'localidad', 'provincia', 'pais', 'sello')},
                               bio=text_of(project.get('bio'), 2000), imagen=image[:2_800_000]),
                 personas=people, plataformas={k: text_of(v, 300) for k, v in list(platforms.items())[:12] if isinstance(k, str)},
-                contacto={k: text_of(contact.get(k)) for k in ('nombre', 'whatsapp', 'email')},
-                primer_lanzamiento=bool(data.get('primer_lanzamiento')), con_proyecto=bool(project),
+                contacto={k: text_of(contact.get(k)) for k in ('nombre', 'whatsapp', 'email', 'manager_nombre', 'manager_telefono', 'manager_email')},
+                modo=mode, primer_lanzamiento=bool(data.get('primer_lanzamiento')), con_proyecto=bool(project),
                 ubicacion={k: text_of((data.get('ubicacion') if isinstance(data.get('ubicacion'), dict) else {}).get(k), 100) for k in ('localidad', 'provincia', 'pais')})
 
 
@@ -89,11 +108,45 @@ def register_artist_forms(app, connect, make_publisher, run):
         if days not in DAYS:
             raise ValueError('Elegí un vencimiento de 3, 7, 15 o 30 días.')
         with_project = data.get('con_proyecto', True) is not False
+        mode = data.get('modo') if data.get('modo') in ('solista', 'integrantes') else ''
         with connect() as db:
             artist = dict(required_row(db, 'artistas', artist_id))
             current = doc_get(db, 'artista', artist_id) if data.get('precargar') else None
+            ficha = doc_get(db, 'artista', artist_id) or {}
         prefill = json.dumps(prefill_of(current, artist['nombre']), ensure_ascii=False) if current else ''
+        kind_label = str(data.get('tipo_registro') or ficha.get('tipo_proyecto') or ('Solista' if mode == 'solista' else 'Banda'))[:40]
+        members = []
+        if mode == 'integrantes':
+            raw = data.get('integrantes') if isinstance(data.get('integrantes'), list) else []
+            members = [dict(nombre=str(m.get('nombre', ''))[:150].strip(), email=str(m.get('email', ''))[:200].strip()) for m in raw if isinstance(m, dict)][:20]
+            members = [m for m in members if m['nombre']] or [dict(nombre='', email='')]
+        known_platforms = json.dumps(ficha.get('plataformas', {}), ensure_ascii=False)
+        group = uuid.uuid4().hex[:12] if mode == 'integrantes' else ''
         publisher = make_publisher()
+
+        def create_typed(progress):
+            # Formularios según el tipo de artista: solista (uno) o un enlace individual por integrante, con el proyecto fijo.
+            publisher.ensure_site_current(progress)
+            created = []
+            for member in (members or [dict(nombre=artist['nombre'] if mode == 'solista' else '', email='')]):
+                progress('Creando el enlace' + (f" de {member['nombre']}" if member['nombre'] else '') + '…')
+                identity = uuid.uuid4().hex
+                expires = datetime.now(timezone.utc).replace(microsecond=0) + timedelta(days=days)
+                payload = dict(estado='pendiente', artistName=artist['nombre'][:150], producerName=publisher.config.get('producerName', '')[:150],
+                               color=publisher.config.get('color', ''), expiresAt=expires, creadoEn=datetime.now(timezone.utc).replace(microsecond=0),
+                               modo='solista' if mode == 'solista' else 'integrante', tipoRegistro=kind_label, proyectoNombre=artist['nombre'][:150],
+                               integrante=member['nombre'], integranteEmail=member['email'], plataformas=known_platforms, conProyecto=False, precarga=prefill)
+                publisher.google(form_url(publisher, identity) + '?currentDocument.exists=false', 'PATCH', {'fields': fields(payload)})
+                url = 'https://' + publisher.config['siteId'] + '.web.app/f/' + identity
+                with connect() as db:
+                    doc_put(db, KIND, identity, dict(artista_id=artist_id, url=url, proyecto=publisher.config['projectId'], estado='pendiente',
+                                                     vence=expires.isoformat(), creado=datetime.now(timezone.utc).isoformat(), con_proyecto=False,
+                                                     modo=payload['modo'], tipo_registro=kind_label, integrante=member['nombre'], grupo=group,
+                                                     actualizacion=bool(prefill)))
+                created.append(dict(id=identity, url=url, vence=expires.isoformat(), integrante=member['nombre']))
+            return dict(id=created[0]['id'], url=created[0]['url'], vence=created[0]['vence'], enlaces=created)
+        if mode:
+            return run('formulario', create_typed)
 
         def create(progress):
             # Si esta versión trae una web o reglas nuevas (como el formulario), se suben antes de crear el enlace.
@@ -196,6 +249,16 @@ def register_artist_forms(app, connect, make_publisher, run):
             except CloudError as error:
                 if error.status != 404:
                     raise
+        if imported and local.get('grupo') and (local.get('respuesta') or {}).get('plataformas'):
+            with connect() as db:
+                siblings = [(k, v) for k, v in doc_list(db, KIND).items() if v.get('grupo') == local['grupo'] and k != identity and v.get('estado') == 'pendiente']
+            shared = json.dumps(local['respuesta']['plataformas'], ensure_ascii=False)
+            for sibling, _ in siblings:
+                try:
+                    publisher.google(form_url(publisher, sibling) + '?updateMask.fieldPaths=plataformas&currentDocument.exists=true', 'PATCH',
+                                     {'fields': fields(dict(plataformas=shared))})
+                except CloudError:
+                    continue
         local['estado'] = 'importado' if imported else 'anulado'
         if not imported:
             local.pop('respuesta', None)   # anulado: no se guarda nada

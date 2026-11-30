@@ -56,7 +56,7 @@
   <div class="brand"><i><b style="height:4mm"></b><b style="height:7mm"></b><b style="height:5mm"></b><b style="height:8mm"></b></i>AudioTaller</div>
   <div>
     <h1 class="title">Manual de uso</h1>
-    <div class="subtitle">La sala de control del productor musical · versión 0.3.8 beta · noviembre de 2026</div>
+    <div class="subtitle">La sala de control del productor musical · versión 0.3.9 beta · noviembre de 2026</div>
   </div>
   <img class="shot" src="img/cancion.jpg" alt="AudioTaller: una canción abierta como proyecto">
   <div class="authors"><b>Desarrollado por</b>Bravo, Nahuel · Paganini, Silvio · Ramírez, Pedro A. · Rearte, Hernán · Velasco, Zharelly</div>
@@ -74,7 +74,7 @@
       <ul><li><a href="#ab">Transporte y comparación A/B</a></li><li><a href="#ficha-cancion">Ficha de la canción</a></li></ul></li>
     <li><a href="#plan"><span>7</span>Plan de grabación</a>
       <ul><li><a href="#plan-planta">Planta, escenario y micrófonos</a></li><li><a href="#plan-conexiones">Conexiones, auriculares y exportes</a></li></ul></li>
-    <li><a href="#catalogo"><span>8</span>Catálogo</a></li>
+    <li><a href="#catalogo"><span>8</span>Mediateca</a></li>
     <li><a href="#microfonos"><span>9</span>Biblioteca de micrófonos</a></li>
     <li><a href="#playlist"><span>10</span>Playlist y portal del artista</a></li>
     <li><a href="#devoluciones"><span>11</span>Devoluciones</a></li>
@@ -101,7 +101,7 @@
 <p>Funciona en <b>Windows 10 u 11</b> y en <b>macOS 13 o posterior</b> (Mac con chip Apple o con Intel). Es una aplicación de escritorio: tu biblioteca vive en tu computadora y los audios originales nunca se mueven ni se modifican.</p>
 <h2>Instalación</h2>
 <ul>
-  <li><b>Windows:</b> ejecutá <code>AudioTaller-0.3.8-beta-Setup-x64.exe</code>. Se instala para tu usuario, sin permisos de administrador.</li>
+  <li><b>Windows:</b> ejecutá <code>AudioTaller-0.3.9-beta-Setup-x64.exe</code>. Se instala para tu usuario, sin permisos de administrador.</li>
   <li><b>Mac:</b> abrí el <code>.dmg</code> de tu tipo de Mac (<code>arm64</code> para chip Apple M1 a M4, <code>x86_64</code> para Intel) y arrastrá AudioTaller a Aplicaciones.</li>
 </ul>
 <p>Los instaladores están en la página de versiones del proyecto en GitHub. A partir de la 0.3.1, la app se actualiza sola (ver <a href="#configuracion">capítulo 23</a>).</p>
@@ -118,7 +118,7 @@
   <li><b>Atrás y migas de pan:</b> arriba de cada pantalla, para volver al disco o al artista.</li>
   <li><b>Asistente (botón ✳ abajo a la derecha):</b> un chat que entiende lo que estás viendo. Podés pedirle, por ejemplo, «Redactá un pitch para el single» o «¿Qué le falta a este disco para subirlo a AMA?». Usa tu propia clave de Claude (ver <a href="#configuracion">Configuración</a>).</li>
 </ul>
-<div class="tip"><b>Atajo</b>En el Catálogo, <kbd>Ctrl</kbd> + <kbd>K</kbd> (<kbd>⌘</kbd> + <kbd>K</kbd> en Mac) lleva directo al buscador.</div>
+<div class="tip"><b>Atajo</b>En la Mediateca, <kbd>Ctrl</kbd> + <kbd>K</kbd> (<kbd>⌘</kbd> + <kbd>K</kbd> en Mac) lleva directo al buscador.</div>
 <a class="back" href="#indice">Volver al índice</a>
 
 <h1 id="inicio"><span class="num">3</span> Inicio</h1>
@@ -197,14 +197,20 @@
 </ul>
 <a class="back" href="#indice">Volver al índice</a>
 
-<h1 id="catalogo"><span class="num">8</span> Catálogo</h1>
-<p>Todos los audios de todas las producciones en un solo lugar: tipo (master, mezcla, toma, maqueta o demo), versión, versión vigente, LUFS, dBTP, duración y las playlists donde está cada uno. Seleccioná audios para sumarlos a una playlist o crear una nueva.</p>
+<h1 id="catalogo"><span class="num">8</span> Mediateca</h1>
+<p>La Mediateca (antes «Catálogo») reúne todos los archivos de todas las producciones. En <b>Audios</b> ves el tipo (master, mezcla, toma, maqueta o demo), la versión, la versión vigente, LUFS, dBTP, duración, el disco (con enlace) y las playlists donde está cada uno. Seleccioná audios para sumarlos a una playlist o crear una nueva.</p>
+<ul>
+  <li><b>Videos:</b> cortes, videos finales y tomas de rodaje, con filtro por tipo de plano y por escena.</li>
+  <li><b>PDF:</b> presupuestos, fichas técnicas y documentos, con sus <i>relacionados</i>: el mismo archivo en otros formatos.</li>
+  <li><b>Sesiones DAW</b>, <b>Sesiones de edición</b> (con el botón «Ver diagrama» de la sesión) y <b>Otros</b>, entre ellos los comprobantes de pago.</li>
+  <li>Cada sección se ve en <b>grilla</b> o en <b>lista</b>. Con clic derecho sobre un archivo lo abrís, abrís su carpeta o el original, vas a su canción o lo mandás a la papelera (se puede deshacer).</li>
+</ul>
 <figure><img src="img/catalogo.jpg" alt="Catálogo"><figcaption>Catálogo: filtros por tipo, artista, versiones vigentes y favoritas.</figcaption></figure>
 <p>La sonoridad integrada (LUFS) y el pico verdadero (dBTP) se miden en segundo plano. Si el pico pasa de −1 dBTP, el valor se marca en ámbar.</p>
 <a class="back" href="#indice">Volver al índice</a>
 
 <h1 id="microfonos"><span class="num">9</span> Biblioteca de micrófonos</h1>
-<p>En <b>Catálogo › Biblioteca de micrófonos</b> están los micrófonos conocidos y los tuyos. Podés buscar por modelo o por característica (por ejemplo «cinta», «válvulas», «figura 8» o «voz») y filtrar por tipo.</p>
+<p>En <b>Mediateca › Biblioteca de micrófonos</b> están los micrófonos conocidos y los tuyos. Podés buscar por modelo o por característica (por ejemplo «cinta», «válvulas», «figura 8» o «voz») y filtrar por tipo.</p>
 <figure><img src="img/microfonos.jpg" alt="Biblioteca de micrófonos"><figcaption>Cada micrófono con su patrón polar y su curva de respuesta.</figcaption></figure>
 <ul>
   <li><b>Patrón polar:</b> el diagrama teórico del patrón en dB (omnidireccional, cardioide, supercardioide, hipercardioide, figura 8 o semicardioide). En los multipatrón elegís cuál ver. El patrón real cambia con la frecuencia: consultá la ficha del fabricante.</li>
@@ -262,12 +268,20 @@
 <a class="back" href="#indice">Volver al índice</a>
 
 <h1 id="presupuestos"><span class="num">15</span> Presupuestos</h1>
-<p>Armá presupuestos por bloques (locaciones, personal técnico, personal artístico, soporte, catering y postproducción) con ítems por hora (h), por unidad, por día, por sesión o por canción. Podés cotizar una canción, un disco o una cantidad de canciones, en pesos o en dólares con la cotización que indiques, con descuento, impuesto, adelanto y período de validez.</p>
+<p>Armá presupuestos por bloques (locaciones, personal técnico, personal artístico, soporte, catering y postproducción) con ítems por hora (h), por unidad, por día, por sesión o por canción. Podés cotizar una canción, un disco, un audiovisual o una cantidad de canciones, en pesos o en dólares con la cotización que indiques, con descuento, impuesto, adelanto y período de validez. Un presupuesto nuevo arranca vacío: sumá los bloques con «Agregar bloques predefinidos» (Beat / Instrumental, Maqueta, Edición, Mezcla, Mastering, Diseño sonoro, Locaciones…) o creá los tuyos.</p>
+<ul>
+  <li><b>Artista asociado y carpeta:</b> «Guardar PDF en la biblioteca» lo guarda en la carpeta de su canción, disco o artista (subcarpeta «Presupuestos»), sin sobrescribir versiones anteriores. En Configuración tenés acceso a la carpeta general.</li>
+  <li><b>Enviar por el portal:</b> el artista, o cada integrante de la banda con su propio acceso, lo ve, lo descarga y lo <b>acepta</b>, lo <b>rechaza</b> o <b>pide un ajuste</b>. «Buscar respuestas» trae lo que respondió cada uno; si falta alguien, queda «Aceptado parcialmente» y se ve quién falta. Si lo reenviás con cambios, sube la versión y cada uno responde de nuevo.</li>
+  <li><b>Seguimiento de pagos:</b> anotá los pagos recibidos y lo pagado a cada músico, con sus comprobantes, y descargá el <b>informe de pagos</b> en PDF.</li>
+  <li>Si el pago es en otra moneda, el PDF aclara «cotización BNA al día de la fecha del pago».</li>
+</ul>
 <figure><img src="img/presupuestos.jpg" alt="Presupuestos"><figcaption>Un presupuesto con su resumen. «Descargar PDF» arma el documento con tu perfil.</figcaption></figure>
 <a class="back" href="#indice">Volver al índice</a>
 
 <h1 id="audiovisual"><span class="num">16</span> Producciones audiovisuales</h1>
 <p>En <b>Producciones › Audiovisual</b> se organizan videoclips y otras piezas: etapas con tareas (desarrollo, preproducción, rodaje, postproducción, entregas y distribución), secciones del tema y planos, tomas, versiones de edición y perfiles de entrega (master, YouTube, formatos verticales y Spotify Canvas). Si el master de la canción cambia, el video avisa que hay audio nuevo.</p>
+<p>Cada audiovisual tiene miniatura (una imagen o un fotograma del video vinculado), artista y disco. En el artista ves sus audiovisuales y el botón «Generar nuevo audiovisual».</p>
+<p><b>Guion y decupage:</b> cada sección del tema es una escena. «Traer letra de la canción» carga la letra de Composición sección por sección. Al lado escribís el guion y ves los planos con su toma elegida. «Generar proyecto de edición» arma el montaje por escenas: un <b>XML</b> que importan Premiere Pro y DaVinci Resolve con los archivos de rodaje ya vinculados, o una <b>EDL</b>. Cada plano ocupa su tramo de la escena con la toma ★ seleccionada (o la buena), y los archivos no se mueven.</p>
 <figure><img src="img/audiovisual.jpg" alt="Audiovisual"><figcaption>Biblioteca audiovisual.</figcaption></figure>
 <a class="back" href="#indice">Volver al índice</a>
 
@@ -315,6 +329,7 @@
 <a class="back" href="#indice">Volver al índice</a>
 
 <h1 id="configuracion"><span class="num">23</span> Configuración, actualizaciones y ayuda</h1>
+<div class="tip"><b>Deshacer y atajos</b><kbd>Ctrl</kbd> + <kbd>Z</kbd> deshace lo último que quitaste (un ítem, una etapa, una fila, un archivo a la papelera) y <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Z</kbd> o <kbd>Ctrl</kbd> + <kbd>Y</kbd> lo rehace (en Mac, con <kbd>⌘</kbd>). En Configuración › <b>Comandos de teclado</b> cambiás cada atajo. Con clic derecho en un campo de texto tenés la corrección ortográfica con sugerencias.</div>
 <figure><img src="img/configuracion.jpg" alt="Configuración"><figcaption>Configuración: perfil, actualizaciones y ayuda, apariencia y migración.</figcaption></figure>
 <h2>Actualizaciones automáticas</h2>
 <p>AudioTaller busca versiones nuevas al abrirse y cada 6 horas. Cuando hay una, muestra un aviso con «Actualizar ahora»: descarga el instalador de tu sistema, comprueba que sea el publicado (suma SHA-256) y lo instala. Se reemplaza solo el programa: tu biblioteca, tus proyectos y tu configuración quedan como están. En Windows la app se cierra y se vuelve a abrir sola. En Mac reemplaza AudioTaller.app; si no puede, abre el instalador para que lo arrastres.</p>
@@ -378,7 +393,7 @@
   <tr><td>Rearte, Hernán</td><td>Desarrollo</td></tr>
   <tr><td>Velasco, Zharelly</td><td>Desarrollo</td></tr>
 </table>
-<p>Manual de uso de AudioTaller 0.3.8 beta. Las capturas usan una biblioteca de demostración con artistas y canciones ficticios.</p>
+<p>Manual de uso de AudioTaller 0.3.9 beta. Las capturas usan una biblioteca de demostración con artistas y canciones ficticios.</p>
 <p>Consultas y reportes de problemas: <b>pedroagustinramirezz@gmail.com</b> y <b>noahbprod.contacto@gmail.com</b> (desde la app: Configuración › Reportar un problema).</p>
 <a class="back" href="#indice">Volver al índice</a>
 

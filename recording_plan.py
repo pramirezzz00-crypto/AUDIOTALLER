@@ -524,6 +524,23 @@ def daw_tracks(plan):
     return tracks
 
 
+def fl_track_sheet(plan, title):
+    """Guía para armar la grabación en FL Studio: el formato .flp es binario y cerrado, así que se crea el proyecto
+    desde una plantilla nativa de FL y se acompaña con la lista de inserts del mixer, entradas y envíos a auriculares."""
+    tracks = daw_tracks(plan)
+    lines = [f'{title} · plan de grabación de AudioTaller', f"Tempo {plan['tempo']:g} BPM · {plan['frecuencia']} Hz", '',
+             'MIXER DE FL STUDIO (Insert · Nombre · Entrada de audio)']
+    for index, t in enumerate(tracks, 1):
+        lines.append(f"Insert {index:>2} · {t['nombre']} · " + (f"Entrada {t['canal']}" if t['canal'] else 'sin entrada (pista de referencia)'))
+    if plan['mezclas']:
+        lines += ['', 'MEZCLAS DE AURICULARES (un insert por mezcla, con envíos pre-fader desde cada pista)']
+        for index, m in enumerate(plan['mezclas'], len(tracks) + 1):
+            sends = [t['nombre'] for t in tracks if t['key'] and t['key'] in m['envios']]
+            lines.append(f"Insert {index:>2} · AUR · {m['nombre']} · salida {m['salida'] or 'sin asignar'} · recibe: {', '.join(sends) or 'nada todavía'}")
+    lines += ['', 'En cada insert: elegí la entrada en el selector de entrada del mixer, armá la grabación y nombrá el insert como figura arriba.']
+    return '\n'.join(lines) + '\n'
+
+
 def write_rpp(plan, title):
     tracks = daw_tracks(plan)
     lines = ['<REAPER_PROJECT 0.1 "7.0" 0', f"  TEMPO {plan['tempo']:g} 4 4", f"  SAMPLERATE {plan['frecuencia']} 1 0", '  MASTER_NCH 2 2',
@@ -789,32 +806,48 @@ def register_recording_plan(app, connect, data_folder=None):
         if kind == 'dawproject':
             return send_file(io.BytesIO(write_dawproject(plan, song['titulo'])), as_attachment=True,
                              download_name=f"{safe_name(song['titulo'])} - Grabación.dawproject", mimetype='application/zip')
-        raise ValueError('Elegí REAPER o DAWproject.')
+        if kind == 'flstudio':
+            return send_file(io.BytesIO(fl_track_sheet(plan, song['titulo']).encode('utf-8')), as_attachment=True,
+                             download_name=f"{safe_name(song['titulo'])} - Grabación (FL Studio).txt", mimetype='text/plain')
+        raise ValueError('Elegí REAPER, DAWproject o FL Studio.')
 
     @app.post('/api/plan-grabacion/<sid>/crear-sesion')
     def rp_create_session(sid):
         """Crea la sesión vacía en la etapa Grabación de la canción y la registra (no pisa ninguna existente)."""
         kind = (request.get_json() or {}).get('daw')
-        if kind not in ('reaper', 'dawproject'):
-            raise ValueError('Elegí REAPER o DAWproject.')
+        if kind not in ('reaper', 'dawproject', 'flstudio'):
+            raise ValueError('Elegí REAPER, DAWproject o FL Studio.')
         song, _, plan = need_plan(sid)
+        template = None
+        if kind == 'flstudio':
+            from daw_operations import installed_daws
+            with connect() as db:
+                fl = [d for d in installed_daws(db) if d['extension'] == '.flp']
+            options = [t for d in fl for t in d['plantillas']]
+            if not options:
+                raise ValueError('No encontré FL Studio ni sus plantillas en esta computadora. Descargá la guía de pistas («o descargarla») y armá la sesión en FL.')
+            template = next((t for t in options if 'empty' in t['nombre'].lower() or 'vac' in t['nombre'].lower()), options[0])
         with connect() as db:
             stage = db.execute("SELECT * FROM etapas WHERE clave='grabacion'").fetchone()
         folder = Path(song['carpeta']) / stage['carpeta'] / 'Sesiones AudioTaller'
         folder.mkdir(parents=True, exist_ok=True)
-        base, suffix = safe_name(f"{song['titulo']} - Grabación"), '.rpp' if kind == 'reaper' else '.dawproject'
+        base, suffix = safe_name(f"{song['titulo']} - Grabación"), {'reaper': '.rpp', 'dawproject': '.dawproject', 'flstudio': '.flp'}[kind]
         number = 1
         while (folder / f'{base}_V{number:03d}{suffix}').exists():
             number += 1
         target = folder / f'{base}_V{number:03d}{suffix}'
         if kind == 'reaper':
             target.write_text(write_rpp(plan, song['titulo']), encoding='utf-8')
+        elif kind == 'flstudio':
+            import shutil
+            shutil.copyfile(template['ruta'], target)   # copia de la plantilla nativa; la original no se toca
+            target.with_name(target.stem + ' - pistas.txt').write_text(fl_track_sheet(plan, song['titulo']), encoding='utf-8')
         else:
             target.write_bytes(write_dawproject(plan, song['titulo']))
         identity = uuid.uuid4().hex
         with connect() as db:
             db.execute('INSERT INTO sesiones(id,cancion_id,etapa,daw,ruta,comentario) VALUES(?,?,?,?,?,?)',
-                       (identity, sid, 'grabacion', 'Reaper' if kind == 'reaper' else 'DAWproject', str(target),
+                       (identity, sid, 'grabacion', {'reaper': 'Reaper', 'dawproject': 'DAWproject', 'flstudio': 'FL Studio'}[kind], str(target),
                         f"Creada por AudioTaller desde el plan de grabación: {len(plan['fuentes'])} entradas, {len(plan['mezclas'])} mezclas de auriculares."))
             db.execute('INSERT INTO sesion_info VALUES(?,?,?,?)', (identity, target.stem, 0, 'vinculada'))
             db.execute('INSERT INTO eventos(id,cancion_id,etapa,tipo,referencia,detalle) VALUES(?,?,?,?,?,?)',

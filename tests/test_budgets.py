@@ -35,6 +35,8 @@ class BudgetsTest(unittest.TestCase):
     def test_presupuesto_del_ejemplo_suma_1610_usd_y_genera_pdf(self):
         bid = self.c.post('/api/presupuestos', json={'titulo': 'Vos Sabés'}).get_json()['id']
         doc = self.c.get(f'/api/presupuestos/{bid}').get_json()['presupuesto']
+        self.assertEqual(doc['bloques'], [])   # un presupuesto nuevo empieza sin bloques
+        doc['bloques'] = self.c.get('/api/presupuestos/plantilla').get_json()['bloques']
         doc['bloques'][2]['items'] += [dict(concepto='Violinista', valor=20, cantidad=3, unidad='hs'), dict(concepto='Violista', valor=20, cantidad=3, unidad='hs')]
         doc['bloques'][3]['items'].append(dict(concepto='Material virgen CD', valor=2, cantidad=10, unidad='UN'))
         r = self.c.post(f'/api/presupuestos/{bid}', json=doc).get_json()
@@ -47,11 +49,34 @@ class BudgetsTest(unittest.TestCase):
         self.assertEqual(r['calculo']['total'], 1610 + 600)  # el mastering va × canción
         pdf = self.c.get(f'/api/presupuestos/{bid}.pdf')
         self.assertTrue(pdf.data.startswith(b'%PDF'))
-        self.assertIn(b'2.210.000 ARS', pdf.data)
+        self.assertIn(b'2 210 000 ARS', pdf.data)
+        self.assertNotIn(b'Equivale', pdf.data)          # sin cotización ni equivalente: la cotización cambia
+        self.assertIn(b'BNA', pdf.data)
+        saved = self.c.post(f'/api/presupuestos/{bid}/guardar-pdf', json={}).get_json()   # se guarda en la carpeta del disco
+        self.assertTrue(Path(saved['ruta']).is_file())
+        self.assertEqual(Path(saved['ruta']).parent.name, 'Presupuestos')
+        again = self.c.post(f'/api/presupuestos/{bid}/guardar-pdf', json={}).get_json()
+        self.assertNotEqual(saved['ruta'], again['ruta'])   # nunca pisa un PDF guardado
+        self.assertEqual(self.c.get(f'/api/presupuestos/{bid}').get_json()['presupuesto']['archivos'][0], again['ruta'])
+
+    def test_bloques_predefinidos_y_alcance_audiovisual(self):
+        tpl = self.c.get('/api/presupuestos/plantilla').get_json()
+        names = [b['titulo'] for b in tpl['predefinidos']]
+        for name in ('Locaciones', 'Beat / Instrumental', 'Maqueta', 'Edición', 'Mezcla', 'Mastering', 'Diseño sonoro'):
+            self.assertIn(name, names)
+        video = self.c.post('/api/audiovisual', json={'nombre': 'Clip Bruma', 'origen': 'cancion', 'plantilla': 'Videoclip', 'canciones': ['c0', 'c1']}).get_json()
+        bid = self.c.post('/api/presupuestos', json={}).get_json()['id']
+        doc = self.c.get(f'/api/presupuestos/{bid}').get_json()['presupuesto']
+        doc['alcance'] = {'tipo': 'audiovisual', 'audiovisual_id': video['id']}
+        doc['bloques'] = [b for b in tpl['predefinidos'] if b['id'] == 'mezcla']
+        r = self.c.post(f'/api/presupuestos/{bid}', json=doc).get_json()
+        self.assertEqual(r['canciones'], 2)
+        self.assertIn('Clip Bruma', r['alcance_texto'])
 
     def test_rechaza_valores_invalidos(self):
         bid = self.c.post('/api/presupuestos', json={}).get_json()['id']
         doc = self.c.get(f'/api/presupuestos/{bid}').get_json()['presupuesto']
+        doc['bloques'] = self.c.get('/api/presupuestos/plantilla').get_json()['bloques']
         doc['bloques'][0]['items'][0]['valor'] = -5
         self.assertEqual(self.c.post(f'/api/presupuestos/{bid}', json=doc).status_code, 400)
 

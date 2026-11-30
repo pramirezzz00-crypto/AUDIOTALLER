@@ -121,7 +121,8 @@ class CloudPortalTest(unittest.TestCase):
             self.c.post('/api/portal/devoluciones/sincronizar',json={'playlist_id':self.pid})
         self.assertEqual(self.c.get('/api/portal/devoluciones?playlist_id='+self.pid).json[0]['email'],'ana@example.com')
         rules=(Path(__file__).resolve().parents[1]/'artist_web'/'firestore.rules').read_text(encoding='utf-8')
-        self.assertEqual(rules.count("request.auth.uid in "),2)
+        self.assertEqual(rules.split("match /budgets/")[0].count("request.auth.uid in "),2)   # playlists; los presupuestos tienen sus propias reglas
+        self.assertIn("request.auth.uid in budget.members",rules)
 
     def test_instalar_solo_static_auth_rules_sin_servicios_pagos(self):
         calls=[];uploaded=[]

@@ -119,10 +119,14 @@ async function publishWebDialog(){
       <label>Contraseña del artista<input name="password" type="password" minlength="8" maxlength="128" autocomplete="new-password" placeholder="Primera publicación: elegir una contraseña"></label>
       <button type="button" id="generateArtistPassword" class="alt">Generar contraseña segura</button><p class="muted">La cuenta se crea al publicar. Al actualizar dejá la contraseña vacía para conservarla. Si el correo ya tiene cuenta, usá su contraseña actual. La invitación se guarda cifrada en esta PC para volver a copiarla.</p>
       <label>Vigencia en días<input name="dias" type="number" min="1" max="365" value="7" required></label>
+      <label class="chk"><input type="checkbox" name="sin_vencimiento" id="webNoExpiry"> Sin vencimiento: el enlace queda disponible hasta que lo revoques o quites la playlist</label>
+      <p class="muted">Con la app de Google «En producción» podés publicar sin vencimiento. Si preferís que caduque, elegí los días.</p>
       <label><input name="audios_publicos" type="checkbox" required> Compartir los audios por enlace en Drive. Entiendo que quien obtenga ese enlace directo podrá escucharlos, aunque la playlist venza.</label>
       <p id="webPublishProgress" role="status"></p><p class="muted">Mantené AudioTaller abierto hasta terminar. No se envían correos automáticamente.</p>
       ${existing?'<button type="button" class="alt" id="webRevoke">Revocar la página publicada</button><p class="muted">Revocar la página no retira los enlaces directos de Drive.</p>':''}`,async data=>{
         data.audios_publicos=$('iterationForm').elements.audios_publicos.checked;
+        if($('iterationForm').elements.sin_vencimiento.checked)data.dias=0;
+        delete data.sin_vencimiento;
         data.descarga=false;
         data.miembros=[...$('iterationForm').querySelectorAll('[data-member]:checked')].map(box=>box.value);
         delete data.miembro;
@@ -130,6 +134,8 @@ async function publishWebDialog(){
         $('iterationDialog').addEventListener('close',()=>cloudResultDialog(result),{once:true});
     },form=>{
         $('iterationSubmit').textContent='Publicar / actualizar';
+        {const days=form.elements.dias,none=$('webNoExpiry');const sync=()=>{days.disabled=none.checked;days.required=!none.checked;};none.onchange=sync;
+         api('/api/playlists/'+playlist.id+'/opciones').then(o=>{if(o.vence==='0'&&existing)none.checked=true;else if(Number(o.vence)>0)days.value=o.vence;sync();}).catch(()=>{});}
         const email=form.elements.email;
         // Bandas: además del correo principal, cada integrante con mail recibe su propio acceso al mismo portal.
         const paintMembers=person=>{
@@ -210,7 +216,7 @@ async function feedbackDialog(scope={}){
             const i=Number(button.dataset.feedbackSave);button.disabled=true;
             try{await saveNote(i,form);form.querySelector(`[data-feedback-status="${i}"]`).textContent='Guardado';dialogDirty=notes.some((note,index)=>note.estado!==form.querySelector(`[data-feedback-state="${index}"]`).value || note.nota_interna!==form.querySelector(`[data-feedback-note="${index}"]`).value);}
             catch(error){$('iterationError').textContent=error.message;}finally{button.disabled=false;}});
-        form.querySelectorAll('[data-feedback-song]').forEach(button=>button.onclick=()=>{const note=notes[Number(button.dataset.feedbackSong)];if(dialogDirty && !confirm('Hay seguimiento sin guardar. ¿Salir igualmente?'))return;dialogDirty=false;closeIterationDialog();openSong(note.cancion_id).catch(report);});
+        form.querySelectorAll('[data-feedback-song]').forEach(button=>button.onclick=async()=>{const note=notes[Number(button.dataset.feedbackSong)];if(dialogDirty && !(await appConfirm({title:'Seguimiento sin guardar',message:'Hay seguimiento sin guardar. ¿Salir igualmente?',confirmLabel:'Salir'})))return;dialogDirty=false;closeIterationDialog();openSong(note.cancion_id).catch(report);});
     });
 }
 

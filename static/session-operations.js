@@ -19,7 +19,7 @@ function duplicateSessionDialog(identity) {
             await openSong(songId);
             // Se pregunta después de guardar la copia y cerrar el diálogo compartido.
             setTimeout(async () => {
-                if (confirm('La nueva versión quedó guardada en '+result.ruta+'. ¿Querés abrirla en el DAW?')) {
+                if (await appConfirm({title: 'Versión guardada', message: 'La nueva versión quedó guardada en '+result.ruta+'. ¿Querés abrirla en el DAW?', confirmLabel: 'Abrir en el DAW', danger: false})) {
                     try { await api('/api/produccion/'+songId+'/sesiones/'+result.id+'/abrir',body({})); }
                     catch (error) { report(error); }
                 }
@@ -96,7 +96,7 @@ async function productionCopyDialog() {
     const songId=currentSong.id;
     try {
         const pending=await api('/api/produccion/'+songId+'/copiar-produccion/pendiente');
-        if (pending && confirm('Hay una copia anterior en curso o pendiente de revisión. ¿Querés consultar su progreso?')) {
+        if (pending && await appConfirm({title: 'Copia en curso', message: 'Hay una copia anterior en curso o pendiente de revisión. ¿Querés consultar su progreso?', confirmLabel: 'Ver progreso', danger: false})) {
             showCopyProgress(songId,pending.id);
             return;
         }

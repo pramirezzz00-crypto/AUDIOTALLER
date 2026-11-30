@@ -34,8 +34,8 @@ function paintComposition() {
     if (comp.tab === 'beats') drawBeatWaves();
     ['sideBeats', 'sideLyrics', 'sideScores'].forEach((id, k) => $(id)?.setAttribute('aria-current', ['beats', 'lyrics', 'scores'][k] === comp.tab ? 'page' : 'false'));
 }
-function compTab(tab) {
-    if (comp.lyricDirty && !confirm('Hay cambios sin guardar en la letra. ¿Salir igual?')) return;
+function compTab(tab, force) {
+    if (!force && comp.lyricDirty) { appConfirm({title: 'Cambios sin guardar', message: 'Hay cambios sin guardar en la letra. ¿Salir igual?', confirmLabel: 'Descartar y salir', danger: true}).then(ok => ok && compTab(tab, true)); return; }
     if (tab !== 'beats') comp.audio.pause();
     comp.tab = tab; comp.panel = false; comp.lyricDirty = false; renderCompositionPane();
 }
@@ -204,7 +204,7 @@ async function copyPath(path) {
     try {
         if (window.pywebview?.api?.copy_text && await window.pywebview.api.copy_text(path)) return notify('Ruta copiada: ' + path);
         await navigator.clipboard.writeText(path); notify('Ruta copiada: ' + path);
-    } catch { prompt('Copiá la ruta:', path); }
+    } catch { appPrompt({title: 'Copiá la ruta', value: path, confirmLabel: 'Listo'}); }
 }
 let segStart = null;
 async function markSegment(id, which) {
@@ -367,10 +367,16 @@ function renameSections() {
 function setScheme(id) { readLyricForm(); comp.lyric.letra.esquema = id; renameSections(); }
 function toggleSection(i) { readLyricForm(); comp.collapsed.has(i) ? comp.collapsed.delete(i) : comp.collapsed.add(i); paintComposition(); }
 function addSection() { readLyricForm(); comp.lyric.letra.secciones.push({tipo: 'verse', variacion: false, lineas: [], tiempos: []}); renameSections(); }
-function removeSection(i) { readLyricForm(); if (!confirm('¿Quitar esta sección?')) return; comp.lyric.letra.secciones.splice(i, 1); comp.collapsed.clear(); renameSections(); }
+async function removeSection(i) {
+    readLyricForm();
+    const [removed] = comp.lyric.letra.secciones.splice(i, 1); comp.collapsed.clear(); renameSections();
+    const lyric = comp.lyric;
+    atUndo.push({label: 'Se quitó una sección de la letra', undo: () => { if (comp.lyric === lyric) { readLyricForm(); lyric.letra.secciones.splice(i, 0, removed); renameSections(); } },
+        redo: () => { if (comp.lyric === lyric) { readLyricForm(); lyric.letra.secciones.splice(i, 1); renameSections(); } }});
+}
 function moveSection(i, d) { readLyricForm(); const s = comp.lyric.letra.secciones, j = i + d; if (j < 0 || j >= s.length) return; [s[i], s[j]] = [s[j], s[i]]; comp.collapsed.clear(); renameSections(); }
 async function pickLyricSong(id) {
-    if (comp.lyricDirty && !confirm('Hay cambios sin guardar en la letra. ¿Cambiar de canción igual?')) return;
+    if (comp.lyricDirty && !(await appConfirm({title: 'Confirmar', message: 'Hay cambios sin guardar en la letra. ¿Cambiar de canción igual?', confirmLabel: 'Continuar', danger: false}))) return;
     comp.song = id; await loadLyricDoc(id); paintComposition();
 }
 async function saveLyric(newVersion) {
@@ -387,7 +393,7 @@ async function importIntoLyric(file) {
     const response = await fetch('/api/composicion/letras/importar', {method: 'POST', body: form});
     const data = await response.json();
     if (!response.ok) throw Error(data.error || 'No se pudo leer el archivo.');
-    if (comp.lyric.letra.secciones.length && !confirm(`Se encontraron ${data.secciones.length} secciones. ¿Reemplazar la letra actual?`)) return;
+    if (comp.lyric.letra.secciones.length && !(await appConfirm({title: 'Confirmar', message: `Se encontraron ${data.secciones.length} secciones. ¿Reemplazar la letra actual?`, confirmLabel: 'Continuar', danger: false}))) return;
     comp.lyric.letra.secciones = data.secciones; comp.collapsed.clear(); renameSections();
 }
 async function createLyric() {
@@ -399,7 +405,7 @@ async function createLyric() {
     const data = await response.json();
     if (!response.ok) throw Error(data.error || 'No se pudo leer la letra.');
     const existing = comp.songs.find(s => s.id === id);
-    if (existing?.version && !confirm('Esta canción ya tiene letra. ¿Guardar la nueva como otra versión?')) return;
+    if (existing?.version && !(await appConfirm({title: 'Confirmar', message: 'Esta canción ya tiene letra. ¿Guardar la nueva como otra versión?', confirmLabel: 'Continuar', danger: false}))) return;
     await api('/api/composicion/letras/' + id, body({esquema: 'pop', secciones: data.secciones, estado: 'Borrador', nueva_version: !!existing?.version, idioma: $('newLyricLang').value}));
     comp.panel = false; comp.song = id; comp.lyric = null;
     await renderCompositionPane();
@@ -477,9 +483,9 @@ async function uploadScores() {
 }
 
 // Pantalla principal de cada sección: sus listas y colecciones (menú lateral, «Atrás» y ruta).
-function compGo(tab) {
+function compGo(tab, force) {
     const fromTool = trail.at(-1) === 'composition';
-    if (fromTool && comp.tab === 'lyrics' && comp.lyricDirty && !confirm('Hay cambios sin guardar en la letra. ¿Salir igual?')) return;
+    if (!force && fromTool && comp.tab === 'lyrics' && comp.lyricDirty) { appConfirm({title: 'Cambios sin guardar', message: 'Hay cambios sin guardar en la letra. ¿Salir igual?', confirmLabel: 'Descartar y salir', danger: true}).then(ok => ok && compGo(tab, true)); return; }
     comp.audio.pause();
     comp.lyricDirty = false; comp.tab = tab; comp.panel = false;
     // Desde la herramienta se vuelve a su lista (sin apilar pantallas); desde otra sección se entra a la lista.

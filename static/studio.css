@@ -1481,3 +1481,130 @@ body.pl-folded .sidebar .pl-sub{display:none!important}
 .hp-rows li .hp-dot{width:8px;height:8px;margin:0;align-self:start;margin-top:5px}
 .hp-rows li span{color:var(--at-text2)}
 @media(max-width:700px){.hp-rows li{grid-template-columns:auto 1fr}.hp-rows li span{grid-column:2}}
+
+/* Presupuestos: los totales de cada ítem ya no quedan debajo del resumen (escala de interfaz 100 % o más) */
+#budgetsPane{container-type:inline-size}
+.bud-row-h,.bud-row-i{grid-template-columns:minmax(96px,2fr) minmax(58px,1fr) minmax(46px,.8fr) minmax(58px,1fr) 34px minmax(78px,1.2fr) 52px}
+.bud-items{overflow-x:auto;min-width:0}
+.bud-it-total{white-space:nowrap}
+@container (max-width:1180px){.bud-body{grid-template-columns:1fr!important}.bud-summary{position:static!important}}
+
+
+/* Ventanas propias para escribir un texto (reemplazan a prompt del navegador) */
+.app-prompt-input{width:100%;margin:6px 0 2px!important}
+.app-prompt textarea.app-prompt-input{min-height:110px}
+
+/* Botones de borrar resaltados en rojo (como Mover a la papelera) */
+.btn-danger,button.btn-danger{color:var(--at-danger)!important;border-color:color-mix(in srgb,var(--at-danger) 55%,var(--at-line2))!important}
+.btn-danger:hover:not(:disabled){background:color-mix(in srgb,var(--at-danger) 14%,var(--at-panel))!important;border-color:var(--at-danger)!important}
+.btn-danger:disabled{opacity:.5}
+
+/* Barras de desplazamiento finas y redondeadas, con la estética del programa (estilo Tidal) */
+*{scrollbar-width:thin;scrollbar-color:var(--at-line3) transparent}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--at-line3);border-radius:99px;border:3px solid transparent;background-clip:padding-box;min-height:40px}
+::-webkit-scrollbar-thumb:hover{background:var(--at-text3);border:2px solid transparent;background-clip:padding-box}
+::-webkit-scrollbar-button{display:none;width:0;height:0}
+::-webkit-scrollbar-corner{background:transparent}
+
+/* Audiovisual: miniatura (imagen propia o fotograma del video) y buscador */
+.av-filters{display:flex;gap:10px;margin:0 0 16px}.av-filters input{flex:1;margin:0!important}.av-filters select{margin:0!important;width:auto}
+.av-cover.has-thumb,.avx-thumb.has-thumb{background-size:cover!important;background-position:center!important}
+.av-cover.has-thumb{color:transparent}
+.avx-thumbwrap{display:flex;flex-direction:column;gap:6px}
+.avx-thumbacts{font-size:12.5px;color:var(--at-text3)}
+.project-art.av-art{background-size:cover;background-position:center;display:grid;place-items:center;color:var(--at-accent)}
+
+/* Disco: tracklist que se ordena arrastrando, número de pista al incorporar y audiovisuales del disco */
+.track-sortable [draggable=true]{cursor:grab}.track-sortable .dragging{opacity:.45;outline:1px dashed var(--at-accent)}
+.small-hint{font-size:12.5px;margin:-4px 0 8px}
+.loose-row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.loose-track{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--at-text2)}.loose-track input{width:70px!important;margin:0!important}
+.release-av{margin:22px 0 8px}.release-av .heading{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.pill-primary{border-radius:99px!important;padding:8px 16px!important}
+
+/* Presupuestos: bloques predefinidos y PDF guardados */
+.bud-presets{display:flex;flex-direction:column;gap:8px}.bud-presets small{display:block;margin-left:24px}
+.bud-file code{display:block;font-size:12px;margin:2px 0 6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bud-add-block{flex-wrap:wrap}
+
+/* Playlists: historial de las que se cerraron (conservan su recorrido) */
+.pl-history{margin-top:12px;border-top:1px solid var(--at-line);padding-top:10px}
+.pl-history summary{cursor:pointer;font-size:12.5px;color:var(--at-text2);font-weight:600}
+.pl-history-row{display:flex;flex-direction:column;gap:4px;padding:8px 0;border-bottom:1px solid var(--at-line)}
+.pl-history-row small{display:block}
+
+/* Aviso de deshacer/rehacer (Ctrl+Z, Ctrl+Shift+Z / Ctrl+Y) */
+.undo-toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,20px);opacity:0;pointer-events:none;display:flex;align-items:center;gap:12px;
+  padding:10px 14px;border-radius:12px;background:var(--at-raised);border:1px solid var(--at-line2);color:var(--at-text);box-shadow:0 10px 30px #0006;z-index:2000;transition:opacity .2s,transform .2s;font-size:13.5px}
+.undo-toast.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+.undo-toast button{background:transparent!important;border:1px solid var(--at-line3)!important;color:var(--at-accent)!important;padding:4px 10px!important;border-radius:8px!important;font-weight:600}
+.undo-toast kbd{font:11px var(--at-mono);color:var(--at-text3);margin-left:4px}
+.camp-archived{margin-top:16px}.camp-archived summary{cursor:pointer;color:var(--at-text2);font-weight:600}
+
+/* Alta de artista: varios instrumentos por persona y accesos al portal por integrante */
+.wz-instr{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0 10px}
+.wz-instr .wz-chip{display:inline-flex;align-items:center;gap:6px}.wz-instr .wz-chip .link{padding:0;font-size:11px}
+.wz-instr-in{flex:1;min-width:220px;margin:0!important}
+.wz-portal-members{display:flex;flex-direction:column;gap:6px;margin-top:10px}
+
+/* Formularios del artista según el tipo: un enlace por integrante */
+.af-members{display:flex;flex-direction:column;gap:6px;margin:8px 0}.af-member input:not([type=checkbox]){flex:1;margin:0!important}
+
+/* Mediateca: pestañas por tipo de archivo y tabla con origen, relacionados y diagrama */
+.media-tabs{flex-wrap:wrap}.media-tabs .mono{font-size:11px;opacity:.7}
+.media-table td{vertical-align:top}.media-table small{display:block;color:var(--at-text3)}
+.media-origin{font-size:12.5px}.media-origin .link{padding:0}
+
+/* Configuración › Comandos de teclado */
+.kbd-groups{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px 22px;margin:6px 0 12px}
+.kbd-group{display:flex;flex-direction:column;gap:4px}
+.kbd-row{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:13px;padding:3px 0;border-bottom:1px solid var(--at-line)}
+.kbd-key{font:12px var(--at-mono)!important;min-width:120px;padding:4px 10px!important;border-radius:7px!important;background:var(--at-raised)!important;border:1px solid var(--at-line3)!important}
+.kbd-key.is-listening{border-color:var(--at-accent)!important;color:var(--at-accent)!important;animation:hpPulse 1.2s ease-in-out infinite}
+
+/* Menú de clic derecho propio (archivos) */
+.ctx-menu{position:fixed;z-index:3000;min-width:230px;padding:6px;border-radius:10px;background:var(--at-panel);border:1px solid var(--at-line2);box-shadow:0 12px 32px #0008;display:flex;flex-direction:column}
+.ctx-menu button{display:flex;flex-direction:column;align-items:flex-start;gap:1px;text-align:left;background:transparent!important;border:0!important;border-radius:6px!important;padding:7px 10px!important;color:var(--at-text);font-size:13px}
+.ctx-menu button:hover:not(:disabled),.ctx-menu button:focus-visible{background:var(--at-raised)!important}
+.ctx-menu button small{color:var(--at-text3);font-size:11px}
+.ctx-menu button.danger{color:var(--at-danger)}
+.ctx-menu hr{border:0;border-top:1px solid var(--at-line);margin:4px 6px}
+
+/* Tipo de vista: cuadrícula o lista en cada sección */
+.view-seg button{min-width:34px}
+.prod-grid.is-list{grid-template-columns:1fr;gap:8px}
+.prod-grid.is-list .prod-card{display:grid;grid-template-columns:96px 1fr auto;align-items:center;gap:14px;padding:8px;border:1px solid var(--at-line);border-radius:10px}
+.prod-grid.is-list .prod-cover{width:96px;height:56px;aspect-ratio:auto;font-size:18px}
+.ppl-grid.is-list{grid-template-columns:1fr;gap:6px}
+.ppl-grid.is-list .ppl-card{flex-direction:row!important;text-align:left;justify-content:flex-start;gap:14px;padding:8px 12px}
+.ppl-grid.is-list .ppl-card .av,.ppl-grid.is-list .ppl-card .av-sq{width:48px!important;height:48px!important;flex:none}
+.camp-list.is-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr))}
+.camp-view{justify-content:flex-end;margin-bottom:8px}
+table.mk-table.is-grid thead{display:none}
+table.mk-table.is-grid tbody{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
+table.mk-table.is-grid tr{display:flex;flex-direction:column;gap:4px;padding:12px;border:1px solid var(--at-line2);border-radius:12px;background:var(--at-panel)}
+table.mk-table.is-grid td{border:0!important;padding:0!important}
+table.mk-table.is-grid td:empty{display:none}
+
+/* Presupuesto en el portal y seguimiento de pagos (0.3.9) */
+.bud-answers{display:grid;gap:6px;margin:8px 0}
+.bud-answer{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--line);border-radius:8px}
+.bud-answer .insp-help{flex-basis:100%;margin:0}
+.bud-warn{color:var(--warn,#c98a1b);font-weight:600;margin:6px 0}
+.bud-pay h4{margin:14px 0 6px;font-size:13px;color:var(--muted)}
+.bud-pay-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:6px}
+.bud-pay-row input:not([type=checkbox]),.bud-pay-row select{flex:1 1 90px;min-width:0}
+.bud-pay-row input[type=date]{flex:0 0 140px}
+
+/* Guion y decupage del audiovisual (0.3.9) */
+.avx-script .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.avx-scene{border-left:3px solid var(--c);padding:10px 12px;margin:10px 0;background:var(--surface-2,rgba(255,255,255,.02));border-radius:0 8px 8px 0}
+.avx-scene-head{display:flex;justify-content:space-between;gap:8px;margin-bottom:8px}
+.avx-scene-cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.avx-scene-cols label{display:flex;flex-direction:column;gap:4px}
+.avx-shot{display:flex;gap:8px;align-items:baseline;font-size:13px;padding:3px 0;border-bottom:1px solid var(--line)}
+.avx-shot span{margin-left:auto;white-space:nowrap}.avx-shot .ok{color:var(--ok,#5ED17E)}
+.avx-fps{display:flex;gap:6px;align-items:center;padding:6px 10px;font-size:13px}
+@media (max-width:900px){.avx-scene-cols{grid-template-columns:1fr}}

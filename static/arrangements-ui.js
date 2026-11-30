@@ -399,7 +399,7 @@ function arrStop() {
     mt.ctx?.suspend().catch(() => {});
 }
 async function saveArrangementVersion() {
-    const name = prompt('Nombre del arreglo (p. ej. «Arreglo de cuerdas», «Acústica»):');
+    const name = await appPrompt({title: 'Guardar arreglo', message: 'Nombre del arreglo', placeholder: 'Arreglo de cuerdas, Acústica…'});
     if (!name) return;
     const tokens = arr.tracks.slice(0, ARR_MAX).filter(arrAudible).map(t => t.token);
     await api('/api/arreglos/' + arr.song + '/versiones', body({nombre: name, pistas: tokens}));
@@ -452,7 +452,7 @@ async function createBusSession() {
     const set = arrVersionSet(arr.busVersion || 'Todo lo grabado');
     const list = arr.tracks.filter(t => !set || set.has(t.nombre));
     const missing = list.filter(t => !t.bus);
-    if (missing.length && !confirm(`${countLabel(missing.length, 'pista no tiene bus', 'pistas no tienen bus')}: irán a «Otros». ¿Seguir?`)) return;
+    if (missing.length && !(await appConfirm({title: 'Pistas sin bus', message: `${countLabel(missing.length, 'pista no tiene bus', 'pistas no tienen bus')}: irán a «Otros». ¿Seguir?`, confirmLabel: 'Seguir', danger: false}))) return;
     const learn = {};
     for (const t of list.filter(t => t.learned && t.bus)) { const word = t.nombre.toLowerCase().replace(/\.[^.]+$/, '').split(/[^a-z0-9áéíóúñ]+/).filter(w => w.length > 2)[0]; if (word) learn[word] = t.bus; }
     arr.result = await api('/api/arreglos/' + arr.song + '/crear-sesion', body({daw, perfil_id: arr.profile, etapa: $('arrStage').value, nombre: $('arrName').value,

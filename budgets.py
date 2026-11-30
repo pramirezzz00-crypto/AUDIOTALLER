@@ -1,5 +1,6 @@
 """Presupuestos por canción, disco o cantidad de canciones, con bloques de ítems y PDF con el logo del estudio."""
 import io
+import re
 from units import decimal
 import json
 import uuid
@@ -11,7 +12,7 @@ from metadata_export import pdf_text, text_width, wrap
 from studio_profile import load_profile
 
 UNITS = ('h', 'UN', 'día', 'sesión', 'canción', 'mes')   # h: símbolo SI de hora (antes «hs»)
-STATES = ('Borrador', 'Enviado', 'Aceptado', 'Rechazado')
+STATES = ('Borrador', 'Enviado', 'Aceptado', 'Aceptado parcialmente', 'Ajuste pedido', 'Rechazado', 'Ejecutado')
 
 # Bloques del modelo de presupuesto (A–E del ejemplo) más Postproducción.
 TEMPLATE = [
@@ -31,6 +32,23 @@ TEMPLATE = [
     dict(id='postproduccion', titulo='Postproducción', items=[
         dict(concepto='Mastering', valor=300, cantidad=1, unidad='UN', por_cancion=True)]),
 ]
+# Bloques predefinidos para «Agregar bloques predefinidos». Un presupuesto nuevo empieza vacío: se suman los que hagan falta.
+PRESETS = TEMPLATE + [
+    dict(id='beat', titulo='Beat / Instrumental', items=[
+        dict(concepto='Producción de beat / instrumental', valor=150, cantidad=1, unidad='UN', por_cancion=True)]),
+    dict(id='maqueta', titulo='Maqueta', items=[
+        dict(concepto='Maqueta / preproducción', valor=100, cantidad=1, unidad='UN', por_cancion=True)]),
+    dict(id='edicion', titulo='Edición', items=[
+        dict(concepto='Edición y comping', valor=40, cantidad=1, unidad='UN', por_cancion=True),
+        dict(concepto='Afinación de voces', valor=30, cantidad=1, unidad='UN', por_cancion=True)]),
+    dict(id='mezcla', titulo='Mezcla', items=[
+        dict(concepto='Mezcla', valor=250, cantidad=1, unidad='UN', por_cancion=True)]),
+    dict(id='mastering', titulo='Mastering', items=[
+        dict(concepto='Mastering', valor=120, cantidad=1, unidad='UN', por_cancion=True)]),
+    dict(id='diseno_sonoro', titulo='Diseño sonoro', items=[
+        dict(concepto='Diseño sonoro', valor=200, cantidad=1, unidad='UN'),
+        dict(concepto='Efectos de sonido (Foley)', valor=100, cantidad=1, unidad='UN')]),
+]
 SUGGESTIONS = {
     'locaciones': ['Estudio de grabación (con técnico)', 'Estudio de mezcla', 'Sala de ensayo', 'Estudio de mastering'],
     'tecnico': ['Ingeniero de grabación', 'Ingeniero de mezcla', 'Asistente de estudio', 'Edición y comping', 'Afinación de voces'],
@@ -39,6 +57,12 @@ SUGGESTIONS = {
     'catering': ['Servicio de catering', 'Traslados', 'Alojamiento'],
     'postproduccion': ['Mastering', 'Mastering para vinilo', 'Stems', 'Versión instrumental', 'Dolby Atmos'],
     'produccion': ['Producción artística', 'Preproducción y maqueta', 'Arreglos', 'Dirección musical'],
+    'beat': ['Producción de beat / instrumental', 'Licencia de beat', 'Stems del beat'],
+    'maqueta': ['Maqueta / preproducción', 'Guía de voz', 'Programación de batería'],
+    'edicion': ['Edición y comping', 'Afinación de voces', 'Limpieza de ruidos', 'Edición de baterías'],
+    'mezcla': ['Mezcla', 'Mezcla en Dolby Atmos', 'Revisión adicional de mezcla', 'Stems de mezcla'],
+    'mastering': ['Mastering', 'Mastering para vinilo', 'Mastering para streaming', 'DDP'],
+    'diseno_sonoro': ['Diseño sonoro', 'Efectos de sonido (Foley)', 'Ambientes', 'Mezcla para video'],
 }
 
 
@@ -67,21 +91,48 @@ def clean_budget(data):
                                              nota=short_text(i.get('nota', ''), 200)) for i in items]))
     scope = data.get('alcance') or {}
     kind = scope.get('tipo', 'cantidad')
-    if kind not in ('cancion', 'disco', 'cantidad'):
-        raise ValueError('Elegí si el presupuesto es por canción, por disco o por cantidad de canciones.')
+    if kind not in ('cancion', 'disco', 'cantidad', 'audiovisual'):
+        raise ValueError('Elegí si el presupuesto es por canción, por disco, por audiovisual o por cantidad de canciones.')
     currency = lambda v, d: v if v in ('USD', 'ARS') else d
     validity = data.get('validez') or {}
     return dict(titulo=short_text(data.get('titulo', ''), 150) or 'Presupuesto', cliente=short_text(data.get('cliente', ''), 150),
                 artista_id=short_text(data.get('artista_id', ''), 40), numero=short_text(data.get('numero', ''), 30),
                 alcance=dict(tipo=kind, cancion_id=short_text(scope.get('cancion_id', ''), 40), disco_id=short_text(scope.get('disco_id', ''), 40),
-                             cantidad=int(num(scope.get('cantidad', 1), 1, 200))),
+                             audiovisual_id=short_text(scope.get('audiovisual_id', ''), 40), cantidad=int(num(scope.get('cantidad', 1), 1, 200))),
+                archivos=[short_text(a, 1000) for a in (data.get('archivos') or [])[:50] if isinstance(a, str)],
                 moneda=currency(data.get('moneda'), 'USD'), moneda_pdf=currency(data.get('moneda_pdf'), 'USD'), moneda_pago=currency(data.get('moneda_pago'), 'USD'),
                 cotizacion=num(data.get('cotizacion', 1000), 0.0001, 10 ** 8), cotizacion_fuente=short_text(data.get('cotizacion_fuente', ''), 80),
                 validez=dict(mostrar=bool(validity.get('mostrar', True)), dias=int(num(validity.get('dias', 15), 1, 365))),
                 descuento=num(data.get('descuento', 0), 0, 100), impuesto=num(data.get('impuesto', 0), 0, 100),
                 impuesto_nombre=short_text(data.get('impuesto_nombre', 'IVA'), 40), adelanto=num(data.get('adelanto', 0), 0, 100),
                 plan=short_text(data.get('plan', ''), 6000), notas=short_text(data.get('notas', ''), 4000),
-                estado=data.get('estado') if data.get('estado') in STATES else 'Borrador', bloques=clean_blocks)
+                estado=data.get('estado') if data.get('estado') in STATES else 'Borrador', bloques=clean_blocks,
+                pagos_recibidos=clean_payments(data.get('pagos_recibidos'), ('fecha', 'monto', 'moneda', 'medio', 'nota', 'comprobante')),
+                pagos_musicos=clean_payments(data.get('pagos_musicos'), ('nombre', 'concepto', 'monto', 'moneda', 'pagado', 'fecha', 'comprobante')),
+                seguimiento=bool(data.get('seguimiento')))
+
+
+def clean_payments(rows, keys):
+    """Seguimiento de pagos (opcional): lo que pagó el artista y lo que se pagó a cada músico, con su comprobante."""
+    out = []
+    for row in (rows if isinstance(rows, list) else [])[:200]:
+        if not isinstance(row, dict):
+            continue
+        clean = {}
+        for k in keys:
+            if k == 'monto':
+                clean[k] = num(row.get(k, 0) or 0)
+            elif k == 'pagado':
+                clean[k] = bool(row.get(k))
+            elif k == 'moneda':
+                clean[k] = row.get(k) if row.get(k) in ('USD', 'ARS') else 'USD'
+            elif k == 'fecha':
+                value = str(row.get(k, '') or '')
+                clean[k] = value if re.fullmatch(r'\d{4}-\d{2}-\d{2}', value) else ''
+            else:
+                clean[k] = short_text(row.get(k, ''), 1000 if k == 'comprobante' else 200)
+        out.append(clean)
+    return out
 
 
 def songs_in_scope(db, doc):
@@ -94,6 +145,11 @@ def songs_in_scope(db, doc):
         count = db.execute('SELECT COUNT(*) FROM canciones WHERE disco_id=?', (scope['disco_id'],)).fetchone()[0] if row else 0
         count = max(count, 1)
         return count, (f"Disco «{row['nombre']}» · {row['artista']} · {count} canción{'es' if count != 1 else ''}" if row else 'Un disco')
+    if scope['tipo'] == 'audiovisual':
+        from redesign import doc_get as _doc_get
+        av = _doc_get(db, 'audiovisual', scope.get('audiovisual_id', ''), None)
+        count = max(len((av or {}).get('canciones', [])), 1)
+        return count, (f"Audiovisual «{av.get('nombre', '')}» · {av.get('plantilla', '')}" if av else 'Un audiovisual')
     n = scope['cantidad']
     return n, f"{n} canción{'es' if n != 1 else ''}"
 
@@ -123,13 +179,14 @@ def convert(value, source, target, rate):
 
 
 def money(value, currency):
-    whole = f'{value:,.2f}'.replace(',', 'X').replace('.', ',').replace('X', '.')
+    # SI: miles separados por un espacio, coma decimal (antes: punto de miles).
+    whole = f'{value:,.2f}'.replace(',', 'X').replace('.', ',').replace('X', ' ')
     if whole.endswith(',00'):
         whole = whole[:-3]
     return f'{whole} {currency}'
 
 
-def register_budgets(app, connect, logo_path):
+def register_budgets(app, connect, logo_path, data_folder=None):
     @app.get('/api/presupuestos')
     def budgets_list():
         with connect() as db:
@@ -150,12 +207,21 @@ def register_budgets(app, connect, logo_path):
                 JOIN artistas a ON a.id=c.artista_id LEFT JOIN discos d ON d.id=c.disco_id ORDER BY a.nombre,c.titulo''')]
             albums = [dict(r) for r in db.execute('''SELECT d.id,d.nombre,a.nombre AS artista,(SELECT COUNT(*) FROM canciones c WHERE c.disco_id=d.id) AS canciones
                 FROM discos d JOIN artistas a ON a.id=d.artista_id ORDER BY a.nombre,d.nombre''')]
-            artists = [r['nombre'] for r in db.execute('SELECT nombre FROM artistas ORDER BY nombre')]
-        return jsonify(canciones=songs, discos=albums, artistas=artists)
+            artists_det = [dict(r) for r in db.execute('SELECT id,nombre FROM artistas ORDER BY nombre')]
+            artists = [a['nombre'] for a in artists_det]
+            from redesign import doc_list as _doc_list
+            info = _doc_list(db, 'artista')
+            for a in artists_det:
+                d = info.get(a['id']) or {}
+                mails = [(d.get('contacto') or {}).get('email', '') if isinstance(d.get('contacto'), dict) else '']
+                mails += [p.get('email', '') for p in d.get('personas', []) if isinstance(p, dict)] + list(d.get('portal_miembros') or [])
+                a['correos'] = list(dict.fromkeys(m.strip().lower() for m in mails if isinstance(m, str) and '@' in m))[:20]
+            videos = [dict(id=k, nombre=v.get('nombre', ''), plantilla=v.get('plantilla', '')) for k, v in _doc_list(db, 'audiovisual').items()]
+        return jsonify(canciones=songs, discos=albums, artistas=artists, artistas_det=artists_det, audiovisuales=videos)
 
     @app.get('/api/presupuestos/plantilla')
     def budgets_template():
-        return jsonify(bloques=TEMPLATE, sugerencias=SUGGESTIONS, unidades=UNITS, estados=STATES)
+        return jsonify(bloques=TEMPLATE, predefinidos=PRESETS, sugerencias=SUGGESTIONS, unidades=UNITS, estados=STATES)
 
     @app.post('/api/presupuestos')
     def budget_create():
@@ -163,7 +229,7 @@ def register_budgets(app, connect, logo_path):
         with connect() as db:
             count = len(doc_list(db, 'presupuesto')) + 1
             base = dict(titulo=data.get('titulo') or 'Presupuesto', cliente=data.get('cliente', ''), alcance=data.get('alcance') or dict(tipo='cantidad', cantidad=1),
-                        bloques=json.loads(json.dumps(TEMPLATE)), numero=f'{date.today():%Y}-{count:03d}', moneda='USD', moneda_pdf='USD', moneda_pago='USD',
+                        bloques=[], numero=f'{date.today():%Y}-{count:03d}', moneda='USD', moneda_pdf='USD', moneda_pago='USD',
                         cotizacion=data.get('cotizacion', 1000), validez=dict(mostrar=True, dias=15), adelanto=50,
                         notas='Los valores no incluyen gastos de traslado fuera de la ciudad salvo que se indique.')
             doc = clean_budget(base)
@@ -188,6 +254,8 @@ def register_budgets(app, connect, logo_path):
             if old is None:
                 raise ValueError('No encuentro ese presupuesto.')
             doc = clean_budget(request.get_json() or {})
+            if old.get('portal'):
+                doc['portal'] = old['portal']   # lo maneja el envío por el portal, no el editor
             doc['creado'] = old.get('creado', '')
             doc['actualizado'] = datetime.now().isoformat(timespec='seconds')
             doc_put(db, 'presupuesto', bid, doc)
@@ -213,6 +281,18 @@ def register_budgets(app, connect, logo_path):
             db.execute("DELETE FROM rediseno_datos WHERE tipo='presupuesto' AND id=?", (bid,))
         return jsonify(ok=True)
 
+    @app.get('/api/presupuestos/<bid>/pagos.pdf')
+    def budget_payments_pdf(bid):
+        with connect() as db:
+            doc = doc_get(db, 'presupuesto', bid, None)
+            if doc is None:
+                raise ValueError('No encuentro ese presupuesto.')
+            songs, _ = songs_in_scope(db, doc)
+            profile = load_profile(db)
+        pdf = payments_pdf_bytes(doc, compute(doc, songs), profile)
+        name = ''.join(ch for ch in f"Pagos {doc.get('numero', '')} {doc['titulo']}" if ch.isalnum() or ch in ' -_').strip().replace(' ', '_')
+        return send_file(io.BytesIO(pdf), mimetype='application/pdf', as_attachment=True, download_name=(name or 'Pagos') + '.pdf')
+
     @app.get('/api/presupuestos/<bid>.pdf')
     def budget_pdf(bid):
         with connect() as db:
@@ -225,6 +305,61 @@ def register_budgets(app, connect, logo_path):
         pdf = budget_pdf_bytes(doc, compute(doc, songs), scope, songs, profile, logo)
         name = ''.join(ch for ch in f"Presupuesto {doc.get('numero', '')} {doc['titulo']}" if ch.isalnum() or ch in ' -_').strip().replace(' ', '_')
         return send_file(io.BytesIO(pdf), mimetype='application/pdf', as_attachment=True, download_name=(name or 'Presupuesto') + '.pdf')
+
+    def budgets_root():
+        return Path(data_folder()) / 'Presupuestos' if data_folder else Path(logo_path()).parent / 'Presupuestos'
+
+    def budget_folder(db, doc):
+        """Carpeta donde se guarda el PDF: la de la canción, el disco o el artista asociado (subcarpeta Presupuestos); si no, la general."""
+        scope = doc['alcance']
+        row = None
+        if scope['tipo'] == 'cancion' and scope.get('cancion_id'):
+            row = db.execute('SELECT carpeta FROM canciones WHERE id=?', (scope['cancion_id'],)).fetchone()
+        elif scope['tipo'] == 'disco' and scope.get('disco_id'):
+            row = db.execute('SELECT carpeta FROM discos WHERE id=?', (scope['disco_id'],)).fetchone()
+        if not (row and row['carpeta']) and doc.get('artista_id'):
+            row = db.execute('SELECT carpeta FROM artistas WHERE id=?', (doc['artista_id'],)).fetchone()
+        base = Path(row['carpeta']) if row and row['carpeta'] else None
+        return (base / 'Presupuestos') if base else budgets_root()
+
+    @app.post('/api/presupuestos/<bid>/guardar-pdf')
+    def budget_save_pdf(bid):
+        """Guarda una copia del PDF en la biblioteca (nunca pisa: si existe, numera) y la registra en el presupuesto."""
+        with connect() as db:
+            doc = doc_get(db, 'presupuesto', bid, None)
+            if doc is None:
+                raise ValueError('No encuentro ese presupuesto.')
+            songs, scope = songs_in_scope(db, doc)
+            profile = load_profile(db)
+            folder = budget_folder(db, doc)
+        logo = logo_path().read_bytes() if logo_path().exists() else None
+        pdf = budget_pdf_bytes(doc, compute(doc, songs), scope, songs, profile, logo)
+        folder.mkdir(parents=True, exist_ok=True)
+        stem = ''.join(ch for ch in f"Presupuesto {doc.get('numero', '')} {doc['titulo']}" if ch.isalnum() or ch in ' -_').strip() or 'Presupuesto'
+        target, n = folder / f'{stem}.pdf', 2
+        while target.exists():
+            target, n = folder / f'{stem} ({n}).pdf', n + 1
+        target.write_bytes(pdf)
+        with connect() as db:
+            doc = doc_get(db, 'presupuesto', bid, {})
+            doc['archivos'] = ([str(target)] + [a for a in doc.get('archivos', []) if a != str(target)])[:50]
+            doc_put(db, 'presupuesto', bid, doc)
+        return jsonify(ok=True, ruta=str(target), carpeta=str(folder))
+
+    @app.post('/api/presupuestos/carpeta')
+    def budgets_open_folder():
+        """Abre la carpeta de presupuestos (la general, o la del presupuesto indicado)."""
+        from runtime_paths import open_path
+        data = request.get_json() or {}
+        folder = budgets_root()
+        if data.get('id'):
+            with connect() as db:
+                doc = doc_get(db, 'presupuesto', data['id'], None)
+                if doc:
+                    folder = budget_folder(db, doc)
+        folder.mkdir(parents=True, exist_ok=True)
+        open_path(str(folder))
+        return jsonify(ok=True, carpeta=str(folder))
 
 
 # ── PDF ──
@@ -352,11 +487,12 @@ def budget_pdf_bytes(doc, calc, scope, songs, profile, logo):
     ops.append(f'{accent[0]} {accent[1]} {accent[2]} rg {cols[2] - 12} {y - 8} {W - M - cols[2] + 12} 26 re f')
     text(cols[2] - 4, y, 'TOTAL', 13, True, (1, 1, 1))
     text(cols[4] - 6, y, money(conv(calc['total']), out_cur), 13, True, (1, 1, 1), right=True); y -= 30
-    other = 'ARS' if out_cur == 'USD' else 'USD'
-    text(W - M, y, f"Equivale a {money(convert(calc['total'], base_cur, other, rate), other)} · cotización 1 USD = {money(rate, 'ARS')}{(' (' + doc['cotizacion_fuente'] + ')') if doc['cotizacion_fuente'] else ''}",
-         8.5, False, (0.4, 0.4, 0.4), right=True); y -= 22
+    # La cotización cambia: el PDF no muestra un tipo de cambio ni un equivalente; solo aclara cómo se convierte al pagar.
+    if out_cur != doc['moneda_pago'] or base_cur != out_cur:
+        text(W - M, y, 'Conversión: cotización BNA al día de la fecha del pago.', 8.5, False, (0.4, 0.4, 0.4), right=True)
+    y -= 22
     conditions = [f"Forma de pago: en {'dólares estadounidenses (USD)' if doc['moneda_pago'] == 'USD' else 'pesos argentinos (ARS)'}"
-                  + (f" al tipo de cambio del día de pago." if doc['moneda_pago'] != out_cur else '.')]
+                  + (f", según la cotización BNA al día de la fecha del pago." if doc['moneda_pago'] != out_cur else '.')]
     if doc['adelanto']:
         conditions.append(f"Adelanto del {decimal(doc['adelanto'], 2)} % para reservar fechas: {money(conv(calc['adelanto']), out_cur)}.")
     if doc['validez']['mostrar']:
@@ -378,7 +514,11 @@ def budget_pdf_bytes(doc, calc, scope, songs, profile, logo):
     need(30)
     text(M, y - 8, 'Presupuesto generado con AudioTaller', 7.5, False, (0.55, 0.55, 0.55))
     pages.append(ops)
-    # armado del archivo
+    return pdf_file(pages, W, H, logo)
+
+
+def pdf_file(pages, W, H, logo=None):
+    """Arma el PDF (Helvetica + logo JPEG opcional) a partir de las páginas de operaciones."""
     objects = ['<< /Type /Catalog /Pages 2 0 R >>', None,
                '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>',
                '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>']
@@ -409,3 +549,66 @@ def budget_pdf_bytes(doc, calc, scope, songs, profile, logo):
         out.write(f'{offset:010d} 00000 n \n'.encode())
     out.write(f'trailer\n<< /Size {len(objects) + 1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n'.encode())
     return out.getvalue()
+
+
+def payments_pdf_bytes(doc, calc, profile):
+    """Informe de pagos: lo cobrado al artista, el saldo y lo pagado (o pendiente) a músicos y técnicos."""
+    W, H, M = 595, 842, 48
+    pages, ops = [], []
+    y = H - M
+    base, rate = doc['moneda'], doc['cotizacion']
+    studio = profile.get('estudio') or ' '.join(filter(None, (profile.get('nombre'), profile.get('apellido')))) or 'Tu estudio'
+    accent = (0.06, 0.43, 0.39)
+
+    def text(x, yy, value, size=10, bold=False, color=(0.1, 0.1, 0.12), right=False):
+        value = str(value)
+        if right:
+            x -= text_width(value, size, bold)
+        ops.append(f'BT /{"F2" if bold else "F1"} {size} Tf {color[0]} {color[1]} {color[2]} rg {x:.1f} {yy:.1f} Td ({pdf_text(value).decode("latin-1")}) Tj ET')
+
+    def new_page():
+        nonlocal ops, y
+        if ops:
+            pages.append(ops)
+        ops, y = [], H - M
+        ops.append(f'0.85 0.85 0.85 RG 0.5 w {M} 40 m {W - M} 40 l S')
+        text(M, 28, f'{studio} · Pagos del presupuesto {doc.get("numero", "")}', 8, False, (0.45, 0.45, 0.45))
+        text(W - M, 28, f'página {len(pages) + 1}', 8, False, (0.45, 0.45, 0.45), right=True)
+
+    def need(h):
+        if y - h < 60:
+            new_page()
+
+    def in_base(row):
+        return convert(num(row.get('monto', 0)), row.get('moneda', base), base, rate)
+
+    new_page()
+    text(M, y - 18, 'Informe de pagos', 20, True, accent)
+    text(M, y - 38, f'{doc["titulo"]} · Presupuesto N.° {doc.get("numero", "")}' + (f' · {doc["cliente"]}' if doc.get('cliente') else ''), 10)
+    y -= 66
+    received, musicians = doc.get('pagos_recibidos', []), doc.get('pagos_musicos', [])
+    paid = sum(in_base(r) for r in received)
+    rows = [('Total del presupuesto', money(calc['total'], base)), ('Cobrado', money(paid, base)), ('Saldo del artista', money(max(0, calc['total'] - paid), base)),
+            ('Pagado a músicos y técnicos', money(sum(in_base(r) for r in musicians if r.get('pagado')), base)),
+            ('Falta pagar a músicos y técnicos', money(sum(in_base(r) for r in musicians if not r.get('pagado')), base))]
+    for label, value in rows:
+        text(M, y, label, 10.5, label.startswith('Saldo')); text(W - M, y, value, 10.5, label.startswith('Saldo'), right=True); y -= 16
+    for title, items, columns in (('Pagos recibidos', received, lambda r: (r.get('fecha', ''), r.get('medio', '') or '—', 'Comprobante' if r.get('comprobante') else '', money(num(r.get('monto', 0)), r.get('moneda', base)))),
+                                  ('Pagos a músicos y técnicos', musicians, lambda r: (r.get('nombre', '') or '—', r.get('concepto', ''), 'Pagado' if r.get('pagado') else 'Pendiente', money(num(r.get('monto', 0)), r.get('moneda', base))))):
+        y -= 14; need(40)
+        text(M, y, title, 13, True, accent); y -= 8
+        ops.append(f'{accent[0]} {accent[1]} {accent[2]} RG 1 w {M} {y:.1f} m {W - M} {y:.1f} l S'); y -= 16
+        if not items:
+            text(M, y, 'Sin registros.', 9.5, False, (0.45, 0.45, 0.45)); y -= 14
+        for r in items:
+            need(16)
+            a, b, c, d = columns(r)
+            text(M, y, str(a)[:34], 9.5); text(M + 150, y, str(b)[:40], 9.5); text(M + 360, y, c, 9.5, False, (0.4, 0.4, 0.4)); text(W - M, y, d, 9.5, True, right=True)
+            y -= 14
+    if base != doc['moneda_pago'] or any(r.get('moneda') != base for r in received + musicians):
+        y -= 10; need(20)
+        text(M, y, f'Montos convertidos a {base}: cotización BNA al día de la fecha del pago.', 8.5, False, (0.4, 0.4, 0.4))
+    need(30)
+    text(M, y - 18, 'Informe generado con AudioTaller', 7.5, False, (0.55, 0.55, 0.55))
+    pages.append(ops)
+    return pdf_file(pages, W, H)

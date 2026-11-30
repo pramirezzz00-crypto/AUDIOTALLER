@@ -59,6 +59,26 @@ service cloud.firestore {
         && request.resource.data.respuesta.size() <= 700000;
       allow list, create, delete: if false;
     }
+    // Presupuesto compartido: solo lo ven los destinatarios (cada uno con su cuenta del portal) mientras no se retire.
+    // Cada uno responde UNA decisión por versión, en un documento con su propio uid (aval de quién aceptó y cuándo).
+    match /budgets/{budgetId} {
+      function budgetMember() {
+        let budget = get(/databases/$(database)/documents/budgets/$(budgetId)).data;
+        return request.auth != null && request.auth.uid in budget.members && budget.revoked == false;
+      }
+      allow get: if request.auth != null && request.auth.uid in resource.data.members && resource.data.revoked == false;
+      allow list, create, update, delete: if false;
+      match /respuestas/{uid} {
+        allow get: if budgetMember() && request.auth.uid == uid;
+        allow create, update: if budgetMember() && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly(['decision', 'comentario', 'revision', 'createdAt', 'email'])
+          && request.resource.data.decision in ['aceptado', 'rechazado', 'ajuste']
+          && request.resource.data.comentario is string && request.resource.data.comentario.size() <= 2000
+          && request.resource.data.revision == get(/databases/$(database)/documents/budgets/$(budgetId)).data.revision
+          && request.resource.data.createdAt == request.time;
+        allow list, delete: if false;
+      }
+    }
     match /{document=**} {
       allow read, write: if false;
     }

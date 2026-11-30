@@ -20,7 +20,7 @@ const transportOther = id => [ab.a, ab.b].find(x => x && x !== id) || '';
 let pendingSeek = null;
 async function openSong(id, selectFile, seekAt) {
     if (currentSong?.id !== id && hasUnsavedSongNotes() &&
-        !confirm('Hay notas sin guardar. Se conservarán en esta ventana. ¿Querés abrir otra canción?')) return;
+        !(await appConfirm({title: 'Notas sin guardar', message: 'Hay notas sin guardar. Se conservarán en esta ventana. ¿Querés abrir otra canción?', confirmLabel: 'Abrir', danger: false}))) return;
     const sequence = ++songLoad;
     const [data, notes] = await Promise.all([api('/api/produccion/' + id),
         api('/api/portal/devoluciones?cancion_id=' + encodeURIComponent(id)).catch(() => [])]);
@@ -182,7 +182,7 @@ function renderWorkflow() {
             <button onclick="sessionDialog(activeStudioStage())">Vincular sesión DAW…</button>
             <button onclick="productionCopyDialog()">Incorporar producción a AudioTaller…</button>
             <button onclick="feedbackDialog({cancion_id:currentSong.id}).catch(report)">Devoluciones del artista…</button>
-            <button onclick="openCatalog(currentSong.id)">Ver audios en el Catálogo</button>
+            <button onclick="openCatalog(currentSong.id)">Ver audios en la Mediateca</button>
             <button class="menu-danger" onclick="moveEntityToTrash('cancion',currentSong.id).catch(report)">Mover canción a Papelera</button>
           </div></details>
           <button class="btn-primary" onclick="addMaterialDialog()">+ Agregar audio o sesión</button>
@@ -460,7 +460,7 @@ async function toggleStudioFavorite(id, button) {
 async function transferItem(kind, id, copy) {
     const target = $('moveTarget').value;
     const label = STAGE_INFO[target].short;
-    if (kind === 'sesion' && !copy && !confirm(`¿Mover la sesión a ${label}? Sus archivos asociados la acompañan y deberás marcar de nuevo cuál es la sesión vigente.`)) return;
+    if (kind === 'sesion' && !copy && !(await appConfirm({title: 'Mover sesión', message: `¿Mover la sesión a ${label}? Sus archivos asociados la acompañan y deberás marcar de nuevo cuál es la sesión vigente.`, confirmLabel: 'Mover', danger: false}))) return;
     try {
         const result = await api('/api/produccion/' + currentSong.id + '/trasladar', body({tipo: kind, id, etapa: target, copiar: copy}));
         studioSel = {kind: kind === 'sesion' ? 'session' : 'file', id: result.id || id};

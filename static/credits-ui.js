@@ -99,8 +99,8 @@ function creditsChanged() {
     if ($('crStatus')) $('crStatus').textContent = 'Sin guardar';
 }
 function bindCreditsForm() { $('creditsForm')?.addEventListener('input', creditsChanged); }
-function pickCreditSong(id) {
-    if (credits.dirty && !confirm('Hay cambios sin guardar en esta canción. ¿Descartarlos?')) return;
+function pickCreditSong(id, force) {
+    if (!force && credits.dirty) { appConfirm({title: 'Cambios sin guardar', message: 'Hay cambios sin guardar en esta canción. ¿Descartarlos?', confirmLabel: 'Descartar y salir', danger: true}).then(ok => ok && pickCreditSong(id, true)); return; }
     credits.song = id; credits.dirty = false; renderCredits();
 }
 async function saveCredits() {

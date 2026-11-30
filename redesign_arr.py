@@ -12,6 +12,7 @@ import sys
 import uuid
 import wave
 import zipfile
+from datetime import datetime
 from pathlib import Path
 from xml.sax.saxutils import escape, quoteattr
 from flask import jsonify, request
@@ -329,7 +330,8 @@ def register_people_redesign(app, connect):
                                                                  telefono=str(legacy.get('telefonos', ''))),
                             portal=doc.get('portal', ''), portal_activo=doc.get('portal_activo', True), genero=doc.get('genero', ''), ciudad=doc.get('ciudad', ''),
                             localidad=doc.get('localidad', ''), provincia=doc.get('provincia', ''), pais=doc.get('pais', ''),
-                            sello=doc.get('sello', ''), bio=doc.get('bio', ''), primer_lanzamiento=doc.get('primer_lanzamiento', False), discos=[dict(id=a['id'], nombre=a['nombre']) for a in albums if a['artista_id'] == artist['id']],
+                            sello=doc.get('sello', ''), bio=doc.get('bio', ''), primer_lanzamiento=doc.get('primer_lanzamiento', False),
+                            portal_miembros=doc.get('portal_miembros', []), historial_integrantes=doc.get('historial_integrantes', []), bandas=doc.get('bandas', []), discos=[dict(id=a['id'], nombre=a['nombre']) for a in albums if a['artista_id'] == artist['id']],
                             canciones=len(mine), videos=sum(1 for v in videos.values() if v.get('artista_id') == artist['id']),
                             alertas=alerts, completo=bool(people) and not [a for a in alerts if 'SADAIC' in a or 'AADI' in a]))
         return jsonify(out)
@@ -347,7 +349,12 @@ def register_people_redesign(app, connect):
         clean = []
         for person in people:
             roles = [r for r in person.get('roles', []) if r in PERSON_ROLES]
-            row = {k: short_text(person.get(k, ''), 150) for k in ('nombre', 'nombre_legal', 'sadaic', 'ipi', 'aadi', 'instrumentos', 'email', 'telefono', 'cuit', 'nacionalidad')}
+            row = {k: short_text(person.get(k, ''), 150) for k in ('nombre', 'nombre_legal', 'sadaic', 'ipi', 'aadi', 'email', 'telefono', 'cuit', 'nacionalidad', 'capif', 'artista_id')}
+            # Varios instrumentos por persona (para encontrar sesionistas: «guitarra clásica» aunque en la banda toque el bajo).
+            instruments = person.get('instrumentos', '')
+            if isinstance(instruments, list):
+                instruments = ', '.join(short_text(i, 60) for i in instruments[:30] if short_text(i, 60))
+            row['instrumentos'] = short_text(instruments, 600)
             for key in ('sadaic_estado', 'aadi_estado'):
                 value = short_text(person.get(key, ''), 20)
                 row[key] = value if value in ('', 'Sí', 'No', 'En trámite', 'No sé') else ''
@@ -356,7 +363,9 @@ def register_people_redesign(app, connect):
             if row['nombre']:
                 clean.append(dict(row, roles=roles))
         platforms = {k: short_text(v, 300) for k, v in (data.get('plataformas') or {}).items() if k in PLATFORMS and short_text(v, 300)}
-        contact = {k: short_text((data.get('contacto') or {}).get(k, ''), 200) for k in ('email', 'telefono', 'whatsapp', 'nombre')}
+        contact = {k: short_text((data.get('contacto') or {}).get(k, ''), 200) for k in ('email', 'telefono', 'whatsapp', 'nombre', 'manager_nombre', 'manager_telefono', 'manager_email')}
+        if tipo == 'Solista':
+            clean = clean[:1]   # un solista es una sola persona
         image = data.get('imagen')
         if image is not None and image != '' and (not isinstance(image, str) or len(image) > 2_800_000
                                                    or not re.fullmatch(r'data:image/(png|jpeg);base64,[A-Za-z0-9+/=]+', image)):
@@ -364,6 +373,20 @@ def register_people_redesign(app, connect):
         name = short_text(data.get('nombre', ''), 150).strip()
         with connect() as db:
             required_row(db, 'artistas', aid)
+            old = doc_get(db, 'artista', aid, {})
+            for person in clean:   # el vínculo con la ficha individual del músico tiene que existir
+                if person.get('artista_id') and not db.execute('SELECT 1 FROM artistas WHERE id=?', (person['artista_id'],)).fetchone():
+                    person['artista_id'] = ''
+            # Historial de integrantes: quién se sumó y quién dejó el proyecto, con fecha (las bandas cambian con el tiempo).
+            history = list(old.get('historial_integrantes', []))
+            if tipo != 'Solista' and old:
+                key = lambda p: p.get('artista_id') or p.get('nombre', '').strip().lower()
+                before = {key(p): p.get('nombre', '') for p in old.get('personas', []) if p.get('nombre')}
+                after = {key(p): p.get('nombre', '') for p in clean}
+                today = datetime.now().isoformat(timespec='seconds')
+                history += [dict(fecha=today, accion='Se sumó', nombre=n) for k, n in after.items() if k not in before]
+                history += [dict(fecha=today, accion='Dejó el proyecto', nombre=n) for k, n in before.items() if k not in after]
+            portal_members = sorted({p['email'].lower() for p in clean if '@' in p.get('email', '')}) if tipo != 'Solista' else []
             if name:
                 db.execute('UPDATE artistas SET nombre=? WHERE id=?', (name, aid))
             if image is not None:
@@ -375,8 +398,22 @@ def register_people_redesign(app, connect):
                                              localidad=short_text(data.get('localidad', ''), 100), provincia=short_text(data.get('provincia', ''), 100),
                                              pais=short_text(data.get('pais', ''), 60),
                                              sello=short_text(data.get('sello', ''), 150), bio=short_text(data.get('bio', ''), 2000),
-                                             primer_lanzamiento=bool(data.get('primer_lanzamiento'))))
-        return jsonify(ok=True)
+                                             primer_lanzamiento=bool(data.get('primer_lanzamiento')),
+                                             portal_miembros=portal_members, historial_integrantes=history[-200:],
+                                             bandas=old.get('bandas', [])))
+            # Cada músico con ficha propia sabe en qué proyectos tocó (para buscarlo después como sesionista).
+            members = {p['artista_id'] for p in clean if p.get('artista_id')} if tipo != 'Solista' else set()
+            for mid in members | {p.get('artista_id') for p in old.get('personas', []) if p.get('artista_id')}:
+                if not mid or mid == aid:
+                    continue
+                mdoc = doc_get(db, 'artista', mid, None)
+                if mdoc is None:
+                    continue
+                bands = [b for b in mdoc.get('bandas', []) if b != aid] + ([aid] if mid in members else [])
+                if bands != mdoc.get('bandas', []):
+                    mdoc['bandas'] = bands
+                    doc_put(db, 'artista', mid, mdoc)
+        return jsonify(ok=True, historial=history[-20:])
 
     @app.get('/api/papelera-entidades')
     def rp_entity_trash_list():
@@ -574,7 +611,7 @@ def register_playlist_options(app, connect):
             doc = doc_get(db, 'playlist_opc', pid, {})
             stats = db.execute('''SELECT COUNT(*) AS total, SUM(estado IN ('Pendiente','En revisión')) AS abiertas
                 FROM portal_devoluciones WHERE playlist_id=?''', (pid,)).fetchone()
-            publication = db.execute('SELECT url,estado,actualizado FROM portal_publicaciones WHERE playlist_id=? ORDER BY actualizado DESC LIMIT 1', (pid,)).fetchone()
+            publication = db.execute('SELECT id,url,estado,actualizado FROM portal_publicaciones WHERE playlist_id=? ORDER BY actualizado DESC LIMIT 1', (pid,)).fetchone()
         result = dict(vence='30', devoluciones=True, descarga=False, mostrar_version=True)
         result.update(doc, devoluciones_total=stats['total'] or 0, devoluciones_abiertas=stats['abiertas'] or 0,
                       publicacion=dict(publication) if publication else None)
@@ -587,8 +624,43 @@ def register_playlist_options(app, connect):
             raise ValueError('Vencimiento inválido.')
         with connect() as db:
             required_row(db, 'playlists', pid)
-            doc_put(db, 'playlist_opc', pid, dict(vence=str(data.get('vence', '30')), devoluciones=bool(data.get('devoluciones', True)),
+            old = doc_get(db, 'playlist_opc', pid, {})
+            doc_put(db, 'playlist_opc', pid, dict(old, vence=str(data.get('vence', '30')), devoluciones=bool(data.get('devoluciones', True)),
                                                   descarga=bool(data.get('descarga')), mostrar_version=bool(data.get('mostrar_version', True))))
+        return jsonify(ok=True)
+
+    def playlist_history(db, pid):
+        publications = db.execute('SELECT COUNT(*) FROM portal_publicaciones WHERE playlist_id=?', (pid,)).fetchone()[0]
+        notes = db.execute('SELECT COUNT(*) FROM portal_devoluciones WHERE playlist_id=?', (pid,)).fetchone()[0]
+        return publications, notes
+
+    @app.post('/api/playlists/<pid>/quitar')
+    def rp_playlist_remove(pid):
+        """Quitar una playlist sin esperar su vencimiento.
+
+        Si ya tuvo recorrido (se publicó o tuvo devoluciones) no se borra: pasa al historial con todo su intercambio,
+        para consultarla después. Si nunca se usó, se elimina (los audios no se tocan: solo la selección).
+        """
+        with connect() as db:
+            row = required_row(db, 'playlists', pid)
+            publications, notes = playlist_history(db, pid)
+            if publications or notes:
+                doc = doc_get(db, 'playlist_opc', pid, {})
+                doc.update(archivada=True, archivada_en=datetime.now().isoformat(timespec='seconds'))
+                doc_put(db, 'playlist_opc', pid, doc)
+                return jsonify(ok=True, archivada=True, mensaje=f"«{row['nombre']}» pasó al historial de playlists: se conservan sus {notes} devoluciones y su recorrido.")
+            db.execute('DELETE FROM playlist_items WHERE playlist_id=?', (pid,))
+            db.execute('DELETE FROM playlists WHERE id=?', (pid,))
+            db.execute("DELETE FROM rediseno_datos WHERE tipo='playlist_opc' AND id=?", (pid,))
+        return jsonify(ok=True, archivada=False, mensaje=f"Se eliminó «{row['nombre']}». Los audios siguen en la Mediateca.")
+
+    @app.post('/api/playlists/<pid>/restaurar')
+    def rp_playlist_restore(pid):
+        with connect() as db:
+            required_row(db, 'playlists', pid)
+            doc = doc_get(db, 'playlist_opc', pid, {})
+            doc.update(archivada=False, archivada_en='')
+            doc_put(db, 'playlist_opc', pid, doc)
         return jsonify(ok=True)
 
 

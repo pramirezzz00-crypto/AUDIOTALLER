@@ -62,6 +62,7 @@ async function firestore(path, options = {}) {
 }
 async function load() {
     if (!account || sending) return;
+    if (BUDGET_MODE) return loadBudget().catch(error => showError(error.message));
     try {
         const response = await firestore('portals/' + portalId);
         if (!response.ok) throw Error('Esta playlist venció, fue revocada o no corresponde a tu cuenta. Consultá a tu productor.');
@@ -81,8 +82,8 @@ async function load() {
         el('title').textContent = data.title || 'Playlist';
         const until = new Date(data.expiresAt).toLocaleDateString('es-AR', {day: 'numeric', month: 'short'});
         const albums = [...new Set(items.map(i => i.disco).filter(Boolean))], artists = [...new Set(items.map(i => i.artista).filter(Boolean))];
-        el('meta').textContent = [...albums, ...artists, items.length + (items.length === 1 ? ' audio' : ' audios'), 'disponible hasta el ' + until].join(' · ');
-        el('expires').textContent = 'Este enlace vence el ' + until + '.';
+        el('meta').textContent = [...albums, ...artists, items.length + (items.length === 1 ? ' audio' : ' audios'), data.noExpiry ? '' : 'disponible hasta el ' + until].filter(Boolean).join(' · ');
+        el('expires').textContent = data.noExpiry ? '' : 'Este enlace vence el ' + until + '.';
         document.title = (data.title || 'Playlist') + ' · Portal de escucha';
         if (first) { seenAt = store.get(seenKey()) || ''; pick(Math.max(0, items.findIndex(i => notesFor(i).some(n => isFresh(n))))); }
         else if (!items[current]) pick(0); else { renderTracks(); renderSide(); setupAB(); }
@@ -353,6 +354,8 @@ function renderSide() {
 // ── Inicio ──
 // /f/<id> es el formulario de datos del artista; /p/<id> la playlist de escucha.
 const FORM_MODE = location.pathname.startsWith('/f/');
+// /b/<id>: presupuesto que el productor compartió para aceptarlo, rechazarlo o pedir un ajuste.
+const BUDGET_MODE = location.pathname.startsWith('/b/');
 // La raíz del sitio es la presentación pública del estudio (la piden Google y los artistas): sin enlace de playlist no hay ingreso.
 const HOME_MODE = !FORM_MODE && /^\/(index\.html)?$/.test(location.pathname);
 if (FORM_MODE) startArtistForm();
@@ -362,10 +365,11 @@ else (async () => {
         config = await (await fetch('/config.json', {cache: 'no-store'})).json();
         if (!config.projectId || !config.apiKey) throw Error('Tu productor todavía no configuró este portal.');
         if (!/^[a-f0-9]{32}$/.test(portalId || '')) throw Error('Abrí el enlace completo de la playlist que te compartió tu productor.');
+        if (BUDGET_MODE) { document.querySelector('#access .eyebrow').textContent = 'Presupuesto para revisar'; document.querySelector('#access h1').textContent = 'Tu presupuesto'; document.querySelector('#access p.muted').textContent = 'Entrá con el correo y la contraseña que te pasó tu productor para ver el presupuesto, descargarlo y responder.'; }
         try { account = JSON.parse(store.get(sessionKey(), sessionStorage) || 'null'); } catch { account = null; }
         if (account) await load();
         // Revisa novedades cada minuto sin interrumpir lo que estás escribiendo.
-        setInterval(() => { if (account && !el('text').value.trim()) load(); }, 60000);
+        if (!BUDGET_MODE) setInterval(() => { if (account && !el('text').value.trim()) load(); }, 60000);
     } catch (error) { showError(error.message); el('login').disabled = true; }
 })();
 
@@ -413,7 +417,7 @@ const FORM_TYPES = ['Solista', 'Banda', 'Dúo', 'Agrupación / colectivo', 'Ensa
 const FORM_ROLES = ['Intérprete', 'Autor/a de letra', 'Autor/a de música', 'Producción / arreglos'];
 const FORM_PLATFORMS = [['spotify', 'Spotify (enlace del perfil)'], ['apple', 'Apple Music'], ['youtube', 'YouTube (canal)'], ['instagram', 'Instagram'],
     ['tiktok', 'TikTok'], ['bandcamp', 'Bandcamp'], ['soundcloud', 'SoundCloud'], ['web', 'Sitio web']];
-const formState = {doc: null, logo: '', sending: false, withProject: true};
+const formState = {doc: null, logo: '', sending: false, withProject: true, typed: ''};
 const formDraftKey = () => 'audiotaller-form-' + portalId;
 
 function formDocUrl() {
@@ -492,7 +496,7 @@ function formPerson(person = {}, solo = false) {
     const rights = node('div', 'f-grid');
     rights.append(formField('¿Socia/o de SADAIC?', formSelect('sadaic_estado', ['Sí', 'No', 'En trámite', 'No sé'], 'Elegir…')), formField('N.º de socio SADAIC', formInput('sadaic', '')),
         formField('Código IPI (autor)', formInput('ipi', '9 a 11 dígitos')), formField('¿Asociada/o a AADI?', formSelect('aadi_estado', ['Sí', 'No', 'En trámite', 'No sé'], 'Elegir…')),
-        formField('N.º AADI', formInput('aadi', '')));
+        formField('N.º AADI', formInput('aadi', '')), formField('N.º CAPIF (si tiene)', formInput('capif', '')));
     card.append(grid, roles, node('p', 'fine', 'SADAIC e IPI solo si escribe letra o música; AADI si toca o canta. «No sé» está bien: se completa después.'), rights);
     if (!solo) { const remove = node('button', 'link', 'Quitar persona'); remove.type = 'button'; remove.onclick = () => { card.remove(); saveFormDraft(); }; card.append(remove); }
     for (const [key, value] of Object.entries(person)) {
@@ -505,6 +509,17 @@ function formPerson(person = {}, solo = false) {
 function formTop(form, name) { return [...form.querySelectorAll('[name="' + name + '"]')].find(i => !i.closest('.f-person')); }
 function readArtistForm() {
     const form = el('artistForm'), val = name => (formTop(form, name)?.value || '').trim();
+    if (formState.typed) {
+        // Formulario según el tipo: una persona con sus datos individuales, plataformas y contacto del mánager.
+        const card = form.querySelector('.f-person'), p = {roles: [...card.querySelectorAll('[data-role]:checked')].map(c => c.value), foto: card.photo || ''};
+        card.querySelectorAll('input[name],select[name]').forEach(i => { p[i.name] = i.value.trim(); });
+        const platforms = {};
+        FORM_PLATFORMS.forEach(([key]) => { const v = val('plat_' + key); if (v) platforms[key] = v; });
+        return {version: 3, modo: formState.typed, personas: p.nombre ? [p] : [], plataformas: platforms,
+            primer_lanzamiento: !!form.querySelector('[name="primer_lanzamiento"]')?.checked,
+            perfil: {genero: val('genero'), sello: val('sello'), bio: val('bio')}, ubicacion: {localidad: val('localidad'), provincia: val('provincia'), pais: val('pais')},
+            manager: {nombre: val('manager_nombre'), telefono: val('manager_telefono'), email: val('manager_email')}};
+    }
     const people = [...form.querySelectorAll('.f-person')].map(card => {
         const p = {roles: [...card.querySelectorAll('[data-role]:checked')].map(c => c.value), foto: card.photo || ''};
         card.querySelectorAll('input[name],select[name]').forEach(i => { p[i.name] = i.value.trim(); });
@@ -526,6 +541,7 @@ function saveFormDraft() {
     catch { /* sin espacio para las fotos en el borrador: se guardan al enviar */ }
 }
 function buildArtistForm(doc) {
+    if (doc.modo === 'solista' || doc.modo === 'integrante') return buildTypedForm(doc);
     formState.withProject = doc.conProyecto !== false;
     const solo = !formState.withProject;
     const section = node('section', 'f-wrap');
@@ -634,4 +650,133 @@ async function startArtistForm() {
         el('sharedBy').textContent = '· pedido por ' + (formState.doc.producerName || 'tu productor') + ' · AudioTaller';
         root.append(buildArtistForm(formState.doc));
     } catch (error) { showError(error.message); }
+}
+
+// ── Formulario según el tipo de artista (solista o cada integrante de una banda, dúo, agrupación…) ──
+// El tipo y el nombre del proyecto los fija el productor: se muestran pero no se cambian.
+function buildTypedForm(doc) {
+    formState.typed = doc.modo; formState.withProject = false;
+    const solo = doc.modo === 'solista';
+    const section = node('section', 'f-wrap'), head = node('div', 'f-head');
+    head.append(node('p', 'eyebrow', 'Ficha del artista'), node('h1', '', solo ? 'Tus datos de artista' : (doc.integrante ? 'Datos de ' + doc.integrante : 'Tus datos de integrante')),
+        node('p', 'muted', (doc.producerName || 'Tu productor') + ' te pide estos datos para tus créditos, registros (SADAIC, AADI, CAPIF) y lanzamientos. Completá lo que sepas. '
+            + 'El enlace vence el ' + new Date(doc.expiresAt).toLocaleDateString('es-AR', {day: 'numeric', month: 'long'}) + '.'));
+    const fixed = node('div', 'f-fixed');
+    fixed.append(node('span', '', 'Proyecto: '), node('b', '', doc.proyectoNombre || doc.artistName || ''), node('span', '', ' · Tipo: '), node('b', '', doc.tipoRegistro || (solo ? 'Solista' : 'Banda')));
+    head.append(fixed, node('p', 'fine', 'El nombre y el tipo del proyecto los cargó tu productor.'));
+    const form = node('form', 'f-form'); form.id = 'artistForm'; form.noValidate = true;
+    let n = 0; const legend = text => (++n) + ' · ' + text;
+    // 1. Datos individuales
+    const people = node('fieldset', 'f-card'); people.append(node('legend', '', legend('Tus datos')));
+    const list = node('div', 'f-people'); list.id = 'formPeople';
+    const extra = node('div', 'f-grid'); const country = formInput('pais', 'Argentina', 'pais'); country.input.value = 'Argentina';
+    const bio = node('textarea'); bio.name = 'bio'; bio.rows = 3; bio.maxLength = 2000; bio.placeholder = 'Dos o tres líneas sobre vos';
+    extra.append(formField('Género principal', formInput('genero', 'Elegí o escribí', 'genero')), formField('Localidad', formInput('localidad', 'Mar del Plata', 'localidad')),
+        formField('Provincia', formInput('provincia', 'Buenos Aires', 'provincia')), formField('País', country), formField('Sello (si tiene)', formInput('sello', 'Independiente')),
+        formField('Biografía', bio, true));
+    people.append(node('p', 'muted', 'Tu foto, tus datos y tus instrumentos (todos los que tocás). No se piden datos bancarios.'), list, extra);
+    // 2. Plataformas: vienen cargadas si el productor o otro integrante ya las pusieron.
+    const plat = node('fieldset', 'f-card'); plat.append(node('legend', '', legend(solo ? 'Plataformas' : 'Plataformas del proyecto')));
+    const platGrid = node('div', 'f-grid');
+    FORM_PLATFORMS.forEach(([key, label]) => platGrid.append(formField(label, formInput('plat_' + key, 'https://…'))));
+    const first = node('label', 'f-check'); const firstBox = node('input'); firstBox.type = 'checkbox'; firstBox.name = 'primer_lanzamiento';
+    first.append(firstBox, document.createTextNode(' Es el primer lanzamiento: todavía no hay perfiles'));
+    plat.append(solo ? node('span') : node('p', 'muted', 'Si otro integrante ya las cargó, aparecen completas: revisalas.'), platGrid, first);
+    // 3. Contacto del mánager
+    const contact = node('fieldset', 'f-card'); contact.append(node('legend', '', legend('Contacto del mánager (si tiene)')));
+    const cg = node('div', 'f-grid');
+    cg.append(formField('Nombre y apellido', formInput('manager_nombre', '')), formField('Teléfono', formInput('manager_telefono', '+54 9 …', '', 'tel')), formField('Mail', formInput('manager_email', '', '', 'email')));
+    contact.append(cg);
+    const send = node('button', 'primary', 'Enviar mis datos'); send.id = 'formSend';
+    const status = node('p', 'muted'); status.id = 'formStatus'; status.setAttribute('role', 'status');
+    form.append(people, plat, contact, node('p', 'fine', 'Tus datos llegan solo a ' + (doc.producerName || 'tu productor') + ' y se pueden enviar una vez.'), send, status);
+    section.append(head, form);
+    let saved = null; try { saved = JSON.parse(store.get(formDraftKey()) || 'null'); } catch { saved = null; }
+    if (saved?.version !== 3) saved = null;
+    const person = saved?.personas?.[0] || {nombre: solo ? (doc.proyectoNombre || doc.artistName || '') : (doc.integrante || ''), email: doc.integranteEmail || '', roles: ['Intérprete']};
+    list.append(formPerson(person, true));
+    let known = {}; try { known = JSON.parse(doc.plataformas || '{}'); } catch { known = {}; }
+    const platforms = {...known, ...(saved?.plataformas || {})};
+    for (const [k, v] of Object.entries(platforms)) { const i = form.querySelector('[name="plat_' + k + '"]'); if (i && v) i.value = v; }
+    if (saved) {
+        for (const [k, v] of Object.entries({...(saved.perfil || {}), ...(saved.ubicacion || {})})) { const i = formTop(form, k); if (i && v) i.value = v; }
+        for (const [k, v] of Object.entries(saved.manager || {})) { const i = form.querySelector('[name="manager_' + k + '"]'); if (i) i.value = v; }
+        firstBox.checked = !!saved.primer_lanzamiento;
+    }
+    form.addEventListener('input', saveFormDraft); form.addEventListener('change', saveFormDraft);
+    form.onsubmit = event => { event.preventDefault(); submitArtistForm().catch(error => { formState.sending = false; send.disabled = false; status.textContent = ''; showError(error.message); }); };
+    return section;
+}
+
+// ── Presupuesto (/b/<id>) ──
+// Cada integrante responde por su cuenta. La respuesta queda guardada con la versión del presupuesto y la hora.
+const budgetMoney = (v, cur) => (Number(v) || 0).toLocaleString('es-AR', {maximumFractionDigits: 2}).replace(/\./g, '\u202f') + '\u00a0' + cur;
+async function loadBudget() {
+    const response = await firestore('budgets/' + portalId);
+    if (!response.ok) throw Error('Este presupuesto fue retirado o no corresponde a tu cuenta. Consultá a tu productor.');
+    const doc = plain(await response.json());
+    if (doc.revoked) throw Error('Este presupuesto fue retirado por tu productor.');
+    const b = JSON.parse(doc.data || '{}');
+    const mine = await firestore('budgets/' + portalId + '/respuestas/' + account.uid).then(r => r.ok ? r.json() : null).catch(() => null);
+    const answer = mine ? plain(mine) : null;
+    if (/^#[a-f0-9]{6}$/i.test(doc.color || '')) document.documentElement.style.setProperty('--accent', doc.color);
+    el('access').hidden = true; el('logout').hidden = false; el('who').textContent = account.email || '';
+    el('sharedBy').textContent = '· enviado por ' + (doc.producerName || 'tu productor') + ' · AudioTaller';
+    document.title = (b.titulo || 'Presupuesto') + ' · Portal';
+    let root = el('budgetRoot');
+    if (!root) { root = node('main', 'f-root budget-root'); root.id = 'budgetRoot'; document.body.insertBefore(root, el('audio')); }
+    const cur = b.moneda || 'USD', current = answer && Number(answer.revision) === Number(doc.revision);
+    const label = {aceptado: '✓ Lo aceptaste', rechazado: 'Lo rechazaste', ajuste: 'Pediste un ajuste'};
+    const wrap = node('section', 'f-wrap budget-sheet');
+    const head = node('div', 'f-head');
+    head.append(node('p', 'eyebrow', 'Presupuesto' + (b.numero ? ' N.° ' + b.numero : '') + (Number(doc.revision) > 1 ? ' · versión ' + doc.revision : '')),
+        node('h1', '', b.titulo || 'Presupuesto'), node('p', 'muted', [b.alcance, b.productor ? 'de ' + b.productor : ''].filter(Boolean).join(' · ')));
+    wrap.append(head);
+    for (const block of b.bloques || []) {
+        const card = node('div', 'f-card budget-block');
+        card.append(node('div', 'budget-row budget-title', ''));
+        card.firstChild.append(node('b', '', block.titulo), node('b', 'mono', budgetMoney(block.total, cur)));
+        for (const it of block.items || []) {
+            const row = node('div', 'budget-row');
+            row.append(node('span', '', it.concepto + ' · ' + String(it.cantidad).replace('.', ',') + ' ' + it.unidad + (it.factor > 1 ? ' × ' + it.factor + ' canciones' : '')), node('span', 'mono', budgetMoney(it.total, cur)));
+            card.append(row);
+        }
+        wrap.append(card);
+    }
+    const totals = node('div', 'f-card budget-totals');
+    const line = (a, v, strong) => { const r = node('div', 'budget-row' + (strong ? ' budget-total' : '')); r.append(node(strong ? 'b' : 'span', '', a), node(strong ? 'b' : 'span', 'mono', budgetMoney(v, cur))); totals.append(r); };
+    line('Subtotal', b.subtotal);
+    if (b.descuento) line('Descuento ' + b.descuento_pct + ' %', -b.descuento);
+    if (b.impuesto) line(b.impuesto_nombre + ' ' + b.impuesto_pct + ' %', b.impuesto);
+    line('Total', b.total, true);
+    if (b.adelanto) line('Adelanto para reservar (' + b.adelanto_pct + ' %)', b.adelanto);
+    totals.append(node('p', 'fine', 'Forma de pago: ' + (b.moneda_pago === 'USD' ? 'dólares estadounidenses (USD)' : 'pesos argentinos (ARS)') + (b.moneda_pago !== cur ? ', según la cotización BNA al día de la fecha del pago.' : '.')
+        + (b.validez ? ' Válido por ' + b.validez + ' días desde su emisión.' : '')));
+    wrap.append(totals);
+    if (b.plan) { const p = node('div', 'f-card'); p.append(node('b', '', 'Plan de trabajo'), node('p', 'budget-text', b.plan)); wrap.append(p); }
+    if (b.notas) { const p = node('div', 'f-card'); p.append(node('b', '', 'Notas'), node('p', 'budget-text', b.notas)); wrap.append(p); }
+    // Respuesta
+    const respond = node('div', 'f-card budget-answer no-print');
+    respond.append(node('b', '', current ? label[answer.decision] + ' el ' + new Date(answer.createdAt).toLocaleDateString('es-AR', {day: 'numeric', month: 'long'}) + '.' : '¿Qué hacemos con este presupuesto?'));
+    if (current && answer.comentario) respond.append(node('p', 'muted', '«' + answer.comentario + '»'));
+    const comment = node('textarea'); comment.rows = 3; comment.maxLength = 2000; comment.placeholder = 'Comentario (obligatorio si pedís un ajuste: qué querés cambiar)';
+    const actions = node('div', 'row');
+    const send = async decision => {
+        if (decision === 'ajuste' && !comment.value.trim()) return showError('Contá qué ajuste querés pedir.');
+        showError('');
+        const name = 'projects/' + config.projectId + '/databases/(default)/documents/budgets/' + portalId + '/respuestas/' + account.uid;
+        await refreshAccount();
+        const result = await fetch('https://firestore.googleapis.com/v1/projects/' + encodeURIComponent(config.projectId) + '/databases/(default)/documents:commit',
+            {method: 'POST', headers: {Authorization: 'Bearer ' + account.idToken, 'Content-Type': 'application/json'},
+             body: JSON.stringify({writes: [{update: {name, fields: {decision: {stringValue: decision}, comentario: {stringValue: comment.value.trim()}, revision: {integerValue: String(doc.revision)}, email: {stringValue: account.email || ''}}},
+                 updateTransforms: [{fieldPath: 'createdAt', setToServerValue: 'REQUEST_TIME'}]}]})});
+        if (!result.ok) return showError('No se pudo guardar tu respuesta. Volvé a intentar o avisale a tu productor.');
+        await loadBudget();
+    };
+    const mk = (text, decision, cls) => { const button = node('button', cls, text); button.type = 'button'; button.onclick = () => send(decision).catch(error => showError(error.message)); return button; };
+    const print = node('button', 'ghost', 'Descargar / imprimir (PDF)'); print.type = 'button'; print.onclick = () => window.print();
+    actions.append(mk(current && answer.decision === 'aceptado' ? 'Aceptado ✓' : 'Aceptar presupuesto', 'aceptado', 'primary'), mk('Pedir un ajuste', 'ajuste', 'ghost'), mk('Rechazar', 'rechazado', 'ghost'), print);
+    respond.append(comment, actions, node('p', 'fine', 'Tu respuesta queda registrada con tu correo, la fecha y la versión del presupuesto. Si tu productor manda una versión ajustada, vas a poder responder de nuevo.'));
+    wrap.append(respond);
+    root.replaceChildren(wrap);
 }

@@ -423,6 +423,12 @@ def main():
     # Identidad propia en la barra de tareas y el icono del acceso directo.
     if os.name == 'nt':
         ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID('AudioTaller.Desktop')
+    # Menú del sistema con clic derecho: en los campos de texto trae las correcciones del diccionario instalado
+    # (subrayado rojo y sugerencias, como en Word). Fuera de los campos, la página muestra su propio menú o ninguno.
+    try:
+        webview.settings['SHOW_DEFAULT_MENUS'] = True
+    except (AttributeError, TypeError):
+        pass
     webview.create_window('AudioTaller - '+DISPLAY_VERSION, app, width=1280, height=800, js_api=Dialogs(), background_color='#000000')
     icon=Path(__file__).parent/'static'/'branding'/'AudioTaller.ico'
     webview.start(gui='cocoa' if sys.platform == 'darwin' else 'edgechromium',debug=False,

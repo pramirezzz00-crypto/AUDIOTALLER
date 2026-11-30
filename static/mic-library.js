@@ -28,7 +28,7 @@ function renderMicLibrary() {
     const root = $('catalogPane'), list = mlVisible(), mic = mlib.list.find(m => m.modelo === mlib.sel);
     const keepFocus = document.activeElement?.id === 'mlQ';
     root.innerHTML = `
-      <header class="mk-head"><h1>Catálogo</h1><p class="muted">Biblioteca de micrófonos · ${countLabel(mlib.list.length, 'micrófono', 'micrófonos')} · ${countLabel(mlib.list.filter(m => m.propio).length, 'tuyo', 'tuyos')}</p></header>
+      <header class="mk-head"><h1>Mediateca</h1><p class="muted">Biblioteca de micrófonos · ${countLabel(mlib.list.length, 'micrófono', 'micrófonos')} · ${countLabel(mlib.list.filter(m => m.propio).length, 'tuyo', 'tuyos')}</p></header>
       <div class="mk-tools">${catViewSeg()}<label class="mk-search"><input id="mlQ" type="search" placeholder="Buscar por modelo o característica: «cinta», «válvulas», «figura 8», «voz»…" value="${esc(mlib.q)}"></label>
         <button class="mk-pill ${mlib.mine ? 'is-on' : ''}" onclick="mlib.mine=!mlib.mine;renderMicLibrary()">Solo los míos</button>
         <button class="mk-pill" onclick="mlNew()">+ Agregar micrófono</button></div>

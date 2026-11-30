@@ -74,7 +74,7 @@ async function migExport() {
     const chosen = migChosen();
     let destino = '';
     if (window.pywebview?.api?.choose_migration_destination) destino = await window.pywebview.api.choose_migration_destination(mig.plan.nombre_sugerido);
-    else destino = prompt('Ruta completa donde guardar el archivo de migración (.zip):', mig.plan.carpeta_sugerida + '/' + mig.plan.nombre_sugerido) || '';
+    else destino = (await appPrompt({title: 'Ruta completa donde guardar el archivo de migración (.zip):', value: mig.plan.carpeta_sugerida + '/' + mig.plan.nombre_sugerido})) || '';
     if (!destino) return;
     migProgress(await api('/api/migracion/exportar', body({destino, ...chosen})));
 }

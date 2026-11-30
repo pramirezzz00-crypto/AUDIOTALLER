@@ -86,7 +86,7 @@ function paintRecPlan() {
         <p class="muted">${esc([song.artista, 'Planta, microfonía, ruteo y mezclas de auriculares'].filter(Boolean).join(' · '))}</p></div>
         <div class="row-tight rp-export"><button class="mk-btn" onclick="rpDownload('pdf').catch(report)">${PDF_ICON} PDF del plan</button>
           <button class="mk-btn" onclick="rpDownload('excel').catch(report)">Excel (hoja de ruta)</button>
-          <select id="rpDaw" aria-label="DAW"><option value="reaper">REAPER (con entradas y envíos)</option><option value="dawproject">Cubase / Studio One / Bitwig (DAWproject)</option></select>
+          <select id="rpDaw" aria-label="DAW"><option value="reaper">REAPER (con entradas y envíos)</option><option value="dawproject">Cubase / Studio One / Bitwig (DAWproject)</option><option value="flstudio">FL Studio (plantilla + lista de inserts)</option></select>
           <button class="btn-primary" onclick="rpCreateSession().catch(report)">Crear sesión del DAW</button>
           <button class="link" onclick="rpDownload('daw').catch(report)">o descargarla</button>
           <button class="mk-btn" onclick="rpSaveNow().then(() => openStudios('compat', rp.sid)).catch(report)">Buscar estudio compatible</button></div></header>
@@ -377,7 +377,7 @@ async function rpDownload(kind) {
     await rpSaveNow();
     const daw = $('rpDaw').value, title = rp.song.titulo;
     const map = {pdf: [`/api/plan-grabacion/${rp.sid}/pdf`, `Plan de grabación - ${title}.pdf`], excel: [`/api/plan-grabacion/${rp.sid}/excel`, `Hoja de ruta - ${title}.xlsx`],
-        daw: [`/api/plan-grabacion/${rp.sid}/daw/${daw}`, `${title} - Grabación.${daw === 'reaper' ? 'rpp' : 'dawproject'}`]};
+        daw: [`/api/plan-grabacion/${rp.sid}/daw/${daw}`, daw === 'flstudio' ? `${title} - Grabación (FL Studio).txt` : `${title} - Grabación.${daw === 'reaper' ? 'rpp' : 'dawproject'}`]};
     const [url, name] = map[kind];
     const check = await fetch(url, {method: 'HEAD'}).catch(() => null);
     if (check && !check.ok) { const r = await fetch(url); throw Error((await r.json().catch(() => ({}))).error || 'No se pudo exportar.'); }
@@ -387,5 +387,5 @@ async function rpCreateSession() {
     await rpSaveNow();
     const daw = $('rpDaw').value;
     const result = await api(`/api/plan-grabacion/${rp.sid}/crear-sesion`, body({daw}));
-    notify(`Sesión «${result.nombre}» creada en la etapa Grabación${daw === 'reaper' ? ' con las entradas y los envíos a auriculares asignados' : ': asigná las entradas en el DAW'}.`);
+    notify(`Sesión «${result.nombre}» creada en la etapa Grabación${daw === 'reaper' ? ' con las entradas y los envíos a auriculares asignados' : daw === 'flstudio' ? ' desde una plantilla de FL Studio, con la lista de inserts al lado (… - pistas.txt)' : ': asigná las entradas en el DAW'}.`);
 }

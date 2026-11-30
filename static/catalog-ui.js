@@ -82,7 +82,7 @@ async function audioDetailsDialog(id){
     });
 }
 async function addSelectedToPlaylist(){
-    if(!catalogSelected.size)throw Error('Seleccioná al menos un audio del Catálogo.');
+    if(!catalogSelected.size)throw Error('Seleccioná al menos un audio de la Mediateca.');
     await choosePlaylist([...catalogSelected]);
 }
 async function choosePlaylist(ids){
@@ -164,7 +164,13 @@ async function updatePlaylistItems(ids){
     }catch(error){report(error);}finally{playlistBusy=false;}
 }
 function movePlaylistItem(from,to){if(playlistBusy || to<0 || to>=playlistCurrent.audios.length || from===to)return;const ids=playlistCurrent.audios.map(audio=>audio.id);ids.splice(to,0,ids.splice(from,1)[0]);updatePlaylistItems(ids);}
-async function removePlaylistItem(index){if(await appConfirm({title:'Quitar audio de la playlist',message:'¿Querés quitar este audio de la playlist?',detail:'El archivo original se conserva.',confirmLabel:'Quitar audio',danger:false}))await updatePlaylistItems(playlistCurrent.audios.filter((_,i)=>i!==index).map(audio=>audio.id));}
+async function removePlaylistItem(index){
+    const pid=playlistCurrent.id,before=playlistCurrent.audios.map(audio=>audio.id),removed=playlistCurrent.audios[index];
+    await updatePlaylistItems(before.filter((_,i)=>i!==index));
+    atUndo.push({label:`Se quitó «${removed?.nombre||'el audio'}» de la playlist`,
+        undo:async()=>{if(playlistCurrent?.id!==pid)await selectPlaylist(pid);await updatePlaylistItems(before);},
+        redo:async()=>{if(playlistCurrent?.id!==pid)await selectPlaylist(pid);await updatePlaylistItems(before.filter((_,i)=>i!==index));}});
+}
 async function newPlaylistDialog(){formDialog('Nueva playlist','<label>Nombre<input name="nombre" required maxlength="150"></label><label>Notas internas<textarea name="notas"></textarea></label>',async data=>{playlistCurrent=await api('/api/playlists',body({...data,archivos:[]}));go('playlistsPane');await loadPlaylists();});}
 function editPlaylistDialog(){const old=playlistCurrent;formDialog('Datos de playlist',`<label>Nombre<input name="nombre" required maxlength="150" value="${esc(old.nombre)}"></label><label>Notas internas<textarea name="notas">${esc(old.notas)}</textarea></label>`,async data=>{playlistCurrent=await api('/api/playlists/'+old.id,body({...data,revision:old.revision,archivos:old.audios.map(audio=>audio.id)}));await loadPlaylists();});}
 async function importCatalogAudio(initialFiles=[],pid=''){
@@ -206,7 +212,7 @@ async function deliveryDialog(){
         const delivery=await api('/api/playlists/'+list.id+'/entregas',body(data));
         $('iterationDialog').addEventListener('close',()=>showDeliveryLink(delivery),{once:true});
     },form=>form.querySelectorAll('[data-revoke]').forEach(button=>button.onclick=async()=>{
-        if(!confirm('¿Revocar ahora esta entrega? Dejará de permitir nuevos accesos.'))return;
+        if(!(await appConfirm({title:'Revocar entrega',message:'¿Revocar ahora esta entrega? Dejará de permitir nuevos accesos.',confirmLabel:'Revocar'})))return;
         try{await api('/api/entregas/'+deliveries[Number(button.dataset.revoke)].id+'/revocar',body({}));button.textContent='Revocada';button.disabled=true;}catch(error){$('iterationError').textContent=error.message;}
     }));
 }

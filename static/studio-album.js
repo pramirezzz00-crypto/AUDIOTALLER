@@ -46,6 +46,7 @@ async function renderAlbumPage() {
         <button class="release-play" ${playable.length ? '' : 'disabled'} aria-label="Escuchar el disco de corrido" onclick="albumPlayer.start(0)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></button>
         <span class="muted release-play-label">${playable.length ? 'Escuchar de corrido' : 'Sin audios todavía'}</span>
         <button class="pill pill-cal" onclick="typeof openCampaignFor==='function'?openCampaignFor('${album.id}'):report(Error('Las campañas llegan con Lanzamientos.'))" title="Campaña de lanzamiento">${albumProd?.campana ? 'Campaña' + (albumProd.fecha ? ' · ' + esc(fmtDay(albumProd.fecha)) : '') : 'Crear campaña'}</button>
+        <button class="btn-primary pill-primary" onclick="projectForm('song','${album.id}')">＋ Agregar canción</button>
         <button class="pill" onclick="openCredits('${album.id}').catch(report)">Créditos</button>
         <button class="pill" onclick="openExport('disco','${album.id}').catch(report)">Exportar metadata</button>
         <details class="menu"><summary class="pill menu-button" aria-label="Más acciones">⋯</summary><div class="menu-list">
@@ -67,12 +68,14 @@ async function renderAlbumPage() {
         <div id="albumSongs"></div>
       </div></div>
       <p id="albumEmpty" class="muted" hidden></p>
+      <div class="release-av" id="albumAv"></div>
       <div class="release-foot">${albumFoot()}</div>
       <div id="albumPlayerBar" class="album-player" hidden></div>`;
     api('/api/discos/' + album.id + '/creditos').then(d => { const box = document.querySelector('.release-foot'); if (box) box.innerHTML = albumFoot(d); }).catch(() => {});
     document.querySelector('.tracklist')?.classList.toggle('with-video', albumShowVideo);
     $('albumSearch').oninput = renderAlbumSongs;
     renderAlbumSongs();
+    paintAlbumAv(album);
 }
 
 function renderAlbumSongs() {
@@ -80,8 +83,11 @@ function renderAlbumSongs() {
     const query = projectText($('albumSearch').value.trim());
     const meta = Object.fromEntries(albumTracks(currentAlbum.id).map(song => [song.id, song]));
     const visible = albumSummary.filter(song => projectText(song.titulo + ' ' + (meta[song.id]?.busqueda_metadata || '')).includes(query));
+    const sortable = !query && visible.length > 1;
+    $('albumSongs').dataset.album = currentAlbum.id;
+    $('albumSongs').classList.toggle('track-sortable', sortable);
     $('albumSongs').innerHTML = visible.map((song, index) => `
-      <div class="track ${albumPlayer.current === song.id ? 'is-playing' : ''}" role="row" data-song="${song.id}">
+      <div class="track ${albumPlayer.current === song.id ? 'is-playing' : ''}" role="row" data-song="${song.id}" ${sortable ? 'draggable="true" title="Arrastrá para cambiar el orden del tracklist"' : ''}>
         <span class="mono muted" role="cell">${song.pista || index + 1}</span>
         <span role="cell" class="track-title"><button class="link strong" onclick="openSong('${song.id}')">${esc(song.titulo)}</button>
           <small>${esc(song.artista)}${song.bpm ? ' · ' + esc(song.bpm) + ' BPM' : ''}${song.tonalidad ? ' · ' + esc(song.tonalidad) : ''}</small></span>
@@ -93,6 +99,7 @@ function renderAlbumSongs() {
         <span role="cell" class="mono muted right">${esc(song.duracion || '—')}</span>
         ${albumShowVideo ? `<span role="cell">${typeof avLinkFor === 'function' ? avLinkFor(song.id) : '<span class="muted">—</span>'}</span>` : ''}
       </div>`).join('');
+    if (sortable && !$('albumSongs').dataset.bound) { $('albumSongs').dataset.bound = '1'; bindTrackSort($('albumSongs'), async () => { await loadProjects(false); renderAlbumPage(); }); }
     $('albumEmpty').hidden = visible.length > 0;
     $('albumEmpty').textContent = albumSummary.length ? 'No hay canciones que coincidan con la búsqueda.' :
         'Este disco todavía no tiene canciones. Podés agregarlas o incorporar canciones sueltas.';
@@ -239,4 +246,36 @@ function albumFoot(data) {
     const cols = Object.entries(roles).slice(0, 5).map(([k, v]) => [k, [...v].join(', ')]);
     cols.push(['UPC · Sello', [rel.upc_ean || 'Sin cargar', rel.sello].filter(Boolean).join(' · ')]);
     return cols.map(([k, v]) => `<div><span class="eyebrow">${esc(k)}</span><span class="${k === 'UPC · Sello' ? 'mono' : ''}">${esc(v)}</span></div>`).join('');
+}
+
+// Audiovisuales del disco: los vinculados al disco o a una de sus canciones. Se pueden vincular los ya creados en Audiovisual.
+function albumAudiovisuals(album) {
+    const songs = new Set(albumTracks(album.id).map(s => s.id));
+    return (typeof av !== 'undefined' && av.list || []).filter(v => v.disco_id === album.id || (v.canciones || []).some(id => songs.has(id)));
+}
+function paintAlbumAv(album) {
+    const box = $('albumAv'); if (!box) return;
+    const list = albumAudiovisuals(album);
+    box.innerHTML = `<div class="heading"><h3>▶ Audiovisuales (${list.length})</h3><div class="row-tight"><button class="alt" onclick="albumLinkAv('${album.id}').catch(report)">Vincular audiovisual</button>
+        <button class="alt" onclick="newAvProject('', '${album.artista_id}').catch(report)">＋ Nuevo audiovisual</button></div></div>
+      <div class="prod-grid" data-view="disco_av">${list.map(v => typeof avCardHtml === 'function' ? avCardHtml(v) : '').join('') || '<p class="muted">Todavía no hay audiovisuales de este disco.</p>'}</div>
+      <div id="albumOldCampaigns"></div>`;
+    // Campañas archivadas del disco: dejaron de ser activas, pero se consultan acá (no se pierde la trazabilidad).
+    api('/api/campanas').then(list => {
+        const old = list.filter(c => c.disco_id === album.id && c.archivada), slot = $('albumOldCampaigns');
+        if (slot && old.length) slot.innerHTML = `<h3>Campañas archivadas</h3>${old.map(c => `<div class="pl-history-row"><span><strong>${esc(c.nombre)}</strong>
+          <small class="muted">archivada el ${esc(c.archivada_en)}</small></span><button class="link" onclick="openLaunches().then(()=>{camp.sel='${c.id}';paintLaunches();}).catch(report)">Ver campaña</button></div>`).join('')}`;
+    }).catch(() => {});
+}
+async function albumLinkAv(albumId) {
+    const list = await api('/api/audiovisual');
+    if (typeof av !== 'undefined') av.list = list;
+    const album = projects.discos.find(d => d.id === albumId);
+    const free = list.filter(v => v.disco_id !== albumId);
+    if (!free.length) throw Error('No hay otros audiovisuales para vincular. Creá uno con «＋ Nuevo audiovisual».');
+    formDialog('Vincular audiovisual a ' + album.nombre, `<label>Audiovisual<select name="id">${free.map(v => `<option value="${v.id}">${esc(v.nombre)} · ${esc(v.plantilla)}${v.artista ? ' · ' + esc(v.artista) : ''}</option>`).join('')}</select></label>
+      <p class="muted">Queda asociado al disco; sus canciones, cortes y entregas no cambian.</p>`, async data => {
+        await api('/api/audiovisual/' + data.id, body({disco_id: albumId}));
+        av.list = await api('/api/audiovisual'); paintAlbumAv(album); notify('Audiovisual vinculado al disco.');
+    });
 }
