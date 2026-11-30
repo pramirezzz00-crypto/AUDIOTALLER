@@ -70,6 +70,7 @@ async function renderHome() {
               </details>
             </div>
           </header>
+          <div id="homePortal"></div>
           <div id="homeForms"></div>
           ${empty ? `<section class="home-empty card"><h2>Empezá tu biblioteca</h2>
               <p class="muted">Creá un artista y organizá sus canciones, discos y producciones audiovisuales desde “Crear Proyecto”. Después vas a poder cargar demos, sesiones de DAW y mezclas en cada etapa.</p>
@@ -112,6 +113,7 @@ async function renderHome() {
               ${data.sueltas ? `<button class="shelf-item" onclick="openArtistManager(true)">${artBox('', 'sueltas', 'demo', 'shelf-art')}
                 <strong>Canciones sueltas</strong><span class="muted">${countLabel(data.sueltas, 'canción', 'canciones')}</span></button>` : ''}
             </div></section>` : ''}`;
+        if (typeof homePortalPaint === 'function') homePortalPaint().catch(() => {});
         const search = $('homeSearch');
         search.onkeydown = event => {
             if (event.key !== 'Enter') return;

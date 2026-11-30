@@ -1,0 +1,26 @@
+Necesito que configures por mí, de punta a punta, el Portal del artista de AudioTaller en mi computadora. Podés usar el navegador y la app AudioTaller (modo agente / uso de la computadora). La tarea termina cuando, en AudioTaller → Configuración → tarjeta «Portal del artista», aparezca en verde «El portal está instalado y al día».
+
+Contexto: AudioTaller (0.3.7 o posterior) es una app de escritorio para productores musicales. Su portal es una página web gratuita en mi propio proyecto de Firebase (plan Spark, sin tarjeta), donde mis artistas escuchan mezclas y dejan devoluciones. AudioTaller instala solo la página, su portada pública, la política de privacidad y las reglas. Vos tenés que preparar el proyecto en Google y cargar los datos en AudioTaller.
+
+Reglas de seguridad (obligatorias):
+- Usá solo mi cuenta de Google (la del productor). Cuando haga falta iniciar sesión, la verificación en dos pasos, aceptar términos de Google o Firebase, o la pantalla de permisos de Google («Ir a AudioTaller» y aceptar), pausá y pedime que lo haga yo.
+- No actives facturación, el plan Blaze, Cloud Storage, Functions ni App Hosting. Si algo pide tarjeta, frená y avisame.
+- No abras las reglas de Firestore a todo público, no crees cuentas de servicio y no borres proyectos ni credenciales existentes.
+- El archivo JSON del cliente OAuth es privado: descargalo y arrastralo a AudioTaller, pero no lo abras, no copies su contenido ni lo pegues en ningún chat o formulario.
+- Las dos claves que empiezan con «AIza…» (clave web de Firebase y clave de reproducción de Drive) son públicas: podés copiarlas y pegarlas en AudioTaller.
+- No publiques playlists ni envíes nada a artistas.
+
+Pasos:
+1. console.firebase.google.com: crear un proyecto nuevo solo para AudioTaller (sin Google Analytics, plan Spark). En ⚙ → Configuración del proyecto, anotar el «ID del proyecto» (no el nombre visible). En «Tus apps» registrar una app Web (ícono </>, apodo «portal», sin Hosting) y copiar el valor apiKey de firebaseConfig.
+2. Firebase → Authentication → Comenzar → Método de acceso: habilitar «Correo electrónico/contraseña» (solo el primer interruptor). Firebase → Firestore → Crear base de datos: edición Standard, ID «(default)», ubicación southamerica-east1 (u otra cercana), modo de producción.
+3. console.cloud.google.com, con el mismo proyecto elegido → APIs y servicios → Biblioteca: habilitar Google Drive API, Firebase Hosting API, Firebase Rules API, Cloud Firestore API e Identity Toolkit API. Esperar dos minutos.
+4. Google Auth Platform → Comenzar: nombre de la app «AudioTaller», mi correo como asistencia, público «Externo», mi correo de contacto. En Público → Usuarios de prueba, agregar mi Gmail. En Clientes → Crear cliente: tipo «App de escritorio», nombre «AudioTaller escritorio» → Crear → «Descargar JSON» (guardarlo en Descargas). No tocar «Publicar app».
+5. AudioTaller → barra lateral → Playlist → «Portal del artista». Sección 1: «ID del proyecto» y «Clave web pública de Firebase (apiKey)» del paso 1; «Nombre del sitio» vacío. Sección 2: preguntame el nombre de mi estudio y el correo de contacto para artistas, y cargalos. Tocar «Guardar configuración», volver a abrir «Portal del artista» y anotar la «Dirección de tu portal» (https://….web.app).
+6. Misma ventana, sección 3: arrastrar el JSON del paso 4 al recuadro del cliente OAuth y tocar «Autorizar Google». Pedime que complete yo la pantalla de Google en el navegador. Esperar a que AudioTaller diga «Conectado».
+7. Sección 4: tildar «Confirmo que este proyecto es exclusivo de AudioTaller» y tocar «Instalar / actualizar portal en Firebase». Esperar el mensaje «Portal instalado y al día».
+8. console.cloud.google.com → APIs y servicios → Credenciales → Crear credenciales → Clave de API. Nombre «Portal reproducción». Restricciones de aplicaciones: Sitios web → la dirección del paso 5 terminada en /* (copiada de AudioTaller). Restricciones de API: solo Google Drive API. Guardar y copiar la clave. En AudioTaller → Portal del artista → sección 5 «Clave pública para reproducción desde Drive»: pegarla y «Guardar configuración».
+9. Comprobaciones: abrir en una ventana privada la dirección del portal (tiene que mostrar la portada con el nombre del estudio, no un formulario de ingreso) y la misma dirección + /privacidad.html (la política con mi nombre y correo). En AudioTaller → Configuración → «Portal del artista», confirmar el cartel verde «El portal está instalado y al día». Si no está al día, tocar «Actualizar portal».
+
+Si algo falla, leé el mensaje de AudioTaller (dice qué servicio falló y en qué paso), corregí solo eso y reintentá. No vuelvas a crear el proyecto.
+
+Al terminar, dame un resumen: ID del proyecto, dirección del portal, qué quedó habilitado y qué hice yo. Recordame que, mientras la app de Google siga «En prueba», la conexión con Google vence cada 7 días y se renueva con «Reconectar Google» en el Inicio de AudioTaller; y que cada playlist vence a los días que elija al publicarla.

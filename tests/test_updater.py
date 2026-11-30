@@ -97,7 +97,7 @@ class UpdaterTest(unittest.TestCase):
     def test_reporte_sin_datos_personales(self):
         data = app.app.test_client().get('/api/reportar-problema').json
         self.assertEqual(data['correo'], 'pedroagustinramirezz@gmail.com')
-        self.assertEqual(set(data), {'correo', 'version', 'sistema', 'python'})
+        self.assertEqual(set(data), {'correo', 'copia', 'version', 'sistema', 'python'})
 
 
 if __name__ == '__main__':

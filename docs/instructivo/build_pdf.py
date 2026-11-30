@@ -12,7 +12,8 @@ from playwright.sync_api import sync_playwright
 root = Path(__file__).resolve().parents[2]
 source = Path(__file__).with_name('instructivo-portal.html')
 prompt = (root / 'static' / 'docs' / 'prompt-asistencia-ia-portal.txt').read_text(encoding='utf-8').strip()
-page_html = source.read_text(encoding='utf-8').replace('{{PROMPT}}', html.escape(prompt))
+prompt_auto = (root / 'static' / 'docs' / 'prompt-ia-automatica-portal.txt').read_text(encoding='utf-8').strip()
+page_html = source.read_text(encoding='utf-8').replace('{{PROMPT}}', html.escape(prompt)).replace('{{PROMPT_AUTO}}', html.escape(prompt_auto))
 built = Path(__file__).with_name('_instructivo-armado.html')
 built.write_text(page_html, encoding='utf-8')
 out = root / 'static' / 'docs' / 'Instructivo-Portal-del-artista-AudioTaller.pdf'

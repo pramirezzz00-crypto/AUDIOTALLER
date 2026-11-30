@@ -30,6 +30,7 @@ REPO = 'pramirezzz00-crypto/AUDIOTALLER'
 API = f'https://api.github.com/repos/{REPO}/releases?per_page=15'
 ALLOWED_HOSTS = {'api.github.com', 'github.com', 'objects.githubusercontent.com', 'release-assets.githubusercontent.com', 'github-releases.githubusercontent.com'}
 REPORT_EMAIL = 'pedroagustinramirezz@gmail.com'
+DEV_CONTACT = 'noahbprod.contacto@gmail.com'   # contacto de desarrollo: va en copia de los reportes
 CHECK_EVERY = 6 * 3600
 
 
@@ -213,7 +214,7 @@ def register_updater(app, connect, data_folder):
     @app.get('/api/reportar-problema')
     def report_problem():
         """Datos técnicos para el correo de reporte (sin rutas, nombres ni datos de la biblioteca)."""
-        return jsonify(correo=REPORT_EMAIL, version=VERSION + ' ' + CHANNEL, sistema=f'{platform.system()} {platform.release()} ({platform.machine()})',
+        return jsonify(correo=REPORT_EMAIL, copia=DEV_CONTACT, version=VERSION + ' ' + CHANNEL, sistema=f'{platform.system()} {platform.release()} ({platform.machine()})',
                        python=platform.python_version())
 
 

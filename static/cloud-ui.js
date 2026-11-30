@@ -17,8 +17,9 @@ async function downloadPortalGuide(){
     if(window.pywebview?.api?.open_pdf)return openPdf(PORTAL_GUIDE_URL,'Instructivo-Portal-del-artista-AudioTaller.pdf');
     const link=document.createElement('a');link.href=PORTAL_GUIDE_URL;link.download='Instructivo-Portal-del-artista-AudioTaller.pdf';document.body.append(link);link.click();link.remove();
 }
-async function copyPortalAiPrompt(button){
-    const text=await (await fetch('/static/docs/prompt-asistencia-ia-portal.txt')).text();
+// Dos prompts: «guía» acompaña al productor paso a paso; «automático» es para una IA en modo agente que lo hace sola.
+async function copyPortalAiPrompt(button,kind='guia'){
+    const text=await (await fetch(kind==='auto'?'/static/docs/prompt-ia-automatica-portal.txt':'/static/docs/prompt-asistencia-ia-portal.txt')).text();
     if(window.pywebview?.api?.copy_text&&await window.pywebview.api.copy_text(text)){if(button)button.textContent='Prompt copiado';return notify('Prompt copiado: pegalo en tu IA');}
     try{await navigator.clipboard.writeText(text);if(button)button.textContent='Prompt copiado';notify('Prompt copiado: pegalo en tu IA');}
     catch{const box=document.createElement('textarea');box.readOnly=true;box.value=text;(button||document.body).after(box);box.select();}
@@ -26,11 +27,16 @@ async function copyPortalAiPrompt(button){
 function portalGuideDialog(){
     formDialog('Instructivo · Gestionar tu Portal del artista',`<p>Guía paso a paso para crear, conectar y mantener la página web donde tus artistas escuchan las mezclas y te dejan devoluciones. Está pensada para hacerla sin saber programar, aunque sea la primera vez que usás Google Drive, Firebase o una API.</p>
       <ul><li>Preparar Firebase y Google Cloud gratis (plan Spark).</li><li>Conectar AudioTaller e instalar el portal.</li><li>Publicar playlists y compartirlas por WhatsApp.</li><li>Responder devoluciones y enviar la corrección con antes/después.</li><li>Problemas frecuentes y qué hacer con cada mensaje.</li></ul>
-      <div class="row"><button type="button" id="portalGuideSave">Abrir instructivo (PDF)</button><button type="button" class="alt" id="portalGuidePrompt">Copiar prompt de asistencia con IA</button></div>
-      <p class="muted">El prompt sirve para pegarlo en Claude, ChatGPT, Gemini u otra IA: te guía pantalla por pantalla y te ayuda con los errores. El instructivo viene incluido en AudioTaller; no necesita internet para descargarlo.</p>`,async()=>{},()=>{
+      <div class="row"><button type="button" id="portalGuideSave">Abrir instructivo (PDF)</button></div>
+      <h3>¿Preferís que te ayude una IA?</h3>
+      <div class="row"><button type="button" class="alt" id="portalGuidePrompt">Copiar prompt de guía paso a paso</button><button type="button" class="alt" id="portalAutoPrompt">Copiar prompt para IA automática</button></div>
+      <ul class="muted"><li><b>Guía paso a paso:</b> pegalo en un chat de Claude, ChatGPT, Gemini u otra IA. Te dice qué tocar en cada pantalla, vos lo hacés y te ayuda con los errores.</li>
+        <li><b>IA automática:</b> para una IA en modo agente que puede usar tu navegador y AudioTaller (por ejemplo Claude con uso de la computadora). Hace toda la configuración y te pide a vos solo el inicio de sesión y los permisos de Google, hasta que AudioTaller muestre en verde «El portal está instalado y al día».</li></ul>
+      <p class="muted">El instructivo viene incluido en AudioTaller; no necesita internet para abrirlo.</p>`,async()=>{},()=>{
         $('iterationSubmit').textContent='Cerrar';
         $('portalGuideSave').onclick=()=>downloadPortalGuide().catch(report);
         $('portalGuidePrompt').onclick=event=>copyPortalAiPrompt(event.currentTarget).catch(report);
+        $('portalAutoPrompt').onclick=event=>copyPortalAiPrompt(event.currentTarget,'auto').catch(report);
     });
 }
 async function portalSetupDialog(){
@@ -54,6 +60,7 @@ async function portalSetupDialog(){
       <label id="cloudClientDrop" class="drop-zone">Arrastrá o elegí el JSON del cliente OAuth de escritorio<input type="file" accept="application/json,.json"><span role="status"></span></label>
       <p id="cloudGoogleState" role="status">${esc(state.google.estado)} · ${state.google.cliente?'Cliente importado':'Falta el cliente OAuth'}</p>
       <div class="row"><button type="button" class="alt" id="cloudConnect">Autorizar Google</button><button type="button" class="alt" id="cloudDisconnect">Desconectar en esta PC</button></div>
+      <label class="chk"><input type="checkbox" name="oauthProduccion" ${config.oauthProduccion?'checked':''}> Mi app de Google ya está publicada («En producción», Paso 8 del instructivo). Si la dejaste «En prueba», Google vence esta autorización a los 7 días y hay que volver a tocar Autorizar Google.</label>
       <p class="muted">Google pide dos permisos: los archivos de Drive que crea AudioTaller y la administración de tu proyecto de Google Cloud (para instalar el portal). Las credenciales se protegen con tu cuenta de Windows o el Llavero de macOS. Desconectar no borra publicaciones.</p>
       <h3>4. Instalar o actualizar el portal</h3><label><input type="checkbox" id="cloudDedicated" ${state.portal?.instalado?'checked':''}> Confirmo que este proyecto es exclusivo de AudioTaller. La instalación configura las reglas de Firestore y la web del sitio indicado.</label>
       <button type="button" id="cloudInstall">Instalar / actualizar portal en Firebase</button><p id="cloudInstallState" role="status"></p>
@@ -240,4 +247,82 @@ async function portalUpdateNow(button){
     const box=$('portalCardState');button.disabled=true;
     try{const result=await cloudOperation('/api/portal/instalar',{proyecto_dedicado:true},box);notify('Portal actualizado: '+result.url);}
     finally{button.disabled=false;await portalCardRefresh().catch(()=>{});}
+}
+
+// ── Inicio: indicador del Portal del artista ──
+// Responde tres preguntas: ¿la página está en línea?, ¿AudioTaller puede publicar (conexión con Google)? y
+// ¿qué playlists siguen disponibles para los artistas? Cada una vence por su cuenta; el sitio en sí no vence.
+const homePortalDay = 86400000;
+function homePortalDate(ms) { return new Date(ms).toLocaleDateString('es-AR', {day: 'numeric', month: 'long'}); }
+async function homePortalLists() {
+    const lists = await api('/api/playlists').catch(() => []);
+    const opts = await Promise.all(lists.map(l => api('/api/playlists/' + l.id + '/opciones').catch(() => null)));
+    const now = Date.now(), active = [], expired = [];
+    lists.forEach((l, i) => {
+        const p = opts[i]?.publicacion; if (!p || p.estado === 'Revocado') return;
+        const days = Number(opts[i].vence || 30);
+        const end = days ? new Date(String(p.actualizado).replace(' ', 'T') + 'Z').getTime() + days * homePortalDay : Infinity;
+        (end < now ? expired : active).push({nombre: l.nombre, end});
+    });
+    active.sort((a, b) => a.end - b.end);
+    return {active, expired};
+}
+async function homePortalPaint() {
+    const box = $('homePortal'); if (!box) return;
+    const state = await api('/api/portal/config').catch(() => null); if (!state || !box.isConnected) return;
+    if (!state.config?.projectId) {
+        box.innerHTML = `<section class="card home-portal"><div class="hp-head"><span class="hp-dot off"></span><div><h2>Portal del artista</h2>
+          <p class="muted">Todavía no lo conectaste. Es la página web donde tus artistas escuchan tus mezclas y te dejan devoluciones con el minuto exacto.</p></div>
+          <div class="hp-actions"><button class="btn-primary" onclick="portalSetupDialog().catch(report)">Conectar portal</button><button class="mk-btn" onclick="portalGuideDialog()">Instructivo</button></div></div></section>`;
+        return;
+    }
+    box.innerHTML = `<section class="card home-portal"><div class="hp-head"><span class="hp-dot wait"></span><div><h2>Portal del artista</h2><p class="muted">Revisando la página y la conexión con Google…</p></div></div></section>`;
+    const [check, lists] = await Promise.all([api('/api/portal/verificar').catch(() => ({google: 'sin_red', sitio: 'sin_respuesta'})), homePortalLists()]);
+    if (!box.isConnected) return;
+    const url = state.portal?.url || '', rows = [];
+    let level = 'ok', action = '';
+    const worse = next => { if (next === 'bad' || (next === 'warn' && level === 'ok')) level = next; };
+    // 1. La página web (lo que ve el artista)
+    if (check.sitio === 'sin_instalar') { rows.push(['bad', 'Página sin instalar', 'Instalala desde Portal del artista → Instalar / actualizar portal.']); worse('bad'); }
+    else if (check.sitio === 'version_vieja') { rows.push(['warn', 'Página de una versión anterior', 'Tocá Actualizar portal para subir la portada y la política de privacidad nuevas.']); worse('warn'); action = 'update'; }
+    else if (check.sitio === 'activo' && !check.actualizado) { rows.push(['warn', 'Página en línea, con datos viejos', 'Actualizaste AudioTaller o cambiaste tu nombre o tu contacto: tocá Actualizar portal.']); worse('warn'); action = 'update'; }
+    else if (check.sitio === 'activo') rows.push(['ok', 'Página en línea', `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(url.replace('https://', ''))}</a> · no vence: es gratis mientras exista tu proyecto.`]);
+    else { rows.push(['warn', 'La página no respondió', 'Puede ser tu Internet. Probá abrirla en el navegador.']); worse('warn'); }
+    // 2. La conexión de AudioTaller con tu Google: sirve para publicar y traer devoluciones, no para que el artista escuche
+    if (check.google === 'ok') {
+        const until = !check.produccion && check.autorizado ? ` Como tu app de Google está «En prueba», vence cerca del ${homePortalDate(check.autorizado * 1000 + 7 * homePortalDay)}: ese día tocá Reconectar Google.` : '';
+        rows.push(['ok', 'Google conectado', 'AudioTaller puede publicar y traer devoluciones.' + until]);
+    } else if (check.google === 'vencida' || check.google === 'sin_conectar') {
+        rows.push(['bad', check.google === 'vencida' ? 'La conexión con Google venció' : 'Google sin conectar', 'Los artistas siguen escuchando lo ya publicado, pero no podés publicar ni traer devoluciones hasta reconectar.']);
+        worse('bad'); action = 'google';
+    } else { rows.push(['warn', 'No se pudo revisar Google', 'Sin Internet o Google no respondió.']); worse('warn'); }
+    // 3. Las playlists publicadas: cada una vence a los días que elegiste al publicarla
+    const next = lists.active[0];
+    if (lists.active.length) rows.push([next.end - Date.now() < 3 * homePortalDay ? 'warn' : 'ok', countLabel(lists.active.length, 'playlist disponible', 'playlists disponibles'),
+        next.end === Infinity ? 'Sin vencimiento.' : `La próxima en vencer: «${esc(next.nombre)}», el ${homePortalDate(next.end)}. Para extenderla, volvé a publicarla.`]);
+    if (lists.expired.length) rows.push(['muted', countLabel(lists.expired.length, 'playlist vencida', 'playlists vencidas'), 'El artista ya no la ve. Volvé a publicarla con la contraseña vacía y se reactiva con el mismo enlace.']);
+    if (!lists.active.length && !lists.expired.length) rows.push(['muted', 'Sin playlists publicadas', 'Publicá una desde Playlist para compartirla con un artista.']);
+    const title = {ok: 'Activo', warn: 'Necesita atención', bad: 'Acción necesaria'}[level];
+    if (action === 'google' && !state.google?.cliente) action = 'setup';
+    const primary = action === 'setup' ? '<button class="btn-primary" onclick="portalSetupDialog().catch(report)">Completar la conexión</button>' : action === 'google' ? '<button class="btn-primary" onclick="homePortalReconnect(this).catch(report)">Reconectar Google</button>'
+        : action === 'update' ? '<button class="btn-primary" onclick="homePortalUpdate(this).catch(report)">Actualizar portal</button>' : '';
+    const canUpdate = action !== 'update' && state.portal?.instalado && check.google === 'ok';
+    box.innerHTML = `<section class="card home-portal hp-${level}" aria-labelledby="homePortalTitle"><div class="hp-head"><span class="hp-dot ${level}"></span>
+        <div><h2 id="homePortalTitle">Portal del artista <span class="hp-state">${title}</span></h2><p class="muted" id="homePortalMsg" role="status"></p></div>
+        <div class="hp-actions">${primary}${url && state.portal?.instalado ? `<a class="mk-btn" href="${esc(url)}" target="_blank" rel="noopener noreferrer">Abrir portal</a>` : ''}
+          ${canUpdate ? '<button class="mk-btn" onclick="homePortalUpdate(this).catch(report)">Actualizar portal</button>' : ''}
+          <button class="mk-btn" onclick="portalSetupDialog().catch(report)">Configurar</button></div></div>
+      <ul class="hp-rows">${rows.map(([cls, head, text]) => `<li><i class="hp-dot ${cls}"></i><b>${head}</b><span>${text}</span></li>`).join('')}</ul></section>`;
+}
+async function homePortalReconnect(button) {
+    button.disabled = true; $('homePortalMsg').textContent = 'Se abrió el navegador: elegí tu cuenta y aceptá los permisos…';
+    await api('/api/portal/google/conectar', body({}));
+    for (let i = 0; i < 330; i++) { const next = await api('/api/portal/config'); if (!next.google.esperando) break; await cloudDelay(); }
+    await homePortalPaint();
+}
+async function homePortalUpdate(button) {
+    button.disabled = true;
+    try { await cloudOperation('/api/portal/instalar', {proyecto_dedicado: true}, $('homePortalMsg')); notify('Portal actualizado'); }
+    catch (error) { if ($('homePortalMsg')) $('homePortalMsg').textContent = error.message; button.disabled = false; return; }
+    await homePortalPaint();
 }

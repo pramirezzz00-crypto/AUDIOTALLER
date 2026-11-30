@@ -53,9 +53,9 @@ def google_message(url,status,raw):
     if 'storageQuotaExceeded' in text or 'quota' in text.lower() and 'storage' in text.lower():
         return 'Tu Google Drive no tiene espacio suficiente para subir los audios.'
     if status==401:
-        return 'La conexión con Google venció. Volvé a conectar Google en «Conectar portal web».'
+        return 'La conexión con Google venció (con la app de Google «En prueba» vence cada 7 días). Tocá «Reconectar Google» en el Inicio.'
     if status==403:
-        return f'{service[:1].upper()+service[1:]} no dio permiso. Volvé a conectar Google en «Conectar portal web» aceptando todos los permisos, y revisá que tu cuenta sea propietaria del proyecto.'
+        return f'{service[:1].upper()+service[1:]} no dio permiso. Volvé a conectar Google en «Portal del artista» aceptando todos los permisos, y revisá que tu cuenta sea propietaria del proyecto.'
     if status==404:
         return f'{service[:1].upper()+service[1:]} no encontró el recurso. Revisá el ID del proyecto y que Firestore y Hosting estén creados.'
     if status==409 or 'FAILED_PRECONDITION' in text:
@@ -163,7 +163,7 @@ class GoogleSession:
         values=self.store.read()
         status='Cuenta conectada' if values.get('refresh_token') and self.status=='Sin conectar' else self.status
         return dict(cliente=bool(values.get('client_id')),conectado=bool(values.get('refresh_token')),
-                    estado=status,esperando=self.busy)
+                    estado=status,esperando=self.busy,autorizado=values.get('autorizado') if values.get('refresh_token') else None)
     def token(self):
         with self.lock:
             values=self.store.read()
@@ -176,6 +176,25 @@ class GoogleSession:
             values.update(access_token=result['access_token'],expires=time.time()+int(result.get('expires_in',3600)))
             self.store.write(values)
             return values['access_token']
+    def check(self):
+        """Renueva el acceso ahora (sin usar el guardado) para saber si la autorización de Google sigue vigente.
+
+        Devuelve 'ok', 'vencida' (Google rechazó la renovación: hay que volver a autorizar),
+        'sin_conectar' o 'sin_red'. Con la app de Google «En prueba», Google la vence a los 7 días.
+        """
+        with self.lock:
+            values=self.store.read()
+            if not values.get('refresh_token'):return 'sin_conectar'
+            try:
+                result=form_post('https://oauth2.googleapis.com/token',dict(grant_type='refresh_token',
+                    client_id=values['client_id'],client_secret=values['client_secret'],refresh_token=values['refresh_token']))
+            except CloudError as error:
+                return 'vencida' if error.status in (400,401) else 'sin_red'
+            except ValueError:
+                return 'sin_red'
+            values.update(access_token=result['access_token'],expires=time.time()+int(result.get('expires_in',3600)))
+            self.store.write(values)
+            return 'ok'
     def disconnect(self):
         with self.lock:
             old=self.store.read()
@@ -220,7 +239,7 @@ class GoogleSession:
                 if not result.get('refresh_token'):
                     raise ValueError('Google no devolvió acceso duradero. Volvé a autorizar la cuenta.')
                 values.update(access_token=result['access_token'],refresh_token=result['refresh_token'],
-                              expires=time.time()+int(result.get('expires_in',3600)))
+                              expires=time.time()+int(result.get('expires_in',3600)),autorizado=time.time())
                 with self.lock:self.store.write(values)
                 self.status='Cuenta conectada'
         except Exception as error:

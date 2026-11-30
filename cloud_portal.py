@@ -32,6 +32,17 @@ SITE_FILES=('index.html','portal.js','portal.css','privacidad.html')   # privaci
 PUBLIC_FIELDS=('producerName','contactEmail','color')   # datos del productor que se muestran en las páginas públicas
 
 
+def site_online(site):
+    """Consulta la portada pública del portal: 'activo', 'version_vieja' (sin la portada de 0.3.7) o 'sin_respuesta'."""
+    import urllib.request
+    try:
+        with urllib.request.urlopen(urllib.request.Request('https://'+site+'.web.app/',headers={'Cache-Control':'no-cache'}),timeout=8) as response:
+            body=response.read(200000)
+    except Exception:
+        return 'sin_respuesta'
+    return 'activo' if b'id="home"' in body else 'version_vieja'
+
+
 def site_hash(config=None):
     """Huella de la web del artista, sus reglas y los datos públicos del productor.
 
@@ -125,6 +136,8 @@ def public_config(data):
     config['contactEmail']=config['contactEmail'].lower()
     if config['contactEmail'] and not re.fullmatch(r'[^@\s<>"]{1,64}@[^@\s<>"]{1,180}\.[a-z]{2,24}',config['contactEmail']):
         raise ValueError('El correo de contacto para tus artistas no es válido.')
+    # La app de Google del productor ya está publicada («En producción»): su autorización no vence a los 7 días.
+    config['oauthProduccion']=data.get('oauthProduccion') in (True,'on','true','1')
     config['color']=config['color'] or '#55d6be'
     if not re.fullmatch(r'#[a-fA-F0-9]{6}',config['color']):raise ValueError('Color inválido.')
     return config
@@ -152,7 +165,7 @@ class Publisher:
         self.google('https://firestore.googleapis.com/v1/projects/'+self.config['projectId']+'/databases/(default)')
         releases=self.google('https://firebasehosting.googleapis.com/v1beta1/sites/'+self.config['siteId']+'/releases?pageSize=1')[2]
         if not releases.get('releases'):
-            raise ValueError('Primero instalá la web con Conectar portal web → Instalar portal.')
+            raise ValueError('Primero instalá la web en Portal del artista → Instalar / actualizar portal.')
     def install(self,progress):
         result=self.deploy_site(progress,check_services=True)
         return dict(url=result,mensaje='Portal instalado y al día. Si todavía no lo hiciste, creá la clave de reproducción (paso 5) y publicá una playlist.')
@@ -495,6 +508,16 @@ def register_cloud_portal(app,connect,data_folder):
         url='https://'+saved['siteId']+'.web.app' if saved.get('siteId') else ''
         portal=dict(url=url,instalado=bool(saved.get('siteHash')),actualizado=saved.get('siteHash')==site_hash(saved))
         return jsonify(config={k:v for k,v in saved.items() if k!='siteHash'},portal=portal,google=session().configured(),ocupado=active.locked())
+    @app.get('/api/portal/verificar')
+    def cloud_verify():
+        """Estado real para Inicio: la conexión con Google (renovándola) y si la página del portal responde."""
+        with connect() as db:row=db.execute('SELECT datos FROM portal_config WHERE id=1').fetchone()
+        saved=json.loads(row['datos']) if row else {}
+        google=session().check() if saved.get('projectId') else 'sin_conectar'
+        site='sin_instalar'
+        if saved.get('siteId') and saved.get('siteHash'):site=site_online(saved['siteId'])
+        return jsonify(google=google,sitio=site,autorizado=session().configured().get('autorizado'),
+                       produccion=bool(saved.get('oauthProduccion')),actualizado=saved.get('siteHash')==site_hash(saved) if saved.get('siteHash') else False)
     @app.post('/api/portal/config')
     def cloud_configure():
         if active.locked():raise ValueError('Esperá a que termine la publicación antes de cambiar de proyecto.')

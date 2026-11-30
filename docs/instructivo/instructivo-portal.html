@@ -56,6 +56,16 @@
 <p class="caption">Circuito del portal: los momentos 4 y 5 se repiten en cada ronda de mezclas; el enlace del artista no cambia.</p>
 <p>Se configura <b>una sola vez</b> (pasos 1 a 7, cerca de una hora), siempre hacia adelante: ningún paso te manda a uno anterior. Cada paso termina con una <b>comprobación</b>: si no ves lo que dice, no sigas; buscá el mensaje en «Problemas frecuentes».</p>
 
+<h2>Qué vence y qué no</h2>
+<p>Todo es gratis, pero hay tres cosas distintas, y cada una vence (o no) por su cuenta. Conviene tenerlo claro antes de empezar:</p>
+<table>
+  <tr><th>Qué</th><th>¿Vence?</th><th>Qué pasa y qué hacés</th></tr>
+  <tr><td><b>La página del portal</b> (<code>https://&lt;tu-sitio&gt;.web.app</code>)</td><td><b>No.</b></td><td>Queda en línea, gratis, mientras exista tu proyecto de Firebase. No se «cae» sola.</td></tr>
+  <tr><td><b>La conexión de AudioTaller con tu Google</b></td><td><b>Cada 7 días</b>, mientras tu app de Google esté «En prueba».</td><td>Es una regla de Google para las apps en prueba, no un pago pendiente. Cuando vence, los artistas <b>siguen escuchando</b> lo ya publicado, pero vos no podés publicar ni traer devoluciones. Se renueva en un minuto con <b>Reconectar Google</b> en el Inicio de AudioTaller. Si publicás la app de Google (Paso 8), deja de vencer.</td></tr>
+  <tr><td><b>Cada playlist publicada</b></td><td><b>Sí</b>, a los días que elegís al publicarla (7, 15, 30…).</td><td>Pasado ese plazo el artista ya no la ve. Para extenderla, volvé a publicarla con la contraseña vacía: se reactiva con el mismo enlace.</td></tr>
+</table>
+<div class="note">El <b>Inicio</b> de AudioTaller tiene un recuadro <b>Portal del artista</b> con el estado de las tres cosas: si la página está en línea, si Google está conectado (y cuándo vence) y qué playlists siguen disponibles. Cuando algo necesita atención, el mismo recuadro trae el botón para resolverlo: <b>Reconectar Google</b> o <b>Actualizar portal</b>.</div>
+
 <h2>Antes de empezar</h2>
 <p>Necesitás una cuenta de Google (la de Gmail sirve), <b>AudioTaller 0.3.7 o posterior</b> instalado y una hora tranquila. No se paga nada: se usa el plan gratuito de Firebase (Spark) y los audios van a tu Google Drive. Nunca te va a pedir tarjeta; si alguna pantalla la pide, cancelá y volvé atrás.</p>
 <p>En AudioTaller, todo lo del portal está en <b>Portal del artista</b>. Lo encontrás en tres lugares: en la barra lateral, debajo de <b>Playlist</b>; en la pantalla <b>Playlist</b>, en el recuadro «Tu Portal del artista» (botón <b>Configurar portal</b>); y en <b>Configuración</b>, en la tarjeta <b>Portal del artista</b>, que además te dice en qué estado está. No hace falta tener ninguna playlist para abrirlo.</p>
@@ -151,6 +161,16 @@
   <li>En AudioTaller, <b>Portal del artista → 5. Clave de reproducción</b>: pegala y tocá <b>Guardar configuración</b>.</li>
 </ol>
 <div class="note"><b>Comprobá:</b> la clave tiene las dos restricciones (tu sitio y Google Drive API) y quedó guardada en AudioTaller.</div>
+<h3>Resumen: qué dato va en cada campo de AudioTaller</h3>
+<p>Hay <b>dos claves distintas</b> que empiezan con <code>AIza…</code>. Son públicas (no son contraseñas), pero no se intercambian:</p>
+<table>
+  <tr><th>Campo en Portal del artista</th><th>Qué pegás</th><th>Dónde se genera</th></tr>
+  <tr><td>1 · ID del proyecto</td><td>El ID (por ejemplo <code>audiotaller-tuestudio-3f2a1</code>), no el nombre visible</td><td>Firebase → ⚙ Configuración del proyecto (Paso 1)</td></tr>
+  <tr><td>1 · Clave web pública de Firebase (apiKey)</td><td>La <code>apiKey</code> de <code>firebaseConfig</code></td><td>Firebase → Tus apps → app Web (Paso 1)</td></tr>
+  <tr><td>2 · Nombre, correo de contacto y color</td><td>Los datos de tu estudio que ven los artistas</td><td>Los elegís vos</td></tr>
+  <tr><td>3 · Recuadro del cliente OAuth</td><td>El archivo <code>.json</code> (se arrastra; no se abre ni se copia su contenido)</td><td>Google Auth Platform → Clientes (Paso 4)</td></tr>
+  <tr><td>5 · Clave pública para reproducción desde Drive</td><td>La clave <code>Portal reproducción</code></td><td>Google Cloud → Credenciales (Paso 6)</td></tr>
+</table>
 
 <h2>Paso 7 · Publicar una playlist de prueba y probarla como artista</h2>
 <p>Antes de mandarle algo a un artista, probalo vos con un audio corto propio.</p>
@@ -172,7 +192,7 @@
   <li>En <b>Dominios de la app</b>: <b>Página principal</b> <code>https://&lt;tu-sitio&gt;.web.app</code> y <b>Política de privacidad</b> <code>https://&lt;tu-sitio&gt;.web.app/privacidad.html</code>. Condiciones del servicio: vacío.</li>
   <li>En <b>Dominios autorizados</b> tocá <b>+ Agregar dominio</b> y escribí <code>&lt;tu-sitio&gt;.web.app</code> (sin <code>https://</code>). En <b>Información de contacto del desarrollador</b> poné tu correo y tocá <b>Guardar</b>.</li>
   <li>Andá a <b>Público</b> y tocá <b>Publicar app → Confirmar</b>.</li>
-  <li>En AudioTaller, <b>Portal del artista → Autorizar Google</b> una vez más.</li>
+  <li>En AudioTaller, en <b>Portal del artista → 3</b>, tildá <b>Mi app de Google ya está publicada</b>, tocá <b>Autorizar Google</b> una vez más y <b>Guardar configuración</b>. Así el Inicio deja de avisarte el vencimiento semanal.</li>
 </ol>
 <div class="note"><b>Comprobá:</b> en Público el estado dice «En producción». Google puede seguir mostrando «Google no verificó esta app» al autorizar: es normal para una app que usás solo vos. Si Google pide una verificación o algo que no podés completar, volvé a dejarla <b>En prueba</b>: todo funciona igual, solo hay que autorizar cada semana.</div>
 
@@ -189,7 +209,9 @@
 
 <h2>Mantenimiento</h2>
 <ul>
-  <li><b>Después de actualizar AudioTaller</b>, o si cambiás el nombre o el correo de contacto: <b>Configuración → Portal del artista → Actualizar portal</b>. No hace falta tener ni publicar una playlist (al publicar también se actualiza sola).</li>
+  <li><b>Mirá el Inicio:</b> el recuadro <b>Portal del artista</b> te dice si la página está en línea, si Google está conectado y cuándo vence, y qué playlists siguen disponibles. Si algo necesita atención, el botón para resolverlo está ahí mismo.</li>
+  <li><b>Cada 7 días, con la app de Google «En prueba»:</b> tocá <b>Reconectar Google</b> en el Inicio. Se abre el navegador, elegís tu cuenta y aceptás. No hace falta reinstalar nada.</li>
+  <li><b>Después de actualizar AudioTaller</b>, o si cambiás el nombre o el correo de contacto: <b>Actualizar portal</b> (en el Inicio o en Configuración → Portal del artista). No hace falta tener ni publicar una playlist (al publicar también se actualiza sola).</li>
   <li><b>Formulario de datos del artista:</b> en <b>Artistas → Editar ficha → Enviar un formulario al artista</b>. Usa el mismo portal; arriba del botón te dice si el portal está listo.</li>
 </ul>
 
@@ -202,7 +224,7 @@
   <tr><td>Google: «Se requieren un nombre de app, un correo electrónico de asistencia, una URL de página principal y una URL de política de privacidad…»</td><td>Faltan datos de la marca</td><td>Completá el Paso 8, puntos 1 a 3. Hasta entonces, la app en prueba funciona igual</td></tr>
   <tr><td>«Esa contraseña no es la que ya tiene el artista»</td><td>Escribiste una contraseña al actualizar</td><td>Dejá el campo vacío y volvé a publicar</td></tr>
   <tr><td>«La API de … no está habilitada»</td><td>Falta una API del Paso 3</td><td>Habilitá la que nombra, esperá 2 min y reintentá</td></tr>
-  <tr><td>«La conexión con Google venció»</td><td>Pasó una semana con la app «En prueba», o cambiaste la contraseña de Google</td><td>Portal del artista → Autorizar Google. Para que no se repita, hacé el Paso 8</td></tr>
+  <tr><td>«La conexión con Google venció»</td><td>Pasó una semana con la app «En prueba», o cambiaste la contraseña de Google</td><td><b>Reconectar Google</b> en el Inicio (o Portal del artista → Autorizar Google). Los artistas siguen escuchando mientras tanto. Para que no se repita, hacé el Paso 8</td></tr>
   <tr><td>«access_denied» al autorizar</td><td>Tu Gmail no está en Usuarios de prueba</td><td>Paso 4, punto 3. Agregá <b>tu</b> correo, no el del artista</td></tr>
   <tr><td>«… no dio permiso» (HTTP 403) al instalar o publicar</td><td>La cuenta conectada no es la dueña del proyecto, no aceptaste los dos permisos o falta una API</td><td>Revisá el Paso 3; después Desconectar en esta PC y volver a autorizar con la cuenta del proyecto</td></tr>
   <tr><td>«Tu Google Drive no tiene espacio»</td><td>Drive lleno</td><td>Liberá espacio o usá audios más livianos</td></tr>
@@ -214,8 +236,13 @@
 <p>Si un error no está acá, el detalle queda en <code>inicio.log</code>, dentro de la carpeta de datos de AudioTaller (en Windows, <code>%LOCALAPPDATA%\AudioTaller</code>).</p>
 
 <h2>Asistencia con IA</h2>
-<p>Si preferís que una IA te acompañe (Claude, ChatGPT, Gemini u otra), copiá este texto en un chat nuevo. Te guía pantalla por pantalla, te pide que le cuentes o le muestres qué ves, y te ayuda con cualquier error. Funciona mejor si podés mandarle capturas de pantalla. También lo copiás desde AudioTaller, en el instructivo del portal.</p>
+<p>Hay dos prompts. Los dos se copian también desde AudioTaller: <b>Playlist → Instructivo del portal</b>.</p>
+<h3>Prompt de guía paso a paso</h3>
+<p>Para que una IA (Claude, ChatGPT, Gemini u otra) te acompañe en un chat: te dice qué tocar en cada pantalla, vos lo hacés, le contás o le mostrás qué ves y te ayuda con cualquier error. Funciona mejor si podés mandarle capturas de pantalla (tapando claves y correos).</p>
 <pre>{{PROMPT}}</pre>
+<h3>Prompt para IA automática (modo agente)</h3>
+<p>Para una IA que puede usar tu navegador y AudioTaller por su cuenta (por ejemplo, Claude con uso de la computadora u otro asistente en modo agente). Hace toda la configuración y frena para que vos hagas solo lo personal: iniciar sesión, la verificación en dos pasos, aceptar términos y los permisos de Google. Termina cuando AudioTaller muestra en verde «El portal está instalado y al día». Revisá lo que hace mientras trabaja.</p>
+<pre>{{PROMPT_AUTO}}</pre>
 <p class="caption">Para cambios en el programa (no en la configuración), los colaboradores tienen su propia guía en el repositorio: <code>docs/PROMPT_PARA_IA.md</code>.</p>
 
 </body>

@@ -73,7 +73,7 @@ function updatesCardHtml() {
         <label class="chk"><input type="checkbox" ${i.auto === false ? '' : 'checked'} onchange="updSetAuto(this.checked).catch(report)"> Buscar solo y avisarme</label>
         <button class="mk-btn" onclick="openManual().catch(report)">Manual de uso</button>
         <button class="mk-btn" onclick="reportProblem().catch(report)">Reportar un problema</button></div>
-      <p class="muted upd-credits">Desarrollado por Bravo, Nahuel · Paganini, Silvio · Ramírez, Pedro A. · Rearte, Hernán · Velasco, Zharelly.</p></section>`;
+      <p class="muted upd-credits">Desarrollado por Bravo, Nahuel · Paganini, Silvio · Ramírez, Pedro A. · Rearte, Hernán · Velasco, Zharelly. Contacto de desarrollo: pedroagustinramirezz@gmail.com · noahbprod.contacto@gmail.com</p></section>`;
 }
 function updRepaintCard() {
     const card = $('updCard'); if (!card) return;
@@ -87,7 +87,7 @@ async function reportProblem() {
     const text = ['Contanos qué pasó (qué estabas haciendo, qué esperabas y qué pasó):', '', '', 'Si podés, adjuntá una captura de pantalla.', '',
         '— Datos técnicos —', `Versión: ${d.version}`, `Sistema: ${d.sistema}`, `Pantalla: ${document.body.dataset.page || ''}`].join('\n');
     const link = document.createElement('a');
-    link.href = `mailto:${d.correo}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text)}`;
+    link.href = `mailto:${d.correo}?${d.copia ? 'cc=' + encodeURIComponent(d.copia) + '&' : ''}subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text)}`;
     document.body.appendChild(link); link.click(); link.remove();
     notify(`Se abrió tu correo para escribir a ${d.correo}. Si no se abrió, escribí a esa dirección.`);
 }

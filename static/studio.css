@@ -1461,3 +1461,23 @@ body.pl-folded .sidebar .pl-sub{display:none!important}
 .ml-axes{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:6px;align-items:end}
 .ml-axes input{width:100%}
 .upd-credits{grid-column:1/-1;margin:2px 0 0;font-size:12px}
+
+/* Inicio · indicador del Portal del artista */
+.home-portal{margin:0 0 18px;padding:16px 18px}
+.home-portal .hp-head{display:flex;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.home-portal .hp-head>div:nth-child(2){flex:1;min-width:220px}
+.home-portal h2{margin:0;font-size:17px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.home-portal .hp-head p{margin:4px 0 0}
+.home-portal .hp-head p:empty{display:none}
+.home-portal .hp-state{font-size:12px;font-weight:600;padding:2px 9px;border-radius:999px;border:1px solid currentColor;opacity:.9}
+.home-portal.hp-ok .hp-state{color:#5ED17E}.home-portal.hp-warn .hp-state{color:#FFB547}.home-portal.hp-bad .hp-state{color:var(--at-danger)}
+.home-portal .hp-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.hp-dot{display:inline-block;width:10px;height:10px;border-radius:50%;flex:none;margin-top:6px;background:var(--at-text3)}
+.hp-dot.ok{background:#5ED17E}.hp-dot.warn{background:#FFB547}.hp-dot.bad{background:var(--at-danger)}
+.hp-dot.wait{animation:hpPulse 1.2s ease-in-out infinite}
+@keyframes hpPulse{50%{opacity:.35}}
+.hp-rows{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:8px}
+.hp-rows li{display:grid;grid-template-columns:auto minmax(150px,auto) 1fr;gap:4px 10px;align-items:baseline;font-size:13px}
+.hp-rows li .hp-dot{width:8px;height:8px;margin:0;align-self:start;margin-top:5px}
+.hp-rows li span{color:var(--at-text2)}
+@media(max-width:700px){.hp-rows li{grid-template-columns:auto 1fr}.hp-rows li span{grid-column:2}}
