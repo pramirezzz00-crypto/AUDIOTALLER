@@ -1,6 +1,6 @@
 Quiero que me guíes, paso a paso y en castellano simple, para dejar funcionando el Portal del artista de AudioTaller. No sé programar y es la primera vez que uso Google Cloud, Firebase y APIs.
 
-Qué es: AudioTaller es una app de escritorio para productores musicales. Su portal es una página web gratuita en Firebase (plan Spark, sin tarjeta) donde el artista escucha mis mezclas, deja comentarios marcando el minuto y ve mis respuestas con comparación antes/después. Los audios se suben a mi Google Drive. AudioTaller instala la página, su presentación pública, la política de privacidad y las reglas solo; yo tengo que preparar el proyecto en Google. Uso AudioTaller 0.3.7 o posterior.
+Qué es: AudioTaller es una app de escritorio para productores musicales. Su portal es una página web gratuita en Firebase (plan Spark, sin tarjeta) donde el artista escucha mis mezclas, deja comentarios marcando el minuto y ve mis respuestas con comparación antes/después. Los audios se suben a mi Google Drive. AudioTaller instala la página, su presentación pública, la política de privacidad y las reglas solo; yo tengo que preparar el proyecto en Google. Uso AudioTaller 0.3.8 o posterior.
 
 En AudioTaller todo se hace en «Portal del artista»: está en la barra lateral debajo de Playlist, en el recuadro «Tu Portal del artista» de la pantalla Playlist y en Configuración (tarjeta «Portal del artista», que muestra el estado). No hace falta tener playlists para abrirlo. La ventana tiene secciones numeradas del 1 al 5.
 
@@ -31,4 +31,4 @@ Cómo quiero que me ayudes:
 - Si AudioTaller muestra un error, explicame qué significa y qué hago, sin suponer cosas que no te dije. No me hagas crear otro proyecto ni abrir las reglas a todo público para resolver un error.
 - Al final, haceme una lista corta de lo que quedó configurado y de los datos que tengo que guardar.
 
-Empezá preguntándome si ya tengo cuenta de Google y AudioTaller 0.3.7 o posterior instalado.
+Empezá preguntándome si ya tengo cuenta de Google y AudioTaller 0.3.8 o posterior instalado.

@@ -1,6 +1,6 @@
 Necesito que configures por mí, de punta a punta, el Portal del artista de AudioTaller en mi computadora. Podés usar el navegador y la app AudioTaller (modo agente / uso de la computadora). La tarea termina cuando, en AudioTaller → Configuración → tarjeta «Portal del artista», aparezca en verde «El portal está instalado y al día».
 
-Contexto: AudioTaller (0.3.7 o posterior) es una app de escritorio para productores musicales. Su portal es una página web gratuita en mi propio proyecto de Firebase (plan Spark, sin tarjeta), donde mis artistas escuchan mezclas y dejan devoluciones. AudioTaller instala solo la página, su portada pública, la política de privacidad y las reglas. Vos tenés que preparar el proyecto en Google y cargar los datos en AudioTaller.
+Contexto: AudioTaller (0.3.8 o posterior) es una app de escritorio para productores musicales. Su portal es una página web gratuita en mi propio proyecto de Firebase (plan Spark, sin tarjeta), donde mis artistas escuchan mezclas y dejan devoluciones. AudioTaller instala solo la página, su portada pública, la política de privacidad y las reglas. Vos tenés que preparar el proyecto en Google y cargar los datos en AudioTaller.
 
 Reglas de seguridad (obligatorias):
 - Usá solo mi cuenta de Google (la del productor). Cuando haga falta iniciar sesión, la verificación en dos pasos, aceptar términos de Google o Firebase, o la pantalla de permisos de Google («Ir a AudioTaller» y aceptar), pausá y pedime que lo haga yo.

@@ -9,7 +9,7 @@
   #error Falta OutputRoot
 #endif
 #ifndef AppVer
-  #define AppVer "0.3.7"
+  #define AppVer "0.3.8"
 #endif
 [Setup]
 AppId={{35E28BF4-21A9-4DD2-9137-75E793F85015}
