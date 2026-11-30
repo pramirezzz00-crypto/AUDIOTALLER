@@ -25,7 +25,7 @@ from redesign import doc_put
 ASSETS=Path(__file__).parent/'artist_web'
 
 
-SITE_FILES=('index.html','portal.js','portal.css')
+SITE_FILES=('index.html','portal.js','portal.css','privacidad.html')   # privacidad: la pide Google para publicar la app OAuth
 
 
 def site_hash():

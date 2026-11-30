@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>AudioTaller · Instructivo del Portal del artista</title>
+<style>
+  @page { size: A4; margin: 16mm 15mm 18mm 15mm; }
+  :root { --ink: #1F1F24; --muted: #6B6B75; --line: #E3E3E8; --soft: #F4F4F6; --accent: #0E8C79; --warn: #A35F00; }
+  * { box-sizing: border-box; }
+  body { font: 10.5pt/1.55 "Segoe UI", "Helvetica Neue", Arial, sans-serif; color: var(--ink); margin: 0; }
+  h1 { font: 600 24pt/1.15 Georgia, "Times New Roman", serif; margin: 0 0 3mm; }
+  h2 { font: 400 17pt/1.2 Georgia, "Times New Roman", serif; margin: 8mm 0 2.5mm; page-break-after: avoid; }
+  h3 { font-size: 11pt; margin: 4mm 0 1.5mm; page-break-after: avoid; }
+  p { margin: 0 0 2.5mm; }
+  ol, ul { margin: 0 0 3mm; padding-left: 6mm; }
+  li { margin: 0 0 1.4mm; }
+  code { font: 9pt Consolas, "SF Mono", monospace; background: var(--soft); border: 1px solid var(--line); padding: 0 1mm; border-radius: 1mm; }
+  .meta { display: inline-block; background: var(--soft); color: var(--muted); font-size: 9pt; padding: .5mm 2mm; border-radius: 1mm; margin-bottom: 4mm; }
+  .note { background: #EAF7F4; border-left: 1mm solid var(--accent); padding: 2.5mm 3.5mm; margin: 3mm 0 4mm; border-radius: 0 1.5mm 1.5mm 0; page-break-inside: avoid; }
+  .warn { background: #FFF4E2; border-left-color: #E39A2D; }
+  table { border-collapse: collapse; width: 100%; margin: 2mm 0 4mm; font-size: 9.5pt; page-break-inside: avoid; }
+  th, td { border-bottom: 1px solid var(--line); padding: 1.6mm 2mm; text-align: left; vertical-align: top; }
+  th { background: var(--soft); font-weight: 600; color: var(--muted); }
+  .flow { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4mm; margin: 4mm 0 2mm; }
+  .flow div { border: 1px solid var(--line); border-radius: 2mm; padding: 2mm 3mm; text-align: center; font-size: 9pt; }
+  .flow b { display: block; font-size: 10pt; }
+  .flow .hl { border-color: #5AA7FF; background: #EEF5FF; }
+  .caption { color: var(--muted); font-size: 8.5pt; margin-bottom: 4mm; }
+  pre { white-space: pre-wrap; font: 8.8pt/1.45 Consolas, "SF Mono", monospace; background: var(--soft); border: 1px solid var(--line); border-radius: 2mm; padding: 3mm 4mm; }
+  .new { color: var(--accent); font-weight: 600; }
+</style>
+</head>
+<body>
+
+<h1>AudioTaller · Instructivo del Portal del artista</h1>
+<span class="meta">29 de noviembre de 2026 · Pedro Ramírez</span>
+
+<h2>Cómo funciona el portal</h2>
+<p>El portal es una página web propia, gratuita, donde el artista escucha tus mezclas, deja comentarios marcando el minuto exacto y ve tus respuestas. Todo se maneja desde AudioTaller: vos no tocás código ni la página.</p>
+<p>El circuito completo tiene cinco momentos:</p>
+<ol>
+  <li><b>Publicás</b> una playlist desde AudioTaller. Los audios se suben a tu Google Drive y la playlist queda en tu portal.</li>
+  <li><b>Compartís</b> el enlace y la contraseña por WhatsApp. El artista entra desde el celular o la compu.</li>
+  <li><b>El artista escucha y comenta.</b> Pausa donde quiere opinar y su comentario queda anclado a ese minuto, o como comentario general.</li>
+  <li><b>Respondés y corregís.</b> En Devoluciones ves cada comentario con su minuto, contestás, marcás el estado y cargás la versión corregida.</li>
+  <li><b>El artista ve tu respuesta.</b> Al entrar le aparece un aviso de respuestas nuevas y puede escuchar el antes y el después con el botón A/B.</li>
+</ol>
+<div class="flow">
+  <div><b>1 · Publicás</b>los audios van a tu Drive</div>
+  <div><b>2 · Compartís</b>enlace y clave por WhatsApp</div>
+  <div><b>3 · El artista comenta</b>marca el minuto exacto</div>
+  <div class="hl"><b>5 · Ve tu respuesta</b>aviso + antes/después A/B</div>
+  <div><b>4 · Respondés y corregís</b>y tocás Enviar respuestas</div>
+  <div style="border:0"></div>
+</div>
+<p class="caption">Circuito del portal: los momentos 4 y 5 se repiten en cada ronda de mezclas; el enlace del artista no cambia.</p>
+<p>Se configura <b>una sola vez</b> (pasos 1 a 7, cerca de una hora). Después, publicar y responder lleva un par de clics.</p>
+
+<h2>Antes de empezar</h2>
+<p>Necesitás una cuenta de Google (la de Gmail sirve), AudioTaller 0.3.5 o posterior instalado y una hora tranquila. No se paga nada: se usa el plan gratuito de Firebase (Spark) y los audios van a tu Google Drive. Nunca te va a pedir tarjeta; si alguna pantalla la pide, cancelá y volvé atrás.</p>
+<p>Palabras que vas a ver:</p>
+<table>
+  <tr><th>Palabra</th><th>Qué es, en simple</th></tr>
+  <tr><td>Proyecto</td><td>Tu «espacio» en Google donde vive el portal. Se crea una vez.</td></tr>
+  <tr><td>Firebase</td><td>El servicio gratuito de Google que aloja la página del portal y guarda playlists y comentarios.</td></tr>
+  <tr><td>Google Cloud</td><td>El panel de configuración avanzada del mismo proyecto. Ahí se habilitan permisos.</td></tr>
+  <tr><td>API</td><td>Un permiso para que AudioTaller use un servicio de Google (Drive, Firebase). Se habilita con un botón.</td></tr>
+  <tr><td>Clave web</td><td>Un código público que identifica tu portal. No es una contraseña: se puede ver en la página.</td></tr>
+  <tr><td>Cliente OAuth</td><td>Un archivo que permite que AudioTaller se conecte a tu Google con tu permiso. Se descarga una vez.</td></tr>
+</table>
+<p><b>Consejo:</b> hacé todo con la misma cuenta de Google, y anotá en un papel el ID del proyecto apenas lo veas.</p>
+
+<h2>Paso 1 · Crear el proyecto en Firebase</h2>
+<p>Al terminar este paso vas a tener el ID del proyecto y la clave web.</p>
+<ol>
+  <li>Entrá a <b>console.firebase.google.com</b> con tu cuenta de Google.</li>
+  <li>Tocá <b>Crear un proyecto</b> (o «Agregar proyecto»). Ponele un nombre, por ejemplo <code>audiotaller-tuestudio</code>.</li>
+  <li>Si pregunta por Google Analytics, podés desactivarlo: el portal no lo usa. Tocá <b>Crear proyecto</b> y esperá.</li>
+  <li>Ya dentro del proyecto, tocá el engranaje ⚙ → <b>Configuración del proyecto</b>. En <b>ID del proyecto</b> está el dato que necesitás (por ejemplo <code>audiotaller-tuestudio-3f2a1</code>). Anotalo.</li>
+  <li>En esa misma página, abajo, en <b>Tus apps</b>, tocá el ícono <b>&lt;/&gt;</b> (Web). Ponele un apodo (por ejemplo <code>portal</code>) y tocá <b>Registrar app</b>. No hace falta tildar Hosting ahí: AudioTaller lo instala solo.</li>
+  <li>Aparece un bloque de código con <code>firebaseConfig</code>. Copiá el valor que dice <code>apiKey</code> (empieza con <code>AIza…</code>): esa es tu clave web. Lo demás no hace falta.</li>
+</ol>
+<p>Si el proyecto pide elegir plan, quedate en Spark (gratis).</p>
+
+<h2>Paso 2 · Activar el acceso del artista y la base de datos</h2>
+<p>Sin esto el artista no puede entrar ni dejar comentarios.</p>
+<h3>Acceso con correo y contraseña</h3>
+<ol>
+  <li>En el menú de la izquierda de Firebase: <b>Seguridad → Authentication</b> (en algunas versiones está en Compilación). Tocá <b>Comenzar</b>.</li>
+  <li>En la pestaña <b>Método de acceso</b>, elegí <b>Correo electrónico/contraseña</b>, activá el primer interruptor y tocá <b>Guardar</b>. El segundo («vínculo por correo») dejalo apagado.</li>
+</ol>
+<h3>Base de datos Firestore</h3>
+<ol>
+  <li>En el menú: <b>Bases de datos y almacenamiento → Firestore</b>, y tocá <b>Crear base de datos</b>.</li>
+  <li>Si pregunta la edición, elegí <b>Standard</b>. Dejá el ID como viene: <code>(default)</code>.</li>
+  <li>Ubicación: elegí una cercana, por ejemplo <code>southamerica-east1</code> (São Paulo). No se puede cambiar después, pero cualquiera funciona.</li>
+  <li>Modo de inicio: <b>Modo de producción</b>. No te preocupes por las reglas: AudioTaller instala las suyas, que solo dejan leer a cada artista su propia playlist.</li>
+  <li>Tocá <b>Crear</b>.</li>
+</ol>
+<div class="note warn">No actives Storage ni Functions: el portal no los usa y pueden pedir el plan pago.</div>
+
+<h2>Paso 3 · Habilitar los permisos (APIs) en Google Cloud</h2>
+<p>Google Cloud es el panel avanzado del mismo proyecto. Habilitar una API es tocar un botón; es gratis.</p>
+<ol>
+  <li>Entrá a <b>console.cloud.google.com</b> con la misma cuenta.</li>
+  <li>Arriba a la izquierda, en el selector de proyecto, elegí el que creaste en el Paso 1 (mismo nombre e ID).</li>
+  <li>Andá a <b>APIs y servicios → Biblioteca</b>. Buscá cada una de estas, abrila y tocá <b>Habilitar</b> (si dice «Administrar», ya está habilitada):</li>
+</ol>
+<table>
+  <tr><th>API a habilitar</th><th>Para qué la usa AudioTaller</th></tr>
+  <tr><td>Google Drive API</td><td>Subir los audios a tu Drive y reproducirlos en el portal</td></tr>
+  <tr><td>Firebase Hosting API</td><td>Publicar y actualizar la página del portal</td></tr>
+  <tr><td>Firebase Rules API</td><td>Instalar las reglas que protegen cada playlist</td></tr>
+  <tr><td>Cloud Firestore API</td><td>Guardar playlists, comentarios y respuestas</td></tr>
+  <tr><td>Identity Toolkit API</td><td>Crear el acceso del artista (correo y contraseña)</td></tr>
+</table>
+<p>Después de habilitar, esperá un par de minutos antes de seguir: Google tarda en activarlas. Si más adelante AudioTaller dice «La API de … no está habilitada», volvé a esta lista.</p>
+
+<h2>Paso 4 · Permitir que AudioTaller se conecte a tu Google</h2>
+<p>Acá se crea el <b>cliente OAuth</b>: un archivo que AudioTaller usa para pedirte permiso. En Google Cloud este menú se llama <b>Google Auth Platform</b> (antes, «Pantalla de consentimiento de OAuth»).</p>
+<ol>
+  <li>En Google Cloud, con tu proyecto elegido, andá a <b>APIs y servicios → Google Auth Platform</b> (o buscá «Google Auth Platform» arriba). Si dice que no está configurado, tocá <b>Comenzar</b>.</li>
+  <li><b>Información de la app:</b> nombre <code>AudioTaller</code> y tu correo como correo de asistencia.</li>
+  <li><b>Público:</b> elegí <b>Externo</b>. Poné tu correo de contacto y aceptá.</li>
+  <li>Andá a <b>Clientes → Crear cliente</b>. Tipo de aplicación: <b>App de escritorio</b>. Nombre: <code>AudioTaller escritorio</code>. Tocá <b>Crear</b>.</li>
+  <li>En la ventana que aparece tocá <b>Descargar JSON</b> y guardalo en una carpeta tuya. Ese archivo es privado: no lo compartas ni lo subas a internet.</li>
+  <li><span class="new">Por ahora dejá la app «En prueba»:</span> en <b>Público → Usuarios de prueba</b> tocá <b>+ Add users</b>, agregá tu propio Gmail (el mismo con el que vas a conectar AudioTaller) y guardá.</li>
+</ol>
+<div class="note">Todavía no toques <b>Publicar app</b>: Google pide una página principal y una política de privacidad, y esas direcciones aparecen recién cuando AudioTaller instala tu portal en el Paso 6. La app se publica en el Paso 7.</div>
+<p>Al conectar, Google va a mostrar «Google no verificó esta app». Es esperable: la app es tuya y la usás solo vos. Tocá <b>Avanzado → Ir a AudioTaller</b> y aceptá todos los permisos que pide.</p>
+
+<h2>Paso 5 · Clave para reproducir los audios</h2>
+<p>El portal reproduce los audios desde tu Drive con una clave pública propia. Conviene crearla aparte de la clave web para que solo sirva para eso.</p>
+<ol>
+  <li>En Google Cloud: <b>APIs y servicios → Credenciales → Crear credenciales → Clave de API</b>.</li>
+  <li>Tocá la clave nueva para editarla y ponele nombre: <code>Portal reproducción</code>.</li>
+  <li><b>Restricciones de aplicaciones:</b> elegí <b>Sitios web</b> y agregá la dirección de tu portal + <code>/*</code> que AudioTaller muestra en el Paso 6 («Dirección de tu portal»). No inventes el nombre: AudioTaller arma uno único para tu proyecto. Podés completar esta restricción después del Paso 6.</li>
+  <li><b>Restricciones de API:</b> elegí <b>Restringir clave</b> y marcá solo <b>Google Drive API</b>.</li>
+  <li>Tocá <b>Guardar</b> y copiá la clave (empieza con <code>AIza…</code>).</li>
+</ol>
+<p>Si al instalar AudioTaller tuvo que elegir otro nombre de sitio (porque ya lo usaba otro productor), te muestra la dirección nueva: actualizá con ella esta restricción; si no, el artista ve «No se pudo reproducir este audio».</p>
+
+<h2>Paso 6 · Conectar AudioTaller e instalar el portal</h2>
+<p>Acá juntás todo lo anterior. Se hace una vez.</p>
+<ol>
+  <li>En AudioTaller andá a <b>Playlist</b> y tocá <b>Conectar portal web</b>.</li>
+  <li>Abrí <b>Configuración avanzada · preparar el espacio gratuito</b> y completá los campos de la tabla de abajo.</li>
+  <li>Arrastrá el <b>JSON del cliente OAuth</b> (Paso 4) al recuadro que lo pide.</li>
+  <li>Tocá <b>Guardar configuración</b> y volvé a abrir <b>Conectar portal web</b>.</li>
+  <li>Tocá <b>Autorizar Google</b>. Se abre el navegador: entrá con la misma cuenta, tocá <b>Avanzado → Ir a AudioTaller</b> y aceptá todo. Volvé a AudioTaller: tiene que decir «Conectado».</li>
+  <li>Tildá <b>Confirmo que este proyecto es exclusivo de AudioTaller</b> y tocá <b>Instalar / actualizar portal en Firebase</b>. Tarda menos de un minuto y te muestra la dirección <code>https://&lt;tu-sitio&gt;.web.app</code>. Anotala: la usás en el Paso 5 y en el Paso 7.</li>
+</ol>
+<table>
+  <tr><th>Campo en AudioTaller</th><th>Qué va</th><th>De dónde sale</th></tr>
+  <tr><td>ID del proyecto</td><td><code>audiotaller-tuestudio-3f2a1</code></td><td>Paso 1</td></tr>
+  <tr><td>Clave web pública de Firebase</td><td>La <code>apiKey</code> que empieza con <code>AIza…</code></td><td>Paso 1</td></tr>
+  <tr><td>Clave pública para reproducción desde Drive</td><td>La clave <code>Portal reproducción</code></td><td>Paso 5</td></tr>
+  <tr><td>Nombre del sitio</td><td>Dejalo vacío: AudioTaller arma uno único</td><td>—</td></tr>
+  <tr><td>Nombre de tu estudio / productor</td><td>Cómo querés que te vea el artista</td><td>Lo elegís vos</td></tr>
+  <tr><td>Color del portal</td><td>El color de acento</td><td>Lo elegís vos</td></tr>
+</table>
+<p>No hace falta reinstalar cuando actualizás AudioTaller: al publicar, la app detecta si la página del portal cambió y la actualiza sola.</p>
+
+<h2>Paso 7 · Publicar la app de Google para que la conexión no venza</h2>
+<p>Mientras la app de Google está «En prueba», Google vence tu conexión cada semana y tenés que volver a tocar <b>Autorizar Google</b>. Publicarla lo evita. Ahora que tu portal existe, ya tenés las dos direcciones que pide Google.</p>
+<ol>
+  <li>En Google Cloud: <b>Google Auth Platform → Información de la marca</b>.</li>
+  <li>Revisá <b>Nombre de la app</b> (<code>AudioTaller</code>) y <b>Correo electrónico de asistencia</b> (tu Gmail). <b>No subas un logo:</b> si cargás uno, Google exige una verificación que no hace falta.</li>
+  <li>En <b>Dominios de la app</b> completá:
+    <ul>
+      <li><b>Página principal de la aplicación:</b> <code>https://&lt;tu-sitio&gt;.web.app</code></li>
+      <li><b>Vínculo a la política de privacidad:</b> <code>https://&lt;tu-sitio&gt;.web.app/privacidad.html</code> (AudioTaller la instaló junto con el portal)</li>
+      <li><b>Condiciones del servicio:</b> dejalo vacío.</li>
+    </ul></li>
+  <li>En <b>Dominios autorizados</b> tocá <b>+ Agregar dominio</b> y escribí <code>&lt;tu-sitio&gt;.web.app</code> (sin <code>https://</code>).</li>
+  <li>En <b>Información de contacto del desarrollador</b> poné tu correo y tocá <b>Guardar</b>.</li>
+  <li>Andá a <b>Público</b> y tocá <b>Publicar app → Confirmar</b>. El estado pasa a «En producción».</li>
+  <li>Volvé a AudioTaller: <b>Playlist → Conectar portal web → Autorizar Google</b> una vez más. La conexión nueva ya no vence a la semana.</li>
+</ol>
+<div class="note">Si Google muestra «Se requieren un nombre de app, un correo electrónico de asistencia, una URL de página principal y una URL de política de privacidad válidos», falta alguno de los datos de los puntos 2 a 5. Mientras tanto, todo funciona con la app en prueba y tu correo como usuario de prueba (Paso 4, punto 6).</div>
+
+<h2>Paso 8 · Publicar una playlist y compartirla</h2>
+<p>Cada playlist tiene su propio enlace, que se mantiene aunque la actualices.</p>
+<ol>
+  <li>Armá la playlist desde <b>Catálogo</b> o <b>Mis playlists</b> y abrila.</li>
+  <li>Tocá <b>Publicar en el portal</b> (o «Publicar / actualizar»).</li>
+  <li>Completá el correo del artista y una contraseña (o tocá <b>Generar contraseña segura</b>). Elegí cuántos días va a estar disponible. En una banda, cada integrante con correo en la ficha recibe su propio acceso.</li>
+  <li>Tildá que aceptás compartir los audios por enlace de Drive y tocá <b>Publicar / actualizar</b>. Mientras sube, no cierres AudioTaller.</li>
+  <li>Tocá <b>Copiar invitación para WhatsApp</b> y pegala en el chat con el artista: lleva el enlace, el correo y la contraseña.</li>
+</ol>
+<p>Para actualizar la playlist (sumar una mezcla nueva, cambiar el vencimiento): volvé a publicar dejando la contraseña vacía. Se conserva la del artista. Si escribís otra contraseña, AudioTaller la rechaza para no dejar al artista afuera. Si no la recordás, tocá <b>Copiar datos de acceso</b>.</p>
+<div class="note warn">Los audios quedan públicos por enlace en tu Drive: quien tenga ese enlace directo puede escucharlos aunque la playlist venza.</div>
+
+<h2>Paso 9 · Recibir devoluciones, responder y mandar la corrección</h2>
+<p>Este es el uso de todos los días.</p>
+<ol>
+  <li><b>Traer los comentarios.</b> En <b>Playlist → Devoluciones</b> tocá <b>Buscar devoluciones nuevas</b>. Cada una muestra el minuto exacto, la versión que escuchó el artista y su texto.</li>
+  <li><b>Escuchar el momento.</b> «Ir al minuto» arranca 5 s antes; también podés escucharlo en bucle o llevar los minutos al DAW como marcadores.</li>
+  <li><b>Responder.</b> Escribí tu respuesta y elegí el estado: Pendiente, En revisión, Resuelta o Sin cambios (en «Sin cambios» contá por qué).</li>
+  <li><b>Cargar la corrección.</b> Cuando tengas la mezcla nueva, usala como la versión que resuelve ese pedido. Podés marcar que también resuelve otros comentarios.</li>
+  <li><b>Enviar al artista.</b> Tocá <b>Enviar respuestas al artista</b>. AudioTaller sube a Drive la versión corregida si hace falta y actualiza solo las respuestas: no cambia la playlist, el acceso ni el vencimiento.</li>
+</ol>
+<p>Lo que ve el artista al entrar al portal:</p>
+<ul>
+  <li>Un aviso arriba: «Tu estudio respondió 2 devoluciones», con un botón para verlas.</li>
+  <li>Cada comentario con su estado (Pendiente, En revisión, Resuelto, Sin cambios), tu respuesta y la etiqueta «respuesta nueva».</li>
+  <li>En los resueltos, <b>Escuchar antes / después</b>: alterna con A y B entre la versión que comentó y la corregida, en el mismo segundo.</li>
+  <li>Puntos de color sobre la forma de onda, uno por comentario, para ir directo a cada momento.</li>
+</ul>
+<p>Si querés que la mezcla nueva también aparezca en la lista principal, sumala a la playlist y volvé a publicar con la contraseña vacía.</p>
+
+<h2>Problemas frecuentes</h2>
+<p>AudioTaller dice qué servicio falló y en qué paso. Buscá el mensaje en esta tabla:</p>
+<table>
+  <tr><th>Si aparece…</th><th>Qué pasa</th><th>Qué hacer</th></tr>
+  <tr><td>Google: «Se requieren un nombre de app, un correo electrónico de asistencia, una URL de página principal y una URL de política de privacidad…»</td><td>Se intentó publicar la app de Google sin los datos de la marca</td><td>Hacé el Paso 7. Hasta entonces, dejá la app en prueba con tu correo como usuario de prueba</td></tr>
+  <tr><td>«Esa contraseña no es la que ya tiene el artista»</td><td>Escribiste una contraseña al actualizar</td><td>Dejá el campo vacío y volvé a publicar</td></tr>
+  <tr><td>«La API de … no está habilitada»</td><td>Falta una API del Paso 3</td><td>Habilitá la que nombra, esperá 2 min y reintentá</td></tr>
+  <tr><td>«La conexión con Google venció»</td><td>Pasó una semana con la app «En prueba», o cambiaste la contraseña de Google</td><td>Conectar portal web → Autorizar Google. Para que no se repita, hacé el Paso 7</td></tr>
+  <tr><td>«… no dio permiso» (HTTP 403)</td><td>La cuenta conectada no es la dueña del proyecto, o no aceptaste todos los permisos</td><td>Desconectar en esta PC y volver a autorizar con la cuenta del proyecto</td></tr>
+  <tr><td>«Tu Google Drive no tiene espacio»</td><td>Drive lleno</td><td>Liberá espacio o usá audios más livianos</td></tr>
+  <tr><td>«Activá Correo electrónico/contraseña»</td><td>Falta el Paso 2</td><td>Authentication → Método de acceso</td></tr>
+  <tr><td>«… no encontró el recurso» (HTTP 404)</td><td>Firestore sin crear o ID del proyecto mal escrito</td><td>Revisá el Paso 2 y el ID en Conectar portal web</td></tr>
+  <tr><td>El artista ve «No se pudo reproducir este audio»</td><td>La clave del Paso 5 no permite tu sitio o Drive</td><td>Revisá las dos restricciones de esa clave</td></tr>
+  <tr><td>El artista ve la página vieja</td><td>Su navegador guardó la versión anterior</td><td>Que recargue la página; si sigue igual, Instalar / actualizar portal</td></tr>
+</table>
+<p>Si un error no está acá, el detalle queda en <code>inicio.log</code>, dentro de la carpeta de datos de AudioTaller (en Windows, <code>%LOCALAPPDATA%\AudioTaller</code>).</p>
+
+<h2>Asistencia con IA</h2>
+<p>Si preferís que una IA te acompañe (Claude, ChatGPT, Gemini u otra), copiá este texto en un chat nuevo. Te guía pantalla por pantalla, te pide que le cuentes o le muestres qué ves, y te ayuda con cualquier error. Funciona mejor si podés mandarle capturas de pantalla. También lo copiás desde AudioTaller, en el instructivo del portal.</p>
+<pre>{{PROMPT}}</pre>
+<p class="caption">Para cambios en el programa (no en la configuración), los colaboradores tienen su propia guía en el repositorio: <code>docs/PROMPT_PARA_IA.md</code>.</p>
+
+</body>
+</html>

@@ -139,7 +139,8 @@ class CloudPortalTest(unittest.TestCase):
         with patch.object(self.publisher,'google',side_effect=google):
             result=self.publisher.install(lambda message:None)
         self.assertTrue(result['url'].endswith('.web.app'))
-        self.assertEqual(len(uploaded),4)
+        self.assertEqual(len(uploaded),5)   # HTML, CSS, JS, privacidad y configuración pública
+        self.assertTrue(any('Política de privacidad'.encode() in value for value in uploaded))
         deployment=next(data for url,method,data in calls if url.endswith('/versions') and method=='POST')
         self.assertEqual(deployment['config']['headers'][0]['headers']['Referrer-Policy'],'strict-origin-when-cross-origin')
         self.assertFalse(any('cloudrun' in url.lower() or 'billing' in url.lower() or 'storage.googleapis.com' in url for url,_,_ in calls))
