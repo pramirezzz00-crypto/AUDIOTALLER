@@ -28,6 +28,10 @@
   .caption { color: var(--muted); font-size: 8.5pt; margin-bottom: 4mm; }
   pre { white-space: pre-wrap; font: 8.8pt/1.45 Consolas, "SF Mono", monospace; background: var(--soft); border: 1px solid var(--line); border-radius: 2mm; padding: 3mm 4mm; }
   .new { color: var(--accent); font-weight: 600; }
+  figure { margin: 2mm 0 5mm; page-break-inside: avoid; }
+  figure img { display: block; max-width: 100%; max-height: 105mm; margin: 0 auto; border: 1px solid var(--line); border-radius: 1.5mm; }
+  figure.half img { max-height: 70mm; }
+  figcaption { color: var(--muted); font-size: 8.5pt; text-align: center; margin-top: 1.5mm; }
 </style>
 </head>
 <body>
@@ -54,16 +58,18 @@
   <div style="border:0"></div>
 </div>
 <p class="caption">Circuito del portal: los momentos 4 y 5 se repiten en cada ronda de mezclas; el enlace del artista no cambia.</p>
-<p>Se configura <b>una sola vez</b> (pasos 1 a 7, cerca de una hora), siempre hacia adelante: ningún paso te manda a uno anterior. Cada paso termina con una <b>comprobación</b>: si no ves lo que dice, no sigas; buscá el mensaje en «Problemas frecuentes».</p>
+<p>Se configura <b>una sola vez</b> (pasos 1 a 7, cerca de una hora), siempre hacia adelante: ningún paso te manda a uno anterior. Cada paso tiene capturas y termina con una <b>comprobación</b>: si no ves lo que dice, no sigas; buscá el mensaje en «Problemas frecuentes».</p>
 
 <h2>Qué vence y qué no</h2>
 <p>Todo es gratis, pero hay tres cosas distintas, y cada una vence (o no) por su cuenta. Conviene tenerlo claro antes de empezar:</p>
 <table>
   <tr><th>Qué</th><th>¿Vence?</th><th>Qué pasa y qué hacés</th></tr>
   <tr><td><b>La página del portal</b> (<code>https://&lt;tu-sitio&gt;.web.app</code>)</td><td><b>No.</b></td><td>Queda en línea, gratis, mientras exista tu proyecto de Firebase. No se «cae» sola.</td></tr>
-  <tr><td><b>La conexión de AudioTaller con tu Google</b></td><td><b>Cada 7 días</b>, mientras tu app de Google esté «En prueba».</td><td>Es una regla de Google para las apps en prueba, no un pago pendiente. Cuando vence, los artistas <b>siguen escuchando</b> lo ya publicado, pero vos no podés publicar ni traer devoluciones. Se renueva en un minuto con <b>Reconectar Google</b> en el Inicio de AudioTaller. Si publicás la app de Google (Paso 8), deja de vencer.</td></tr>
+  <tr><td><b>La conexión de AudioTaller con tu Google</b></td><td><b>Cada 7 días</b>, mientras tu app de Google esté «En prueba».</td><td>Es una regla de Google para las apps en prueba, no un pago pendiente. Cuando vence, los artistas <b>siguen escuchando</b> lo ya publicado, pero vos no podés publicar ni traer devoluciones. Se renueva en un minuto con <b>Reconectar Google</b> en el Inicio de AudioTaller. <b>Si pasás la app de Google a «En producción» (Paso 8), deja de vencer</b>: es gratis y no hace falta verificar nada.</td></tr>
   <tr><td><b>Cada playlist publicada</b></td><td><b>Sí</b>, a los días que elegís al publicarla (7, 15, 30…).</td><td>Pasado ese plazo el artista ya no la ve. Para extenderla, volvé a publicarla con la contraseña vacía: se reactiva con el mismo enlace.</td></tr>
 </table>
+<figure class="half"><img src="img/m-inicio-activo.png" alt="Recuadro del portal en Inicio, activo"><figcaption>Inicio: el portal activo, Google conectado y la próxima playlist en vencer.</figcaption></figure>
+<figure class="half"><img src="img/m-inicio-reconectar.png" alt="Recuadro del portal con la conexión vencida"><figcaption>Cuando la conexión con Google vence, aparece «Reconectar Google».</figcaption></figure>
 <div class="note">El <b>Inicio</b> de AudioTaller tiene un recuadro <b>Portal del artista</b> con el estado de las tres cosas: si la página está en línea, si Google está conectado (y cuándo vence) y qué playlists siguen disponibles. Cuando algo necesita atención, el mismo recuadro trae el botón para resolverlo: <b>Reconectar Google</b> o <b>Actualizar portal</b>.</div>
 
 <h2>Antes de empezar</h2>
@@ -83,90 +89,172 @@
 <p><b>Consejo:</b> hacé todo con la misma cuenta de Google, y anotá en un papel el ID del proyecto apenas lo veas.</p>
 
 <h2>Paso 1 · Crear el proyecto en Firebase</h2>
+<p class="caption">Las capturas son de un proyecto de prueba (<code>audiotaller-instructivo-demo</code>). Las claves, los IDs y los correos están tapados: en tu pantalla vas a ver los tuyos. Google cambia sus pantallas cada tanto; si algo no coincide, buscá la opción con el mismo nombre.</p>
 <ol>
-  <li>Entrá a <b>console.firebase.google.com</b> con tu cuenta de Google.</li>
-  <li>Tocá <b>Crear un proyecto</b> (o «Agregar proyecto»). Ponele un nombre, por ejemplo <code>audiotaller-tuestudio</code>. Usá un proyecto nuevo, solo para AudioTaller.</li>
-  <li>Si pregunta por Google Analytics, desactivalo: el portal no lo usa. Tocá <b>Crear proyecto</b> y esperá. Si pide elegir plan, quedate en Spark (gratis).</li>
-  <li>Ya dentro del proyecto, tocá el engranaje ⚙ → <b>Configuración del proyecto</b>. En <b>ID del proyecto</b> está el dato que necesitás (por ejemplo <code>audiotaller-tuestudio-3f2a1</code>). Es distinto del nombre visible. Anotalo.</li>
-  <li>En esa misma página, abajo, en <b>Tus apps</b>, tocá el ícono <b>&lt;/&gt;</b> (Web). Ponele un apodo (por ejemplo <code>portal</code>) y tocá <b>Registrar app</b>. No hace falta tildar Hosting: AudioTaller lo instala solo.</li>
-  <li>Aparece un bloque de código con <code>firebaseConfig</code>. Copiá solo el valor de <code>apiKey</code> (empieza con <code>AIza…</code>): esa es tu clave web.</li>
+  <li>Entrá a <b>console.firebase.google.com</b> con tu cuenta de Google y tocá <b>Crear un proyecto de Firebase nuevo</b>.</li>
 </ol>
-<div class="note"><b>Comprobá:</b> tenés anotados el ID del proyecto y la clave web <code>AIza…</code>.</div>
+<figure class="half"><img src="img/p1-firebase-inicio.png" alt="Inicio de la consola de Firebase"><figcaption>Consola de Firebase: «Crear un proyecto de Firebase nuevo».</figcaption></figure>
+<ol start="2">
+  <li>Escribí un nombre, por ejemplo <code>audiotaller-tuestudio</code>, y tocá <b>Continuar</b>. Usá un proyecto nuevo, solo para AudioTaller. Debajo del nombre aparece el <b>ID del proyecto</b> (a veces le agrega números al final): anotalo, es distinto del nombre visible.</li>
+</ol>
+<figure class="half"><img src="img/p1-nombre.png" alt="Nombre del proyecto"><figcaption>El nombre del proyecto y, debajo, su ID.</figcaption></figure>
+<ol start="3">
+  <li><b>Asistencia de IA (Gemini):</b> el portal no la usa. Podés apagar <b>Habilitar Gemini en Firebase</b> y tocar <b>Continuar</b>.</li>
+  <li><b>Google Analytics:</b> apagá <b>Habilitar Google Analytics para este proyecto</b> y tocá <b>Crear proyecto</b>. Esperá a que diga «Tu proyecto de Firebase está listo» y tocá <b>Continuar</b>. Si alguna pantalla pide elegir plan, quedate en <b>Spark</b> (gratis).</li>
+</ol>
+<figure class="half"><img src="img/p1-analytics.png" alt="Google Analytics desactivado"><figcaption>Analytics apagado y «Crear proyecto».</figcaption></figure>
+<ol start="5">
+  <li>Ya dentro del proyecto (arriba dice <b>Plan Spark</b>), tocá <b>+ Agregar app</b> y elegí el ícono <b>&lt;/&gt;</b> (<b>Web</b>).</li>
+</ol>
+<figure class="half"><img src="img/p1-agregar-web.png" alt="Agregar app web"><figcaption>«Agregar app» → ícono Web &lt;/&gt;.</figcaption></figure>
+<ol start="6">
+  <li>Alias de la app: <code>portal</code>. <b>No</b> tildes «configura Firebase Hosting»: AudioTaller lo instala solo. Tocá <b>Registrar app</b>.</li>
+</ol>
+<figure class="half"><img src="img/p1-registrar-app.png" alt="Registrar la app web"><figcaption>Alias «portal», sin Hosting, y «Registrar app».</figcaption></figure>
+<ol start="7">
+  <li>Aparece un bloque de código con <code>firebaseConfig</code>. Copiá solo el valor entre comillas de <code>apiKey</code> (empieza con <code>AIza…</code>): es tu <b>clave web pública de Firebase</b>. Fijate que <code>projectId</code> es el ID del proyecto. Lo demás no hace falta. Tocá <b>Ir a la consola</b>.</li>
+</ol>
+<figure class="half"><img src="img/p1-apikey.png" alt="Bloque firebaseConfig con la apiKey tapada"><figcaption>La línea <code>apiKey</code> (tapada en la captura) es la clave web; <code>projectId</code> es el ID.</figcaption></figure>
+<div class="note"><b>Comprobá:</b> tenés anotados el ID del proyecto y la clave web <code>AIza…</code>. Si la perdés: ⚙ <b>Configuración del proyecto → General → Tus apps</b>.</div>
 
 <h2>Paso 2 · Activar el acceso del artista y la base de datos</h2>
 <h3>Acceso con correo y contraseña</h3>
 <ol>
-  <li>En el menú de la izquierda de Firebase: <b>Seguridad → Authentication</b> (en algunas versiones está en Compilación). Tocá <b>Comenzar</b>.</li>
-  <li>En la pestaña <b>Método de acceso</b>, elegí <b>Correo electrónico/contraseña</b>, activá el primer interruptor y tocá <b>Guardar</b>. El segundo («vínculo por correo») dejalo apagado.</li>
+  <li>En el menú de la izquierda: <b>Seguridad → Authentication</b> y tocá <b>Comenzar</b>.</li>
+  <li>En <b>Método de acceso</b>, dentro de «Proveedores nativos», elegí <b>Correo electrónico/contraseña</b>.</li>
 </ol>
+<figure class="half"><img src="img/p2-metodo.png" alt="Proveedores de acceso"><figcaption>Authentication → Método de acceso → «Correo electrónico/contraseña».</figcaption></figure>
+<ol start="3">
+  <li>Activá el <b>primer</b> interruptor (Habilitar). El segundo, «Vínculo del correo electrónico», dejalo apagado. Tocá <b>Guardar</b>.</li>
+</ol>
+<figure class="half"><img src="img/p2-habilitar.png" alt="Habilitar correo y contraseña"><figcaption>Solo el primer interruptor, y «Guardar».</figcaption></figure>
+<figure class="half"><img src="img/p2-habilitada.png" alt="Proveedor habilitado"><figcaption>Así queda: «Correo electrónico/contraseña · Habilitada». El aviso de «Acceder con Google» se puede ignorar.</figcaption></figure>
 <h3>Base de datos Firestore</h3>
 <ol>
   <li>En el menú: <b>Bases de datos y almacenamiento → Firestore</b>, y tocá <b>Crear base de datos</b>.</li>
-  <li>Si pregunta la edición, elegí <b>Standard</b>. Dejá el ID como viene: <code>(default)</code>.</li>
-  <li>Ubicación: elegí una cercana, por ejemplo <code>southamerica-east1</code> (São Paulo). No se puede cambiar después, pero cualquiera funciona.</li>
-  <li>Modo de inicio: <b>Modo de producción</b>. AudioTaller instala sus propias reglas, que solo dejan leer a cada artista su propia playlist. Tocá <b>Crear</b>.</li>
 </ol>
-<div class="note warn">No actives Storage ni Functions: el portal no los usa y pueden pedir el plan pago.</div>
-<div class="note"><b>Comprobá:</b> en Authentication, «Correo electrónico/contraseña» figura como <b>Habilitado</b>, y en Firestore existe la base <code>(default)</code>.</div>
+<figure class="half"><img src="img/p2-menu-firestore.png" alt="Menú de Firestore"><figcaption>Bases de datos y almacenamiento → Firestore.</figcaption></figure>
+<ol start="2">
+  <li><b>Edición Standard</b> → <b>Siguiente</b>.</li>
+  <li>ID de la base de datos: dejá <code>(default)</code>. Ubicación: una cercana, por ejemplo <code>southamerica-east1 (São Paulo)</code>. No se puede cambiar después, pero cualquiera funciona. <b>Siguiente</b>.</li>
+</ol>
+<figure class="half"><img src="img/p2-ubicacion.png" alt="ID y ubicación"><figcaption>ID «(default)» y ubicación São Paulo.</figcaption></figure>
+<ol start="4">
+  <li><b>Iniciar en modo de producción</b> → <b>Siguiente</b>. AudioTaller instala sus propias reglas, que solo dejan leer a cada artista su propia playlist.</li>
+  <li><b>Copias de seguridad programadas (opcional):</b> piden el plan pago Blaze. <b>No</b> tildes nada ni toques «Actualizar proyecto»: tocá directamente <b>Crear</b>.</li>
+</ol>
+<figure class="half"><img src="img/p2-copias.png" alt="Copias de seguridad, que piden Blaze"><figcaption>Las copias piden el plan pago: dejalas sin tildar y tocá «Crear».</figcaption></figure>
+<div class="note warn">No actives Storage, Functions ni copias de seguridad: el portal no los usa y piden el plan pago.</div>
+<div class="note"><b>Comprobá:</b> en Authentication, «Correo electrónico/contraseña» dice <b>Habilitada</b>, y en Firestore aparece la base <code>(default)</code> con «Tu base de datos está lista».</div>
+<figure class="half"><img src="img/p2-firestore-lista.png" alt="Firestore lista"><figcaption>Firestore creado.</figcaption></figure>
 
-<h2>Paso 3 · Habilitar los permisos (APIs) en Google Cloud</h2>
+<h2>Paso 3 · Habilitar Google Drive API en Google Cloud</h2>
 <ol>
-  <li>Entrá a <b>console.cloud.google.com</b> con la misma cuenta.</li>
-  <li>Arriba a la izquierda, en el selector de proyecto, elegí el que creaste en el Paso 1 (mismo ID).</li>
-  <li>Andá a <b>APIs y servicios → Biblioteca</b>. Buscá cada una de estas, abrila y tocá <b>Habilitar</b> (si dice «Administrar», ya está habilitada):</li>
+  <li>Entrá a <b>console.cloud.google.com</b> con la misma cuenta. Arriba a la izquierda, en el selector, elegí tu proyecto (el mismo ID del Paso 1).</li>
+  <li>Andá a <b>APIs y servicios → Biblioteca</b>, buscá <b>Google Drive API</b>, abrila y tocá <b>Habilitar</b>.</li>
 </ol>
+<figure class="half"><img src="img/p3-drive.png" alt="Habilitar Google Drive API"><figcaption>Google Drive API → «Habilitar». Fijate arriba que esté elegido tu proyecto.</figcaption></figure>
+<p>Las otras cuatro que usa AudioTaller normalmente ya vienen habilitadas por Firebase. Buscalas igual: si dicen <b>Administrar</b> y «API habilitada», están listas; si dicen <b>Habilitar</b>, tocalo.</p>
 <table>
-  <tr><th>API a habilitar</th><th>Para qué la usa AudioTaller</th></tr>
-  <tr><td>Google Drive API</td><td>Subir los audios a tu Drive y reproducirlos en el portal</td></tr>
+  <tr><th>API</th><th>Para qué la usa AudioTaller</th></tr>
+  <tr><td>Google Drive API</td><td>Subir los audios a tu Drive y reproducirlos en el portal (esta hay que habilitarla)</td></tr>
   <tr><td>Firebase Hosting API</td><td>Publicar y actualizar la página del portal</td></tr>
   <tr><td>Firebase Rules API</td><td>Instalar las reglas que protegen cada playlist</td></tr>
   <tr><td>Cloud Firestore API</td><td>Guardar playlists, comentarios y respuestas</td></tr>
   <tr><td>Identity Toolkit API</td><td>Crear el acceso del artista (correo y contraseña)</td></tr>
 </table>
-<div class="note"><b>Comprobá:</b> las cinco dicen «Administrar» (ya habilitadas). Esperá un par de minutos antes de seguir: Google tarda en activarlas.</div>
+<figure class="half"><img src="img/p3-habilitada.png" alt="API ya habilitada"><figcaption>Así se ve una API ya habilitada: «Administrar» y «API habilitada».</figcaption></figure>
+<div class="note"><b>Comprobá:</b> las cinco dicen «Administrar». Esperá un par de minutos antes de seguir: Google tarda en activarlas.</div>
 
 <h2>Paso 4 · Crear el cliente para que AudioTaller se conecte a tu Google</h2>
 <p>En Google Cloud este menú se llama <b>Google Auth Platform</b> (antes, «Pantalla de consentimiento de OAuth»).</p>
 <ol>
-  <li>En Google Cloud, con tu proyecto elegido, buscá <b>Google Auth Platform</b> arriba. Si dice que no está configurado, tocá <b>Comenzar</b>.</li>
-  <li><b>Información de la app:</b> nombre <code>AudioTaller</code> y tu correo como correo de asistencia. <b>Público:</b> <b>Externo</b>. Poné tu correo de contacto y aceptá.</li>
-  <li>En <b>Público → Usuarios de prueba</b> tocá <b>+ Add users</b>, agregá <b>tu</b> Gmail (el mismo con el que vas a conectar AudioTaller) y guardá. La app queda «En prueba»: así funciona todo; la publicás recién en el Paso 8.</li>
-  <li>Andá a <b>Clientes → Crear cliente</b>. Tipo de aplicación: <b>App de escritorio</b> (no «Aplicación web»). Nombre: <code>AudioTaller escritorio</code>. Tocá <b>Crear</b>.</li>
-  <li>En la ventana que aparece tocá <b>Descargar JSON</b> antes de cerrarla y guardalo en una carpeta tuya. Ese archivo es privado: no lo compartas ni lo pegues en un chat.</li>
+  <li>Buscá <b>Google Auth Platform</b> arriba (con tu proyecto elegido). Dice «Aún no se configuró Google Auth Platform»: tocá <b>Comenzar</b>.</li>
 </ol>
-<div class="note"><b>Comprobá:</b> tenés el archivo <code>.json</code> guardado y tu Gmail figura en Usuarios de prueba. Todavía no toques <b>Publicar app</b>.</div>
+<figure class="half"><img src="img/p4-comenzar.png" alt="Google Auth Platform sin configurar"><figcaption>Google Auth Platform → «Comenzar».</figcaption></figure>
+<ol start="2">
+  <li><b>1 · Información de la app:</b> nombre <code>AudioTaller</code> y tu correo como «Correo electrónico de asistencia al usuario». <b>Siguiente</b>.</li>
+</ol>
+<figure class="half"><img src="img/p4-info-app.png" alt="Información de la app"><figcaption>Nombre de la app y correo de asistencia.</figcaption></figure>
+<ol start="3">
+  <li><b>2 · Público:</b> elegí <b>Usuarios externos</b>. <b>Siguiente</b>.</li>
+</ol>
+<figure class="half"><img src="img/p4-externo.png" alt="Usuarios externos"><figcaption>Público: «Usuarios externos».</figcaption></figure>
+<ol start="4">
+  <li><b>3 · Información de contacto:</b> escribí tu correo y apretá Enter. <b>Siguiente</b>.</li>
+  <li><b>4 · Finalizar:</b> tildá <b>Acepto la Política de Datos del Usuario de los Servicios de las APIs de Google</b>, tocá <b>Continuar</b> y después <b>Crear</b>. Aparece «Se creó la configuración de OAuth».</li>
+</ol>
+<figure class="half"><img src="img/p4-finalizar.png" alt="Aceptar la política"><figcaption>Aceptar la política → «Continuar» → «Crear».</figcaption></figure>
+<ol start="6">
+  <li>Andá a <b>Público</b>. El estado es «Prueba» (así queda por ahora; «Publicar app» se habilita recién cuando completes la marca en el Paso 8). Bajá hasta <b>Usuarios de prueba</b>, tocá <b>+ Add users</b>, escribí <b>tu</b> Gmail (el mismo con el que vas a conectar AudioTaller, no el del artista) y tocá <b>Guardar</b>.</li>
+</ol>
+<figure class="half"><img src="img/p4-usuario-prueba.png" alt="Agregar usuario de prueba"><figcaption>Usuarios de prueba: tu propio correo.</figcaption></figure>
+<ol start="7">
+  <li>Andá a <b>Clientes → Crear cliente</b>. Tipo de aplicación: <b>App de escritorio</b> (no «Aplicación web»). Nombre: <code>AudioTaller escritorio</code>. Dejá sin tildar «agente potenciado por IA». Tocá <b>Crear</b>.</li>
+</ol>
+<figure class="half"><img src="img/p4-cliente.png" alt="Crear cliente de escritorio"><figcaption>Tipo «App de escritorio» y nombre.</figcaption></figure>
+<ol start="8">
+  <li>Aparece «Se creó el cliente de OAuth» con el ID y el secreto (tapados en la captura). <b>Antes de tocar Aceptar</b>, tocá <b>Descargar JSON</b> y guardalo en una carpeta tuya: Google no vuelve a mostrar el secreto. Ese archivo es privado: no lo compartas ni lo pegues en un chat.</li>
+</ol>
+<figure class="half"><img src="img/p4-descargar-json.png" alt="Cliente creado con el botón Descargar JSON"><figcaption>«Descargar JSON» antes de cerrar.</figcaption></figure>
+<div class="note"><b>Comprobá:</b> tenés el archivo <code>.json</code> guardado (se llama parecido a <code>client_secret_….json</code>) y tu Gmail figura en Usuarios de prueba.</div>
 
 <h2>Paso 5 · Conectar AudioTaller e instalar el portal</h2>
 <p>En AudioTaller abrí <b>Portal del artista</b> (barra lateral, debajo de Playlist). La ventana tiene secciones numeradas; seguilas en orden.</p>
 <ul>
-  <li><b>1. Datos de tu proyecto:</b> pegá el ID del proyecto y la clave web del Paso 1. Dejá vacío <b>Nombre del sitio</b>.</li>
-  <li><b>2. Cómo te ven tus artistas:</b> el nombre de tu estudio, un <b>correo de contacto</b> que revises y el color. Aparecen en la página principal del portal y en su política de privacidad.</li>
-  <li>Tocá <b>Guardar configuración</b> y volvé a abrir <b>Portal del artista</b>. Arriba aparece «Dirección de tu portal: <code>https://&lt;tu-sitio&gt;.web.app</code>». Anotala.</li>
-  <li><b>3. Cliente de Google y autorización:</b> arrastrá el JSON del Paso 4 al recuadro y tocá <b>Autorizar Google</b>. Se abre el navegador: entrá con tu cuenta. Google avisa «Google no verificó esta app»: es esperable, porque la app es tuya. Tocá <b>Avanzado → Ir a AudioTaller</b> y aceptá los dos permisos: <i>los archivos de Drive que crea AudioTaller</i> y <i>la administración de tu proyecto de Google Cloud</i> (para instalar el portal). Volvé a AudioTaller.</li>
+  <li><b>1. Datos de tu proyecto:</b> pegá el <b>ID del proyecto</b> y la <b>Clave web pública de Firebase (apiKey)</b> del Paso 1. Dejá vacío <b>Nombre del sitio</b>.</li>
+</ul>
+<figure class="half"><img src="img/p5-at-seccion1.png" alt="Sección 1 de Portal del artista"><figcaption>Sección 1 (datos de ejemplo). Arriba, el estado y la dirección del portal.</figcaption></figure>
+<ul>
+  <li><b>2. Cómo te ven tus artistas:</b> el nombre de tu estudio, un <b>correo de contacto</b> que revises y el color. Aparecen en la página principal del portal y en su política de privacidad, que Google pide en el Paso 8.</li>
+  <li>Tocá <b>Guardar configuración</b> (abajo de todo) y volvé a abrir <b>Portal del artista</b>. Arriba aparece «Dirección de tu portal: <code>https://&lt;tu-sitio&gt;.web.app</code>». Anotala.</li>
+</ul>
+<figure class="half"><img src="img/p5-at-seccion2.png" alt="Sección 2"><figcaption>Sección 2: nombre, correo de contacto y color.</figcaption></figure>
+<ul>
+  <li><b>3. Cliente de Google y autorización:</b> arrastrá el JSON del Paso 4 al recuadro y tocá <b>Autorizar Google</b>. Se abre el navegador: elegí tu cuenta. Google avisa «Google no verificó esta app»: es esperable, porque la app es tuya. Tocá <b>Avanzado → Ir a AudioTaller</b> y aceptá los dos permisos: <i>los archivos de Drive que crea AudioTaller</i> y <i>la administración de tu proyecto de Google Cloud</i> (para instalar el portal). Volvé a AudioTaller: tiene que decir «Conectado».</li>
   <li><b>4. Instalar o actualizar el portal:</b> tildá <b>Confirmo que este proyecto es exclusivo de AudioTaller</b> y tocá <b>Instalar / actualizar portal en Firebase</b>. Tarda menos de un minuto.</li>
 </ul>
+<figure class="half"><img src="img/p5-at-seccion3-4.png" alt="Secciones 3 y 4"><figcaption>Secciones 3 (cliente y Autorizar Google) y 4 (Instalar / actualizar).</figcaption></figure>
 <div class="note"><b>Comprobá</b> en una ventana privada del navegador:
   <ul><li><code>https://&lt;tu-sitio&gt;.web.app</code> muestra la presentación de tu estudio, con tu nombre y tu correo (no un formulario de ingreso).</li>
   <li><code>https://&lt;tu-sitio&gt;.web.app/privacidad.html</code> muestra la <b>Política de privacidad</b> con tu nombre y tu correo como responsable.</li></ul>
-  En <b>Configuración → Portal del artista</b> tiene que decir «El portal está instalado y al día».</div>
+  En <b>Configuración → Portal del artista</b> tiene que decir en verde «El portal está instalado y al día».</div>
+<figure class="half"><img src="img/m-config-card.png" alt="Tarjeta Portal del artista en Configuración"><figcaption>Configuración → Portal del artista, con el portal al día.</figcaption></figure>
 <p>Si AudioTaller avisa que el nombre del sitio ya lo usaba otro productor, eligió otro solo: usá la dirección nueva que te muestra.</p>
 
 <h2>Paso 6 · Clave para reproducir los audios</h2>
 <p>Ahora que conocés la dirección exacta del portal, creá una clave pública solo para reproducir los audios desde tu Drive.</p>
 <ol>
-  <li>En Google Cloud: <b>APIs y servicios → Credenciales → Crear credenciales → Clave de API</b>.</li>
-  <li>Tocá la clave nueva para editarla y ponele nombre: <code>Portal reproducción</code>.</li>
-  <li><b>Restricciones de aplicaciones:</b> elegí <b>Sitios web</b> y agregá la dirección de tu portal terminada en <code>/*</code>, por ejemplo <code>https://&lt;tu-sitio&gt;.web.app/*</code>. Copiala de AudioTaller; no la escribas de memoria.</li>
-  <li><b>Restricciones de API:</b> elegí <b>Restringir clave</b> y marcá solo <b>Google Drive API</b>. Tocá <b>Guardar</b> y copiá la clave (empieza con <code>AIza…</code>).</li>
-  <li>En AudioTaller, <b>Portal del artista → 5. Clave de reproducción</b>: pegala y tocá <b>Guardar configuración</b>.</li>
+  <li>En Google Cloud: <b>APIs y servicios → Credenciales</b>. Vas a ver «Browser key (auto created by Firebase)»: es la clave web del Paso 1. <b>No la toques.</b></li>
 </ol>
+<figure class="half"><img src="img/p6-credenciales.png" alt="Credenciales"><figcaption>Credenciales. La «Browser key» es la de Firebase: no se modifica.</figcaption></figure>
+<ol start="2">
+  <li>Tocá <b>+ Crear credenciales → Clave de API</b>.</li>
+</ol>
+<figure class="half"><img src="img/p6-crear-clave.png" alt="Crear credenciales"><figcaption>Crear credenciales → «Clave de API».</figcaption></figure>
+<ol start="3">
+  <li>Nombre: <code>Portal reproducción</code>. En <b>Elige las restricciones de API</b> escribí «Drive», tildá <b>Google Drive API</b> y tocá <b>Aceptar</b>.</li>
+</ol>
+<figure class="half"><img src="img/p6-drive-api.png" alt="Restringir a Google Drive API"><figcaption>Solo «Google Drive API».</figcaption></figure>
+<ol start="4">
+  <li>En <b>Restricciones de aplicaciones</b> elegí <b>Sitios web</b>, tocá <b>Add</b> y pegá la dirección de tu portal terminada en <code>/*</code> (por ejemplo <code>https://&lt;tu-sitio&gt;.web.app/*</code>). Copiala de AudioTaller; no la escribas de memoria. Tocá <b>Listo</b> y después <b>Crear</b>.</li>
+</ol>
+<figure class="half"><img src="img/p6-sitio-web.png" alt="Restricción por sitio web"><figcaption>«Sitios web» con la dirección del portal + <code>/*</code>.</figcaption></figure>
+<ol start="5">
+  <li>Aparece «Se creó la clave de API» (tapada en la captura). Copiala con el botón de copiar.</li>
+</ol>
+<figure class="half"><img src="img/p6-clave-creada.png" alt="Clave creada"><figcaption>La clave nueva: copiala.</figcaption></figure>
+<ol start="6">
+  <li>En AudioTaller, <b>Portal del artista → 5. Clave de reproducción</b>: pegala en <b>Clave pública para reproducción desde Drive</b> y tocá <b>Guardar configuración</b>.</li>
+</ol>
+<figure class="half"><img src="img/p6-at-seccion5.png" alt="Sección 5 de Portal del artista"><figcaption>Sección 5: la clave de reproducción (datos de ejemplo).</figcaption></figure>
 <div class="note"><b>Comprobá:</b> la clave tiene las dos restricciones (tu sitio y Google Drive API) y quedó guardada en AudioTaller.</div>
 <h3>Resumen: qué dato va en cada campo de AudioTaller</h3>
 <p>Hay <b>dos claves distintas</b> que empiezan con <code>AIza…</code>. Son públicas (no son contraseñas), pero no se intercambian:</p>
 <table>
   <tr><th>Campo en Portal del artista</th><th>Qué pegás</th><th>Dónde se genera</th></tr>
-  <tr><td>1 · ID del proyecto</td><td>El ID (por ejemplo <code>audiotaller-tuestudio-3f2a1</code>), no el nombre visible</td><td>Firebase → ⚙ Configuración del proyecto (Paso 1)</td></tr>
-  <tr><td>1 · Clave web pública de Firebase (apiKey)</td><td>La <code>apiKey</code> de <code>firebaseConfig</code></td><td>Firebase → Tus apps → app Web (Paso 1)</td></tr>
+  <tr><td>1 · ID del proyecto</td><td>El ID (por ejemplo <code>audiotaller-tuestudio-3f2a1</code>), no el nombre visible</td><td>Firebase, al crear el proyecto (Paso 1)</td></tr>
+  <tr><td>1 · Clave web pública de Firebase (apiKey)</td><td>La <code>apiKey</code> de <code>firebaseConfig</code> (en Credenciales figura como «Browser key»)</td><td>Firebase → Agregar app → Web (Paso 1)</td></tr>
   <tr><td>2 · Nombre, correo de contacto y color</td><td>Los datos de tu estudio que ven los artistas</td><td>Los elegís vos</td></tr>
   <tr><td>3 · Recuadro del cliente OAuth</td><td>El archivo <code>.json</code> (se arrastra; no se abre ni se copia su contenido)</td><td>Google Auth Platform → Clientes (Paso 4)</td></tr>
   <tr><td>5 · Clave pública para reproducción desde Drive</td><td>La clave <code>Portal reproducción</code></td><td>Google Cloud → Credenciales (Paso 6)</td></tr>
@@ -185,16 +273,31 @@
 <p>Para un artista real, lo mismo: su correo, <b>Copiar invitación para WhatsApp</b> y se la mandás. En una banda, cada integrante con correo en la ficha recibe su propio acceso. Para actualizar la playlist, volvé a publicar <b>dejando la contraseña vacía</b>: se conserva la del artista y el enlace no cambia.</p>
 <div class="note warn">Los audios quedan públicos por enlace en tu Drive: quien tenga ese enlace directo puede escucharlos aunque la playlist venza.</div>
 
-<h2>Paso 8 · Publicar la app de Google (recomendado)</h2>
-<p>Mientras la app de Google está «En prueba», tu conexión vence cada semana y tenés que volver a tocar <b>Autorizar Google</b>. El portal y las playlists siguen funcionando igual. Publicarla evita ese vencimiento.</p>
+<h2>Paso 8 · Pasar la app de Google a «En producción» para que no venza</h2>
+<p>Mientras la app de Google está «En prueba», tu conexión vence cada 7 días y tenés que tocar <b>Reconectar Google</b>. Pasándola a <b>En producción</b> deja de vencer: la conectás una vez y listo. Es gratis, no hace falta dominio propio ni verificar la marca, y ya lo probamos con un portal real. Hacelo recién cuando el Paso 5 esté comprobado (portada y política públicas).</p>
 <ol>
-  <li>En Google Cloud: <b>Google Auth Platform → Información de la marca</b>. Revisá el nombre de la app y el correo de asistencia. No subas un logo: un logo hace que Google pida verificar la marca.</li>
-  <li>En <b>Dominios de la app</b>: <b>Página principal</b> <code>https://&lt;tu-sitio&gt;.web.app</code> y <b>Política de privacidad</b> <code>https://&lt;tu-sitio&gt;.web.app/privacidad.html</code>. Condiciones del servicio: vacío.</li>
-  <li>En <b>Dominios autorizados</b> tocá <b>+ Agregar dominio</b> y escribí <code>&lt;tu-sitio&gt;.web.app</code> (sin <code>https://</code>). En <b>Información de contacto del desarrollador</b> poné tu correo y tocá <b>Guardar</b>.</li>
-  <li>Andá a <b>Público</b> y tocá <b>Publicar app → Confirmar</b>.</li>
-  <li>En AudioTaller, en <b>Portal del artista → 3</b>, tildá <b>Mi app de Google ya está publicada</b>, tocá <b>Autorizar Google</b> una vez más y <b>Guardar configuración</b>. Así el Inicio deja de avisarte el vencimiento semanal.</li>
+  <li><b>Comprobá las dos páginas</b> en una ventana privada: <code>https://&lt;tu-sitio&gt;.web.app</code> (la portada de tu estudio, con el enlace a la política) y <code>https://&lt;tu-sitio&gt;.web.app/privacidad.html</code> (la política, sin pedir ingreso). Si alguna muestra el formulario de ingreso, tocá <b>Actualizar portal</b> en AudioTaller y volvé a mirar.</li>
+  <li>En Google Cloud, con <b>tu</b> proyecto elegido arriba: <b>Google Auth Platform → Información de la marca</b>. Revisá <b>Nombre de la aplicación</b> y <b>Correo electrónico de asistencia</b>. <b>No subas un logo</b>: con logo, Google pide verificar la marca.</li>
+  <li>En <b>Dominio de la app</b> completá:
+    <ul><li><b>Página principal de la aplicación:</b> <code>https://&lt;tu-sitio&gt;.web.app</code></li>
+      <li><b>Vínculo a la Política de Privacidad:</b> <code>https://&lt;tu-sitio&gt;.web.app/privacidad.html</code></li>
+      <li><b>Condiciones del Servicio:</b> dejalo vacío.</li></ul></li>
+  <li>En <b>Dominios autorizados</b> tocá <b>+ Agregar dominio</b> y escribí solo el dominio, sin <code>https://</code> ni rutas: <code>&lt;tu-sitio&gt;.web.app</code>. Más abajo, en <b>Información de contacto del desarrollador</b>, poné tu correo. Tocá <b>Guardar</b>. A la derecha tiene que decir «No se requiere la verificación».</li>
 </ol>
-<div class="note"><b>Comprobá:</b> en Público el estado dice «En producción». Google puede seguir mostrando «Google no verificó esta app» al autorizar: es normal para una app que usás solo vos. Si Google pide una verificación o algo que no podés completar, volvé a dejarla <b>En prueba</b>: todo funciona igual, solo hay que autorizar cada semana.</div>
+<figure><img src="img/p8-marca.png" alt="Información de la marca con página principal, política y dominio autorizado"><figcaption>Información de la marca: página principal, política de privacidad y dominio autorizado (sin https://). A la derecha, «No se requiere la verificación».</figcaption></figure>
+<ol start="5">
+  <li>Andá a <b>Google Auth Platform → Público</b>. En <b>Estado de publicación</b> dice «Prueba». Tocá <b>Publicar app</b>. Google pregunta «¿Quieres cambiar al modo de producción?» y avisa que, con logo, más de 10 dominios o permisos sensibles, hay que enviarla a verificar: para tu portal no hace falta. Tocá <b>Confirmar</b>.</li>
+</ol>
+<figure><img src="img/p8-publicar.png" alt="Diálogo para cambiar al modo de producción"><figcaption>Público → Publicar app → Confirmar.</figcaption></figure>
+<figure><img src="img/p8-produccion.png" alt="Estado de publicación En producción"><figcaption>Listo: el estado dice «En producción».</figcaption></figure>
+<ol start="6">
+  <li>Volvé a AudioTaller → <b>Portal del artista</b>. En la sección 3, tildá <b>Mi app de Google ya está publicada</b>, tocá <b>Autorizar Google</b> una vez más (la autorización vieja era «de prueba» y vencería igual) y después <b>Guardar configuración</b>.</li>
+</ol>
+<div class="note"><b>Comprobá:</b> en Público dice «En producción», y en el <b>Inicio</b> de AudioTaller el recuadro del portal dice «Google conectado» sin fecha de vencimiento.
+  <ul><li>Al autorizar, Google puede seguir mostrando «Google no verificó esta app»: es normal (la app es tuya y la usás solo vos). Tocá <b>Avanzado → Ir a AudioTaller</b>.</li>
+    <li>«En producción» no es lo mismo que «verificada». No hace falta verificar: con una app sin verificar Google limita a 100 cuentas, y la única cuenta que se conecta es la tuya (los artistas entran con su correo y contraseña del portal, no con Google).</li>
+    <li>No intentes verificar la marca con la dirección <code>.web.app</code>: es un dominio compartido de Firebase y no se puede demostrar que es tuyo. Solo haría falta con un dominio propio.</li>
+    <li>Si alguna vez Google te pide algo que no podés completar, tocá <b>Volver al modo de prueba</b>: todo sigue funcionando, solo vuelve el vencimiento semanal.</li></ul></div>
 
 <h2>Paso 9 · Recibir devoluciones, responder y mandar la corrección</h2>
 <p>Este es el uso de todos los días.</p>
@@ -237,6 +340,7 @@
 
 <h2>Asistencia con IA</h2>
 <p>Hay dos prompts. Los dos se copian también desde AudioTaller: <b>Playlist → Instructivo del portal</b>.</p>
+<figure class="half"><img src="img/ia-prompts.png" alt="Los dos botones de prompts en AudioTaller"><figcaption>Playlist → Instructivo del portal: los dos prompts.</figcaption></figure>
 <h3>Prompt de guía paso a paso</h3>
 <p>Para que una IA (Claude, ChatGPT, Gemini u otra) te acompañe en un chat: te dice qué tocar en cada pantalla, vos lo hacés, le contás o le mostrás qué ves y te ayuda con cualquier error. Funciona mejor si podés mandarle capturas de pantalla (tapando claves y correos).</p>
 <pre>{{PROMPT}}</pre>
