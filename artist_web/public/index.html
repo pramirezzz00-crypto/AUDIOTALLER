@@ -1,5 +1,6 @@
 <!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
-<title>Portal de escucha · AudioTaller</title>
+<title>Portal de escucha de {{ESTUDIO}} · AudioTaller</title>
+<meta name="description" content="Portal de escucha de {{ESTUDIO}}: los artistas escuchan sus mezclas y masters y dejan devoluciones con el minuto exacto.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap">
 <link rel="stylesheet" href="/portal.css"></head><body>
@@ -8,12 +9,21 @@
 <div id="notice" class="notice" role="status" hidden></div>
 <p id="error" class="error" role="alert"></p>
 
+<section id="home" class="access" hidden><div class="access-card home-card">
+  <p class="eyebrow">Portal de escucha · AudioTaller</p><h1>{{ESTUDIO}}</h1>
+  <p>Este es el portal de escucha de <b>{{ESTUDIO}}</b>. Acá los artistas que trabajan con el estudio escuchan los avances de su producción (mezclas y masters), marcan el minuto exacto de cada comentario y reciben las respuestas.</p>
+  <ul class="home-list"><li><b>Para entrar</b>, abrí el enlace de tu playlist que te mandó el estudio e ingresá con el correo y la contraseña que te pasaron.</li>
+    <li><b>Tus datos</b>: se usan solo para darte acceso y guardar tus devoluciones. Leé la <a href="/privacidad.html">política de privacidad</a>.</li>
+    <li><b>Contacto</b>: {{CONTACTO}}.</li></ul>
+  <p class="fine">El portal lo publica el estudio con <b>AudioTaller</b>, un programa para productores musicales, en su propio proyecto de Google Firebase.</p></div></section>
+
 <section id="access" class="access"><div class="access-card">
   <p class="eyebrow">Playlist para escuchar y comentar</p><h1>Tu espacio de escucha</h1>
   <p class="muted">Entrá con el correo y la contraseña que te pasó tu productor. Vas a poder escuchar, marcar el minuto exacto de cada comentario y ver sus respuestas.</p>
   <form id="accessForm"><label>Correo<input id="email" type="email" autocomplete="username" required></label>
     <label>Contraseña<input id="password" type="password" autocomplete="current-password" required></label>
-    <button id="login" class="primary">Ingresar</button></form></div></section>
+    <button id="login" class="primary">Ingresar</button></form>
+  <p class="fine">Portal de {{ESTUDIO}} · <a href="/privacidad.html">Política de privacidad</a></p></div></section>
 
 <main id="app" hidden>
   <section class="hero"><div class="cover" aria-hidden="true"><i></i><i></i></div>
@@ -41,7 +51,7 @@
     <aside class="side"><p class="eyebrow" id="sideTitle">Tus devoluciones</p><p id="counts" class="counts"></p><div id="notes"></div>
       <p class="fine">Tu productor ve tus devoluciones con el minuto exacto, te responde y marca qué versión resuelve cada una. <span id="expires"></span></p></aside>
   </div>
-  <footer class="fine">Los audios se comparten por enlace de Google Drive: quien tenga ese enlace directo puede escucharlos. La playlist puede actualizarse, vencer o ser revocada por el productor.</footer>
+  <footer class="fine">Los audios se comparten por enlace de Google Drive: quien tenga ese enlace directo puede escucharlos. La playlist puede actualizarse, vencer o ser revocada por el productor. · <a href="/privacidad.html">Política de privacidad</a></footer>
 </main>
 <audio id="audio" preload="none"></audio>
 <script src="/portal.js"></script></body></html>

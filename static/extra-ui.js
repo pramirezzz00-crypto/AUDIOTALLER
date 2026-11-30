@@ -389,7 +389,7 @@ async function openConfig() {
     const c = await api('/api/asistente/config');
     const currentTheme = document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
     const profileCard = typeof profileCardHtml === 'function' ? await profileCardHtml().catch(() => '') : '';
-    $('configPane').innerHTML = profileCard + (typeof updatesCardHtml === 'function' ? updatesCardHtml() : '') + `<section class="card appearance-settings" aria-labelledby="appearanceTitle">
+    $('configPane').innerHTML = profileCard + (typeof updatesCardHtml === 'function' ? updatesCardHtml() : '') + (typeof portalCardHtml === 'function' ? portalCardHtml() : '') + `<section class="card appearance-settings" aria-labelledby="appearanceTitle">
         <div><div class="eyebrow">Interfaz</div><h2 id="appearanceTitle">Apariencia</h2>
           <p class="muted">Elegí el tema y la escala de la interfaz. Las preferencias se guardan en este dispositivo.</p></div>
         <div class="appearance-control"><label class="fld" for="themeMode">Tema

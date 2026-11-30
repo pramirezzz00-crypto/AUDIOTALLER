@@ -147,7 +147,7 @@ function migImportDone(r) {
         ${pl.aviso ? `<p class="mig-warnline">${esc(pl.aviso)}</p>` : ''}
         ${r.reubicados?.length ? `<details><summary>${r.reubicados.length} carpeta${r.reubicados.length === 1 ? ' quedó' : 's quedaron'} en otra ruta</summary><ul>${r.reubicados.map(x => `<li class="mono">${esc(x.antes)} → ${esc(x.ahora)}</li>`).join('')}</ul></details>` : ''}
         ${r.respaldo ? `<p class="muted">La base que tenía esta computadora quedó respaldada en <span class="mono">${esc(r.respaldo)}</span>.</p>` : ''}
-        <p>Si usabas el Portal del artista, volvé a tocar <b>Autorizar Google</b> en Playlist → Conectar portal web: las claves guardadas no viajan por seguridad. Lo mismo con la clave de API del asistente.</p>
+        <p>Si usabas el Portal del artista, volvé a tocar <b>Autorizar Google</b> en Portal del artista: las claves guardadas no viajan por seguridad. Lo mismo con la clave de API del asistente.</p>
         <div class="mig-actions"><button class="mk-btn" onclick="location.reload()">Recargar AudioTaller</button><button class="btn-primary" onclick="openMigration('plugins').catch(report)">Ver plugins para reinstalar</button></div></section>`);
 }
 

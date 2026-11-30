@@ -5,6 +5,7 @@ Google OAuth autoriza al dueño a desplegar; Firebase Auth autoriza al artista
 a consultar la playlist. Los enlaces directos de audio siguen siendo públicos.
 """
 import gzip
+import html
 import hashlib
 import json
 import mimetypes
@@ -28,11 +29,34 @@ ASSETS=Path(__file__).parent/'artist_web'
 SITE_FILES=('index.html','portal.js','portal.css','privacidad.html')   # privacidad: la pide Google para publicar la app OAuth
 
 
-def site_hash():
-    """Huella de la web del artista y sus reglas: si cambia, la próxima publicación la actualiza sola."""
+PUBLIC_FIELDS=('producerName','contactEmail','color')   # datos del productor que se muestran en las páginas públicas
+
+
+def site_hash(config=None):
+    """Huella de la web del artista, sus reglas y los datos públicos del productor.
+
+    Si cambia (versión nueva de AudioTaller, otro nombre o correo de contacto), la web se vuelve a subir
+    al publicar o con «Actualizar portal».
+    """
     h=hashlib.sha256((ASSETS/'firestore.rules').read_bytes())
     for name in SITE_FILES:h.update((ASSETS/'public'/name).read_bytes())
+    for key in PUBLIC_FIELDS:h.update(('\0'+str((config or {}).get(key,''))).encode('utf-8'))
     return h.hexdigest()
+
+
+def public_pages(config):
+    """Completa la página principal y la política con el nombre y el contacto del productor (texto escapado)."""
+    name=html.escape(config.get('producerName') or '')
+    email=html.escape(config.get('contactEmail') or '')
+    values={
+        '{{ESTUDIO}}':name or 'Tu productor',
+        '{{RESPONSABLE}}':name or 'el productor o estudio que te compartió el enlace',
+        '{{CONTACTO}}':f'<a href="mailto:{email}">{email}</a>' if email else 'el mismo medio por el que te llegó la invitación',
+    }
+    def fill(text):
+        for key,value in values.items():text=text.replace(key,value)
+        return text
+    return fill
 
 
 def audio_peaks(path,bins=160):
@@ -86,7 +110,7 @@ def default_site_id(project):
 
 def public_config(data):
     if not isinstance(data,dict):raise ValueError('Configuración inválida.')
-    config={key:str(data.get(key,'')).strip() for key in ('projectId','apiKey','driveApiKey','siteId','producerName','color')}
+    config={key:str(data.get(key,'')).strip() for key in ('projectId','apiKey','driveApiKey','siteId','producerName','contactEmail','color')}
     if not re.fullmatch(r'[a-z][a-z0-9-]{4,28}[a-z0-9]',config['projectId']):
         raise ValueError('Ingresá el ID real del proyecto Firebase (no su nombre visible).')
     config['siteId']=config['siteId'] or default_site_id(config['projectId'])
@@ -98,6 +122,9 @@ def public_config(data):
             else:raise ValueError('Pegá la clave web pública de Firebase.')
         if not re.fullmatch(r'[A-Za-z0-9_-]{20,100}',config[key]):raise ValueError('Clave web no válida.')
     config['producerName']=config['producerName'][:150]
+    config['contactEmail']=config['contactEmail'].lower()
+    if config['contactEmail'] and not re.fullmatch(r'[^@\s<>"]{1,64}@[^@\s<>"]{1,180}\.[a-z]{2,24}',config['contactEmail']):
+        raise ValueError('El correo de contacto para tus artistas no es válido.')
     config['color']=config['color'] or '#55d6be'
     if not re.fullmatch(r'#[a-fA-F0-9]{6}',config['color']):raise ValueError('Color inválido.')
     return config
@@ -128,10 +155,10 @@ class Publisher:
             raise ValueError('Primero instalá la web con Conectar portal web → Instalar portal.')
     def install(self,progress):
         result=self.deploy_site(progress,check_services=True)
-        return dict(url=result,mensaje='Portal instalado. Publicá una playlist para generar su enlace.')
+        return dict(url=result,mensaje='Portal instalado y al día. Si todavía no lo hiciste, creá la clave de reproducción (paso 5) y publicá una playlist.')
     def ensure_site_current(self,progress):
         """Si la web o las reglas cambiaron en esta versión de AudioTaller, las vuelve a subir antes de publicar."""
-        if self.config.get('siteHash')==site_hash():return False
+        if self.config.get('siteHash')==site_hash(self.config):return False
         progress('Actualizando la web del portal a la versión nueva…')
         self.deploy_site(progress,check_services=False)
         return True
@@ -190,10 +217,12 @@ class Publisher:
         content={('/'+name):(ASSETS/'public'/name).read_bytes() for name in SITE_FILES}
         # Cada interfaz referencia sus propios recursos. Una pestaña abierta
         # antes de actualizar no debe mezclar HTML nuevo con JavaScript viejo.
-        html=content['/index.html'].decode('utf-8')
+        fill=public_pages(self.config)
+        page=fill(content['/index.html'].decode('utf-8'))
         for name in ('portal.js','portal.css'):
-            html=html.replace('/'+name,'/'+name+'?v='+hashlib.sha256(content['/'+name]).hexdigest()[:12])
-        content['/index.html']=html.encode('utf-8')
+            page=page.replace('/'+name,'/'+name+'?v='+hashlib.sha256(content['/'+name]).hexdigest()[:12])
+        content['/index.html']=page.encode('utf-8')
+        content['/privacidad.html']=fill(content['/privacidad.html'].decode('utf-8')).encode('utf-8')
         content['/config.json']=json.dumps({key:self.config[key] for key in ('projectId','apiKey','driveApiKey')}).encode()
         compressed={path:gzip.compress(value,mtime=0) for path,value in content.items()}
         hashes={path:hashlib.sha256(value).hexdigest() for path,value in compressed.items()}
@@ -204,7 +233,7 @@ class Publisher:
                 self.google(populated['uploadUrl']+'/'+hashes[path],'POST',value,{'Content-Type':'application/octet-stream'},raw=True)
         self.google('https://firebasehosting.googleapis.com/v1beta1/'+version+'?updateMask=status','PATCH',{'status':'FINALIZED'})
         self.google('https://firebasehosting.googleapis.com/v1beta1/sites/'+site+'/releases?'+urlencode({'versionName':version}),'POST',{})
-        self.config['siteHash']=site_hash()
+        self.config['siteHash']=site_hash(self.config)
         with self.connect() as db:
             row=db.execute('SELECT datos FROM portal_config WHERE id=1').fetchone()
             if row:
@@ -462,12 +491,21 @@ def register_cloud_portal(app,connect,data_folder):
     @app.get('/api/portal/config')
     def cloud_status():
         with connect() as db:row=db.execute('SELECT datos FROM portal_config WHERE id=1').fetchone()
-        return jsonify(config=json.loads(row['datos']) if row else {},google=session().configured(),ocupado=active.locked())
+        saved=json.loads(row['datos']) if row else {}
+        url='https://'+saved['siteId']+'.web.app' if saved.get('siteId') else ''
+        portal=dict(url=url,instalado=bool(saved.get('siteHash')),actualizado=saved.get('siteHash')==site_hash(saved))
+        return jsonify(config={k:v for k,v in saved.items() if k!='siteHash'},portal=portal,google=session().configured(),ocupado=active.locked())
     @app.post('/api/portal/config')
     def cloud_configure():
         if active.locked():raise ValueError('Esperá a que termine la publicación antes de cambiar de proyecto.')
         values=public_config(request.get_json() or {})
-        with connect() as db:db.execute('INSERT OR REPLACE INTO portal_config VALUES(1,?)',(json.dumps(values),))
+        with connect() as db:
+            row=db.execute('SELECT datos FROM portal_config WHERE id=1').fetchone()
+            previous=json.loads(row['datos']) if row else {}
+            # Conserva la huella del sitio instalado: así se sabe que el portal existe y si hay que actualizarlo.
+            if previous.get('siteHash') and (previous.get('projectId'),previous.get('siteId'))==(values['projectId'],values['siteId']):
+                values['siteHash']=previous['siteHash']
+            db.execute('INSERT OR REPLACE INTO portal_config VALUES(1,?)',(json.dumps(values),))
         return jsonify(ok=True)
     @app.post('/api/portal/google/cliente')
     def cloud_client():

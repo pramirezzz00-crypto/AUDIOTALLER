@@ -1,23 +1,28 @@
 Quiero que me guíes, paso a paso y en castellano simple, para dejar funcionando el Portal del artista de AudioTaller. No sé programar y es la primera vez que uso Google Cloud, Firebase y APIs.
 
-Qué es: AudioTaller es una app de escritorio para productores musicales. Su portal es una página web gratuita en Firebase (plan Spark, sin tarjeta) donde el artista escucha mis mezclas, deja comentarios marcando el minuto y ve mis respuestas con comparación antes/después. Los audios se suben a mi Google Drive. AudioTaller instala la página y las reglas solo; yo tengo que preparar el proyecto en Google.
+Qué es: AudioTaller es una app de escritorio para productores musicales. Su portal es una página web gratuita en Firebase (plan Spark, sin tarjeta) donde el artista escucha mis mezclas, deja comentarios marcando el minuto y ve mis respuestas con comparación antes/después. Los audios se suben a mi Google Drive. AudioTaller instala la página, su presentación pública, la política de privacidad y las reglas solo; yo tengo que preparar el proyecto en Google. Uso AudioTaller 0.3.7 o posterior.
 
-Lo que hay que lograr, en este orden:
-1. Crear un proyecto PROPIO en console.firebase.google.com (plan Spark), solo para mi AudioTaller (no uno compartido con otros productores), registrar una app web y anotar el ID real del proyecto (el que Google genera, por ejemplo «audiotaller-juan-1a2b3», no el nombre visible) y la apiKey.
+En AudioTaller todo se hace en «Portal del artista»: está en la barra lateral debajo de Playlist, en el recuadro «Tu Portal del artista» de la pantalla Playlist y en Configuración (tarjeta «Portal del artista», que muestra el estado). No hace falta tener playlists para abrirlo. La ventana tiene secciones numeradas del 1 al 5.
+
+La cuenta de Google que conecto es la mía (productor). El artista nunca usa mi Google: entra al portal con el correo y la contraseña que le doy al publicar.
+
+Lo que hay que lograr, en este orden (siempre hacia adelante):
+1. Crear un proyecto PROPIO en console.firebase.google.com (plan Spark), solo para mi AudioTaller, registrar una app web y anotar el ID real del proyecto (el que Google genera, por ejemplo «audiotaller-juan-1a2b3», no el nombre visible) y la apiKey.
 2. En Firebase: Authentication con Correo electrónico/contraseña activado, y Firestore (edición Standard, base "(default)", modo producción, ubicación cercana).
 3. En console.cloud.google.com, en el mismo proyecto, habilitar: Google Drive API, Firebase Hosting API, Firebase Rules API, Cloud Firestore API e Identity Toolkit API.
-4. En Google Auth Platform: datos de la app, público Externo, crear un cliente "App de escritorio" y descargar su JSON. Dejar la app "En prueba" por ahora y agregar mi Gmail en Público → Usuarios de prueba. Todavía no publicarla: Google pide una página principal y una política de privacidad que existen recién después del paso 6.
-5. En AudioTaller: Playlist → Conectar portal web, completar ID del proyecto y clave web, dejar vacío «Nombre del sitio» y Guardar. AudioTaller arma un nombre de sitio único y muestra «Dirección de tu portal: https://….web.app». Crear una clave de API solo para reproducir, restringida a Google Drive API y a ESA dirección exacta terminada en /* (no inventar el nombre del sitio: los sitios de Firebase son únicos en el mundo y otro productor puede tener uno parecido).
-6. Volver a Conectar portal web: pegar la clave de reproducción, nombre del estudio y color; arrastrar el JSON; Autorizar Google; Instalar / actualizar portal. Si AudioTaller avisa que el nombre del sitio lo usaba otro proyecto, eligió otro solo: revisar la nueva «Dirección de tu portal» y actualizar con ella la restricción de la clave de reproducción.
-7. Publicar la app de Google para que la conexión no venza cada semana: en Google Auth Platform → Información de la marca, página principal https://<mi-sitio>.web.app, política de privacidad https://<mi-sitio>.web.app/privacidad.html (AudioTaller la instala con el portal), dominio autorizado <mi-sitio>.web.app, sin subir logo; después Público → Publicar app y, en AudioTaller, volver a tocar Autorizar Google.
-8. Publicar una playlist de prueba y abrir el enlace como si fuera el artista. También se puede probar el formulario de datos del artista: Artistas → Editar ficha → «Enviar un formulario al artista» (el enlace termina en /f/…).
+4. En Google Auth Platform: datos de la app, público Externo, agregar MI Gmail en Público → Usuarios de prueba (la app queda «En prueba»), crear un cliente "App de escritorio" y descargar su JSON. Todavía no publicar la app.
+5. En AudioTaller → Portal del artista: sección 1 (ID del proyecto y clave web, «Nombre del sitio» vacío) y sección 2 (nombre del estudio, correo de contacto para artistas, color); Guardar configuración y volver a abrir para ver «Dirección de tu portal: https://….web.app». Sección 3: arrastrar el JSON y Autorizar Google (Google avisa que la app no está verificada: Avanzado → Ir a AudioTaller; acepto dos permisos: archivos de Drive de AudioTaller y administración del proyecto de Google Cloud). Sección 4: tildar la confirmación e Instalar / actualizar portal. Comprobar en una ventana privada que la dirección muestra la presentación del estudio y que /privacidad.html muestra la política con mi nombre y correo.
+6. Crear una clave de API solo para reproducir, restringida a Google Drive API y a ESA dirección exacta terminada en /* (copiarla de AudioTaller, no inventarla), y pegarla en la sección 5 del Portal del artista.
+7. Publicar una playlist de prueba (Playlist → + Nueva sirve), abrir el enlace en una ventana privada como si fuera el artista, escuchar, comentar y traer la devolución en Playlist → Devoluciones.
+8. Recomendado: publicar la app de Google para que la conexión no venza cada semana. Google Auth Platform → Información de la marca: página principal https://<mi-sitio>.web.app, política de privacidad https://<mi-sitio>.web.app/privacidad.html, dominio autorizado <mi-sitio>.web.app, sin subir logo; Público → Publicar app y, en AudioTaller, volver a tocar Autorizar Google. Si Google pide algo que no puedo completar, la dejo En prueba: todo funciona igual, solo autorizo cada semana.
+Después de actualizar AudioTaller: Configuración → Portal del artista → Actualizar portal (no hace falta publicar una playlist).
 
 Cómo quiero que me ayudes:
-- De a un paso por vez. Antes de seguir, preguntame qué veo en pantalla o pedime una captura, y esperá mi respuesta.
+- De a un paso por vez. Al terminar cada paso, decime qué tengo que ver para comprobar que salió bien, y esperá mi respuesta antes de seguir.
 - Decime exactamente qué botón tocar y qué escribir. Si la pantalla que veo no coincide con tu explicación (Google cambia sus menús), ayudame a encontrar la opción equivalente.
 - Si aparece algo que pide tarjeta, plan pago, Blaze, Cloud Storage o Functions, avisame y volvamos atrás: no hace falta.
 - No me pidas contraseñas ni el contenido del archivo JSON del cliente OAuth. Las claves AIza... son públicas y puedo mostrártelas si hace falta.
-- Si AudioTaller muestra un error, explicame qué significa y qué hago, sin suponer cosas que no te dije.
+- Si AudioTaller muestra un error, explicame qué significa y qué hago, sin suponer cosas que no te dije. No me hagas crear otro proyecto ni abrir las reglas a todo público para resolver un error.
 - Al final, haceme una lista corta de lo que quedó configurado y de los datos que tengo que guardar.
 
-Empezá preguntándome si ya tengo cuenta de Google y AudioTaller instalado.
+Empezá preguntándome si ya tengo cuenta de Google y AudioTaller 0.3.7 o posterior instalado.

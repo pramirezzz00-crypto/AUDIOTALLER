@@ -13,7 +13,7 @@ from unittest.mock import patch,Mock
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 import app
 from cloud_auth import CredentialStore,GoogleSession,CloudError
-from cloud_portal import Publisher,decode,public_config
+from cloud_portal import Publisher,decode,public_config,site_hash
 from catalog import playlist_data
 
 CONFIG=dict(projectId='audiotaller-test',apiKey='AIza'+'X'*35,driveApiKey='AIza'+'Y'*35,
@@ -146,6 +146,41 @@ class CloudPortalTest(unittest.TestCase):
         self.assertFalse(any('cloudrun' in url.lower() or 'billing' in url.lower() or 'storage.googleapis.com' in url for url,_,_ in calls))
         config=next(value for value in uploaded if value.startswith(b'{'))
         self.assertNotIn(b'TOKEN_SIMULADO',config)
+
+    def test_paginas_publicas_con_nombre_y_contacto_del_productor(self):
+        uploaded={}
+        def google(url,method='GET',data=None,headers=None,raw=False):
+            if url.endswith('/rulesets'):return 200,{},dict(name='projects/audiotaller-test/rulesets/rule')
+            if url.endswith('/versions') and method=='POST':return 200,{},dict(name='sites/audiotaller-test-portal/versions/new')
+            if url.endswith(':populateFiles'):
+                self.hashes=data['files']
+                return 200,{},dict(uploadRequiredHashes=list(data['files'].values()),uploadUrl='https://upload-firebasehosting.googleapis.com/files')
+            if 'upload-firebasehosting' in url:
+                path=next(k for k,v in self.hashes.items() if url.endswith(v));uploaded[path]=gzip.decompress(data).decode('utf-8');return 200,{},b''
+            return 200,{},{}
+        publisher=Publisher(app.db_open,Mock(token=lambda:'TOKEN'),dict(CONFIG,producerName='Estudio <Norte>',contactEmail='hola@norte.com'))
+        with patch.object(publisher,'google',side_effect=google):publisher.install(lambda message:None)
+        home,policy=uploaded['/index.html'],uploaded['/privacidad.html']
+        for page in (home,policy):
+            self.assertIn('Estudio &lt;Norte&gt;',page);self.assertIn('mailto:hola@norte.com',page);self.assertNotIn('{{',page)
+        self.assertIn('href="/privacidad.html"',home)   # Google pide que la página principal enlace la política
+        self.assertEqual(publisher.config['siteHash'],site_hash(publisher.config))
+        self.assertNotEqual(site_hash(publisher.config),site_hash(dict(publisher.config,contactEmail='otro@norte.com')))
+
+    def test_estado_del_portal_y_correo_de_contacto(self):
+        with self.assertRaises(ValueError):public_config({**CONFIG,'contactEmail':'no es un correo'})
+        self.assertEqual(public_config({**CONFIG,'contactEmail':'Hola@Norte.com'})['contactEmail'],'hola@norte.com')
+        self.c.post('/api/portal/config',json=CONFIG)
+        portal=self.c.get('/api/portal/config').json['portal']
+        self.assertEqual(portal['url'],'https://audiotaller-test-portal.web.app');self.assertFalse(portal['instalado'])
+        with app.db_open() as db:   # como si se hubiera instalado con estos datos
+            saved=json.loads(db.execute('SELECT datos FROM portal_config WHERE id=1').fetchone()['datos'])
+            db.execute('UPDATE portal_config SET datos=? WHERE id=1',(json.dumps(dict(saved,siteHash=site_hash(saved))),))
+        data=self.c.get('/api/portal/config').json
+        self.assertTrue(data['portal']['instalado']);self.assertTrue(data['portal']['actualizado']);self.assertNotIn('siteHash',data['config'])
+        self.c.post('/api/portal/config',json=dict(CONFIG,producerName='Otro nombre'))   # guardar conserva la instalación
+        portal=self.c.get('/api/portal/config').json['portal']
+        self.assertTrue(portal['instalado']);self.assertFalse(portal['actualizado'])   # hay que volver a subir la web
 
     def test_error_de_subida_no_reemplaza_documento_publicado(self):
         with patch.object(self.publisher,'check_ready'),patch.object(self.publisher,'ensure_site_current'),patch.object(self.publisher,'get_document',return_value={'fields':{'artistEmail':{'stringValue':'artista@example.com'},'artistUid':{'stringValue':'uid'}}}),\

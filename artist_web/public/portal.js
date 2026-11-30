@@ -353,7 +353,10 @@ function renderSide() {
 // ── Inicio ──
 // /f/<id> es el formulario de datos del artista; /p/<id> la playlist de escucha.
 const FORM_MODE = location.pathname.startsWith('/f/');
+// La raíz del sitio es la presentación pública del estudio (la piden Google y los artistas): sin enlace de playlist no hay ingreso.
+const HOME_MODE = !FORM_MODE && /^\/(index\.html)?$/.test(location.pathname);
 if (FORM_MODE) startArtistForm();
+else if (HOME_MODE) { el('access').hidden = true; el('home').hidden = false; }
 else (async () => {
     try {
         config = await (await fetch('/config.json', {cache: 'no-store'})).json();

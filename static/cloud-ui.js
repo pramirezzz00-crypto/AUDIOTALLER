@@ -35,37 +35,32 @@ function portalGuideDialog(){
 }
 async function portalSetupDialog(){
     const state=await api('/api/portal/config'),config=state.config;
-    formDialog('Conectar portal del artista',`<p>Conectá tu espacio de publicaciones y tu Google usando el plan gratuito Spark. Después podrás publicar, recibir devoluciones y copiar invitaciones desde cada playlist.</p>
-      <p role="status">${state.google.conectado?'✓ Google conectado':'○ Conectar Google'} · ${config.projectId?'✓ Espacio configurado':'○ Elegir espacio de publicaciones'}</p>
-      <label id="cloudProfileDrop" class="drop-zone">Importar perfil de conexión de AudioTaller<input type="file" accept="application/json,.json"><span role="status"></span></label>
-      <p class="portal-guide-hint">¿Primera vez? <button type="button" class="alt" onclick="portalGuideDialog()">📘 Abrir el instructivo paso a paso</button></p>
-      <p class="muted">Si te entregaron un perfil de conexión, importalo y autorizá tu cuenta. No necesitás escribir código. Este piloto todavía requiere que el responsable prepare el espacio Firebase; el alta universal depende de la verificación de Google para la versión distribuible.</p>
-      <details><summary>Configuración avanzada · preparar el espacio gratuito</summary><ol>
-        <li><a href="https://console.firebase.google.com/" target="_blank" rel="noopener noreferrer">Abrir Firebase</a> y crear un proyecto, sin activar facturación.</li>
-        <li>Agregar una aplicación web para obtener el ID y la clave web pública.</li>
-        <li>En Authentication, habilitar Correo/contraseña. En Firestore, crear la base <b>default</b>.</li>
-        <li>En la <a href="https://console.cloud.google.com/apis/dashboard" target="_blank" rel="noopener noreferrer">consola de Google Cloud</a>, habilitar Drive API, Firebase Hosting API y Firebase Rules API en ese mismo proyecto.</li>
-        <li>Configurar consentimiento OAuth y crear un cliente de tipo <b>Aplicación de escritorio</b>. Descargar su JSON. Si el consentimiento está en prueba, agregar tu correo como usuario de prueba.</li>
-      </ol><p class="muted">Esta primera preparación del desarrollador requiere la consola de Google. Para una distribución general se configura un cliente OAuth común y su verificación; no se deben repartir credenciales privadas de servidor.</p>
-      <h3>2. Datos públicos del proyecto</h3>
+    const [statusText,statusClass]=portalStatusText(state),url=state.portal?.url;
+    formDialog('Portal del artista',`<p>La página web donde tus artistas escuchan las mezclas y te dejan devoluciones. Se arma en tu propio proyecto gratuito de Firebase (plan Spark), siguiendo el <button type="button" class="link" onclick="portalGuideDialog()">instructivo paso a paso</button>.</p>
+      <p role="status" class="${statusClass}">${esc(statusText)}${url?` Dirección de tu portal: <b>${esc(url)}</b>`:''}</p>
+      <label id="cloudProfileDrop" class="drop-zone">¿Te pasaron un perfil de conexión de AudioTaller? Importalo acá<input type="file" accept="application/json,.json"><span role="status"></span></label>
+      <h3>1. Datos de tu proyecto de Firebase</h3>
       <label>ID del proyecto<input name="projectId" value="${esc(config.projectId)}" placeholder="audiotaller-ejemplo" required></label>
-      <label>Clave web pública de Firebase<input name="apiKey" value="${esc(config.apiKey)}" required autocomplete="off"></label>
-      <label>Clave pública para reproducción desde Drive<input name="driveApiKey" value="${esc(config.driveApiKey)}" placeholder="Vacío = usar la clave web de Firebase" autocomplete="off"></label>
-      <p class="muted">La clave de reproducción debe permitir Google Drive API y el dominio del portal. No es una contraseña ni una clave privada.</p>
+      <label>Clave web pública de Firebase (apiKey)<input name="apiKey" value="${esc(config.apiKey)}" required autocomplete="off"></label>
       <label>Nombre del sitio (vacío = uno único para tu proyecto)<input name="siteId" value="${esc(config.siteId)}" placeholder="Se genera solo al guardar"></label>
-      ${config.siteId ? `<p class="ok-green">Dirección de tu portal: <b>https://${esc(config.siteId)}.web.app</b> — usá exactamente esta dirección para restringir la clave de reproducción.</p>`
-        : '<p class="muted">Los nombres de sitio de Firebase son únicos en todo el mundo. Al guardar, AudioTaller arma uno único para tu proyecto y te muestra la dirección exacta. Si al instalar ese nombre ya lo usa otro productor, elige otro solo.</p>'}
       <p class="muted">Cada productor usa <b>su propio</b> proyecto de Firebase: no compartas el proyecto ni sus claves con otros productores.</p>
-      <label>Nombre de tu estudio / productor<input name="producerName" value="${esc(config.producerName)}" maxlength="150"></label>
+      <h3>2. Cómo te ven tus artistas</h3>
+      <label>Nombre de tu estudio o productor<input name="producerName" value="${esc(config.producerName)}" maxlength="150" placeholder="Estudio Norte"></label>
+      <label>Correo de contacto para tus artistas<input name="contactEmail" type="email" value="${esc(config.contactEmail || '')}" maxlength="250" placeholder="contacto@tuestudio.com"></label>
+      <p class="muted">Aparecen en la página principal del portal y en su política de privacidad, que Google pide para publicar tu app. Usá un correo que revises.</p>
       <label>Color del portal<input type="color" name="color" value="${esc(config.color || '#55d6be')}"></label>
-      <p>Guardá estos datos antes de instalar.</p>
-      <label id="cloudClientDrop" class="drop-zone">Arrastrá o elegí el JSON del cliente OAuth de escritorio<input type="file" accept="application/json,.json"><span role="status"></span></label></details>
-      <h3>Conectar tu Google</h3><p id="cloudGoogleState" role="status">${esc(state.google.estado)} · ${state.google.cliente?'Conexión preparada':'Falta el perfil de conexión'}</p>
+      <p>Tocá <b>Guardar configuración</b> (abajo) y volvé a abrir esta ventana: vas a ver la dirección exacta de tu portal.</p>
+      <h3>3. Cliente de Google y autorización</h3>
+      <label id="cloudClientDrop" class="drop-zone">Arrastrá o elegí el JSON del cliente OAuth de escritorio<input type="file" accept="application/json,.json"><span role="status"></span></label>
+      <p id="cloudGoogleState" role="status">${esc(state.google.estado)} · ${state.google.cliente?'Cliente importado':'Falta el cliente OAuth'}</p>
       <div class="row"><button type="button" class="alt" id="cloudConnect">Autorizar Google</button><button type="button" class="alt" id="cloudDisconnect">Desconectar en esta PC</button></div>
-      <p class="muted">Google solicitará acceso a los archivos de esta app y administración de los recursos de tu proyecto para desplegar el portal. Las credenciales se protegen con tu cuenta de Windows o el Llavero de macOS. Desconectar no borra publicaciones.</p>
-      <h3>4. Instalar la web</h3><label><input type="checkbox" id="cloudDedicated"> Confirmo que este proyecto es exclusivo de AudioTaller. La instalación configura las reglas de Firestore y la web del sitio indicado.</label>
+      <p class="muted">Google pide dos permisos: los archivos de Drive que crea AudioTaller y la administración de tu proyecto de Google Cloud (para instalar el portal). Las credenciales se protegen con tu cuenta de Windows o el Llavero de macOS. Desconectar no borra publicaciones.</p>
+      <h3>4. Instalar o actualizar el portal</h3><label><input type="checkbox" id="cloudDedicated" ${state.portal?.instalado?'checked':''}> Confirmo que este proyecto es exclusivo de AudioTaller. La instalación configura las reglas de Firestore y la web del sitio indicado.</label>
       <button type="button" id="cloudInstall">Instalar / actualizar portal en Firebase</button><p id="cloudInstallState" role="status"></p>
-      <p class="muted">No activa Blaze, Cloud Storage ni facturación. Los audios van a tu Drive y quedan compartidos por enlace. Google aplica sus límites gratuitos.</p>`,async data=>{
+      <p class="muted">Usalo también después de actualizar AudioTaller o de cambiar tu nombre o tu correo de contacto: no hace falta publicar una playlist. No activa Blaze, Cloud Storage ni facturación.</p>
+      <h3>5. Clave de reproducción</h3>
+      <label>Clave pública para reproducción desde Drive<input name="driveApiKey" value="${esc(config.driveApiKey)}" placeholder="Vacío = usar la clave web de Firebase" autocomplete="off"></label>
+      <p class="muted">Creala en Google Cloud restringida a <b>Google Drive API</b> y a la dirección de tu portal${url?` (<b>${esc(url)}/*</b>)`:''}. No es una contraseña ni una clave privada.</p>`,async data=>{
         await api('/api/portal/config',body(data));
     },form=>{
         $('iterationSubmit').textContent='Guardar configuración';
@@ -210,4 +205,39 @@ async function feedbackDialog(scope={}){
             catch(error){$('iterationError').textContent=error.message;}finally{button.disabled=false;}});
         form.querySelectorAll('[data-feedback-song]').forEach(button=>button.onclick=()=>{const note=notes[Number(button.dataset.feedbackSong)];if(dialogDirty && !confirm('Hay seguimiento sin guardar. ¿Salir igualmente?'))return;dialogDirty=false;closeIterationDialog();openSong(note.cancion_id).catch(report);});
     });
+}
+
+// ── Estado del portal: tarjeta en Configuración y avisos que dependen de él ──
+// Se puede llegar siempre (barra lateral, Playlist y Configuración), aunque todavía no haya ninguna playlist.
+function portalStatusText(state){
+    const portal=state.portal || {};
+    if(!state.config?.projectId)return ['Todavía no conectaste el portal del artista.','muted'];
+    if(!state.google?.conectado)return ['El proyecto está configurado, pero falta autorizar Google en esta PC.','warn-amber'];
+    if(!portal.instalado)return ['Google está conectado. Falta instalar el portal.','warn-amber'];
+    if(!portal.actualizado)return ['El portal está instalado, pero su web es de una versión anterior o cambiaron tus datos públicos. Tocá Actualizar portal.','warn-amber'];
+    return ['El portal está instalado y al día.','ok-green'];
+}
+function portalCardHtml(){
+    setTimeout(()=>portalCardRefresh().catch(()=>{}),0);
+    return `<section class="card upd-card" id="portalCard" aria-labelledby="portalCardTitle">
+      <div><div class="eyebrow">Playlist · página web para tus artistas</div><h2 id="portalCardTitle">Portal del artista</h2>
+        <p class="muted" id="portalCardState" role="status">Revisando el portal…</p></div>
+      <div class="mig-card-actions" id="portalCardActions"><button class="mk-btn" onclick="portalSetupDialog().catch(report)">Configurar portal</button>
+        <button class="mk-btn" onclick="portalGuideDialog()">Instructivo del portal</button></div></section>`;
+}
+async function portalCardRefresh(){
+    const box=$('portalCardState');if(!box)return;
+    const state=await api('/api/portal/config'),[text,cls]=portalStatusText(state),url=state.portal?.url;
+    box.className=cls;
+    box.innerHTML=esc(text)+(url&&state.portal.instalado?` Dirección: <a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(url)}</a>`:'');
+    $('portalCardActions').innerHTML=`<button class="${state.portal?.instalado?'mk-btn':'btn-primary'}" onclick="portalSetupDialog().catch(report)">${state.config?.projectId?'Configurar portal':'Conectar portal'}</button>
+      ${state.portal?.instalado&&state.google?.conectado?`<button class="${state.portal.actualizado?'mk-btn':'btn-primary'}" id="portalCardUpdate" onclick="portalUpdateNow(this).catch(report)">Actualizar portal</button>`:''}
+      ${url&&state.portal?.instalado?`<a class="mk-btn" href="${esc(url)}" target="_blank" rel="noopener noreferrer">Abrir portal</a><a class="mk-btn" href="${esc(url)}/privacidad.html" target="_blank" rel="noopener noreferrer">Ver política de privacidad</a>`:''}
+      <button class="mk-btn" onclick="portalGuideDialog()">Instructivo del portal</button>`;
+}
+// Vuelve a subir la web del portal (sin publicar ninguna playlist): sirve después de actualizar AudioTaller o de cambiar el nombre o el contacto.
+async function portalUpdateNow(button){
+    const box=$('portalCardState');button.disabled=true;
+    try{const result=await cloudOperation('/api/portal/instalar',{proyecto_dedicado:true},box);notify('Portal actualizado: '+result.url);}
+    finally{button.disabled=false;await portalCardRefresh().catch(()=>{});}
 }

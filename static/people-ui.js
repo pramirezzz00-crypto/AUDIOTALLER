@@ -277,6 +277,7 @@ function artistFormPanel() {
     if (af.loadedFor !== (w.id || '')) { af.loadedFor = w.id || ''; af.list = []; af.review = null; if (w.id) afRefresh().catch(report); }
     if (af.review) return afReviewPanel();
     const until = days => new Date(Date.now() + days * 86400000).toLocaleDateString('es-AR', {day: 'numeric', month: 'long'});
+    setTimeout(() => afPortalStatus().catch(() => {}), 0);
     return `<h2>Formulario para que el artista complete sus datos</h2>
       <p class="muted">AudioTaller crea un enlace privado en tu portal. Se lo mandás por WhatsApp o mail, el artista lo completa desde el celular sin crear cuenta
         (proyecto, integrantes y autores, SADAIC/AADI, plataformas y contacto) y vos revisás e importás dato por dato. Se puede enviar una sola vez y vence.</p>
@@ -292,14 +293,24 @@ function artistFormPanel() {
           <span class="row-tight">${f.estado === 'pendiente' ? `<button class="mk-btn" onclick="afInvite('${f.id}')">Copiar invitación</button><button class="mk-btn" onclick="afFetch('${f.id}').catch(afError)">Buscar respuesta</button><button class="link" onclick="afClose('${f.id}',false).catch(afError)">Anular</button>` : ''}
             ${f.estado === 'recibido' ? `<button class="btn-primary" onclick="afFetch('${f.id}',true).catch(afError)">Revisar e importar</button>` : ''}
             ${f.estado === 'importado' && f.tiene_respuesta ? `<button class="mk-btn" onclick="afHistory('${f.id}').catch(afError)">Ver respuesta</button>` : ''}</span></div>`; }).join('')}</div>` : ''}
-      <p class="insp-help">Necesita el portal del artista conectado (Playlist → Conectar portal web). Los datos viajan por tu propio proyecto de Firebase y se borran del portal al importarlos; la respuesta queda como registro en AudioTaller.</p>
+      <p class="insp-help" id="afPortalState"></p>
+      <p class="insp-help">El enlace usa tu portal del artista. Los datos viajan por tu propio proyecto de Firebase y se borran del portal al importarlos; la respuesta queda como registro en AudioTaller.</p>
       <button class="btn-ghost" onclick="ppl.wizard.path='manual';paintArtists()">Prefiero cargar los datos yo</button>`;
+}
+// Estado real del portal (no un texto fijo): si falta algo, lleva directo a configurarlo.
+async function afPortalStatus() {
+    const box = $('afPortalState'); if (!box || typeof portalStatusText !== 'function') return;
+    const state = await api('/api/portal/config'), [text, cls] = portalStatusText(state);
+    if (!box.isConnected) return;
+    box.className = 'insp-help ' + cls;
+    const ready = state.config?.projectId && state.google?.conectado && state.portal?.instalado && state.portal?.actualizado;
+    box.innerHTML = esc(text) + (ready ? '' : ' <button class="link" onclick="portalSetupDialog().catch(report)">Configurar portal</button>');
 }
 function afError(error) {
     const box = $('afStatus');
     if (!box) return report(error);
     box.className = 'warn-amber';
-    box.innerHTML = esc(error.message) + (/configur|conect|autoriz|Google|Firebase/i.test(error.message) ? ' <button class="link" onclick="portalSetupDialog().catch(report)">Conectar portal web</button>' : '');
+    box.innerHTML = esc(error.message) + (/configur|conect|autoriz|Google|Firebase/i.test(error.message) ? ' <button class="link" onclick="portalSetupDialog().catch(report)">Portal del artista</button>' : '');
 }
 function afRepaint() { const panel = $('afPanel'); if (panel) panel.innerHTML = artistFormPanel(); }
 async function afRefresh() {

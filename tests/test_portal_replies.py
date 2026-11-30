@@ -30,7 +30,7 @@ class PortalRepliesTest(unittest.TestCase):
         self.v2, self.v3 = up('Mix V2.wav'), up('Mix V3.wav')
         self.pid = self.c.post('/api/playlists', json={'nombre': 'Escucha', 'archivos': [self.v2]}).json['id']
         self.c.post('/api/portal/config', json=CONFIG)
-        self.publisher = Publisher(app.db_open, Mock(token=lambda: 'TOKEN'), dict(CONFIG, siteHash=site_hash()))
+        self.publisher = Publisher(app.db_open, Mock(token=lambda: 'TOKEN'), dict(CONFIG, siteHash=site_hash(CONFIG)))
         self.remote = {}
 
     def tearDown(self):
@@ -97,7 +97,7 @@ class PortalRepliesTest(unittest.TestCase):
         with patch.object(self.publisher, 'deploy_site') as deploy:
             self.assertTrue(self.publisher.ensure_site_current(lambda m: None))
             deploy.assert_called_once()
-        self.publisher.config['siteHash'] = site_hash()
+        self.publisher.config['siteHash'] = site_hash(self.publisher.config)
         with patch.object(self.publisher, 'deploy_site') as deploy:
             self.assertFalse(self.publisher.ensure_site_current(lambda m: None))
             deploy.assert_not_called()

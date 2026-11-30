@@ -103,3 +103,6 @@ select{width:100%;font:16px var(--font);color:var(--text);background:var(--deep)
 .f-combo{position:relative}.f-suggest{position:absolute;left:0;right:0;top:100%;z-index:20;background:var(--panel);border:1px solid var(--line2);border-radius:8px;margin-top:4px;max-height:260px;overflow:auto;box-shadow:0 8px 24px rgba(0,0,0,.4)}
 .f-suggest button{display:block;width:100%;text-align:left;border:0;border-radius:0;background:none;min-height:42px;padding:10px 12px}.f-suggest button:hover,.f-suggest button:focus{background:var(--deep)}
 .f-photo-field{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:8px}.f-photo-field .f-field{flex:1;min-width:200px}
+.home-card p,.home-list li{line-height:1.6}
+.home-list{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:8px}
+.access-card a,footer.fine a{color:var(--accent)}
