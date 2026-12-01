@@ -70,12 +70,18 @@ service cloud.firestore {
       allow list, create, update, delete: if false;
       match /respuestas/{uid} {
         allow get: if budgetMember() && request.auth.uid == uid;
-        allow create, update: if budgetMember() && request.auth.uid == uid
+        // Una vez aceptada una versión, esa respuesta queda cerrada: si hace falta un cambio, el productor manda otra versión.
+        allow create: if validAnswer(uid);
+        allow update: if validAnswer(uid)
+          && !(resource.data.decision == 'aceptado' && resource.data.revision == request.resource.data.revision);
+        function validAnswer(uid) {
+          return budgetMember() && request.auth.uid == uid
           && request.resource.data.keys().hasOnly(['decision', 'comentario', 'revision', 'createdAt', 'email'])
           && request.resource.data.decision in ['aceptado', 'rechazado', 'ajuste']
           && request.resource.data.comentario is string && request.resource.data.comentario.size() <= 2000
           && request.resource.data.revision == get(/databases/$(database)/documents/budgets/$(budgetId)).data.revision
           && request.resource.data.createdAt == request.time;
+        }
         allow list, delete: if false;
       }
     }

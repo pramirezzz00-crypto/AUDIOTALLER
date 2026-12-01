@@ -25,7 +25,8 @@ function paintPortalPane() {
         return `<article class="card pp-person"><div class="pp-person-head"><div><strong>${esc(p.nombre || p.email)}</strong>${p.nombre ? `<small class="muted">${esc(p.email)}</small>` : ''}</div>
             <span class="muted">${p.activos ? countLabel(p.activos, 'elemento activo', 'elementos activos') : 'Sin nada activo'}</span></div>
           <div class="pp-cred"><span>Usuario <code>${esc(p.email)}</code></span>
-            <span>Contraseña ${p.password ? `<code>${shown ? esc(p.password) : '••••••••'}</code> <button class="link" onclick="portalPane.show['${esc(p.email)}']=${!shown};paintPortalPane()">${shown ? 'Ocultar' : 'Ver'}</button>` : '<span class="muted">no está guardada en esta PC (la tiene el artista)</span>'}</span></div>
+            <span>Contraseña ${p.password ? `<code>${shown ? esc(p.password) : '••••••••'}</code> <button class="link" onclick="portalPane.show['${esc(p.email)}']=${!shown};paintPortalPane()">${shown ? 'Ocultar' : 'Ver'}</button>` : '<span class="muted">no está guardada en esta PC</span>'}
+              · <button class="link" onclick="portalNewPassword('${esc(p.email)}').catch(report)" title="Si la olvidó o no la tenés: se crea una nueva y queda guardada acá">Contraseña nueva</button></span></div>
           <div class="pp-lists"><div><span class="eyebrow">Playlists</span>${p.playlists.map(x => `<div class="pp-item"><a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${esc(x.titulo)}</a>
               ${stateTag(x.archivada ? 'En historial' : x.estado, x.estado === 'Publicado' && !x.archivada ? 'ok' : '')}</div>`).join('') || '<p class="insp-help">Ninguna.</p>'}</div>
             <div><span class="eyebrow">Presupuestos</span>${p.presupuestos.map(x => `<div class="pp-item"><button class="link" onclick="bud.sel='${x.id}';go('budgetsPane')">${esc(x.titulo)}${x.numero ? ' · N.° ' + esc(x.numero) : ''}</button>
@@ -34,7 +35,7 @@ function paintPortalPane() {
     };
     $('portalPane').innerHTML = `<div class="pp-wrap"><div class="pp-head"><div><h1>Portal del artista</h1>
         <p class="muted">Lo que compartiste con cada persona y sus accesos. Cada artista entra a ${portalPane.root ? `<a href="${esc(portalPane.root)}" target="_blank" rel="noopener noreferrer">${esc(portalPane.root.replace('https://', ''))}</a>` : 'la portada de tu portal'} con su correo y contraseña y ve sus playlists y presupuestos.</p></div>
-        <div class="row"><button class="mk-btn" onclick="portalGuideDialog()">Instructivo</button><button class="mk-btn" onclick="portalSetupDialog().catch(report)">Configurar portal</button></div></div>
+        <div class="row"><button class="mk-btn" onclick="portalSyncNow(this).catch(report)">Revisar respuestas del portal</button><button class="mk-btn" onclick="portalGuideDialog()">Instructivo</button><button class="mk-btn" onclick="portalSetupDialog().catch(report)">Configurar portal</button></div></div>
       <div class="mig-tabs" role="tablist"><button class="${portalPane.tab !== 'registro' ? 'is-on' : ''}" onclick="portalPane.tab='personas';paintPortalPane()">Accesos (${d.personas.length})</button>
         <button class="${portalPane.tab === 'registro' ? 'is-on' : ''}" onclick="portalPane.tab='registro';paintPortalPane()">Registro (${d.registro.length})</button></div>
       <input class="pp-search" placeholder="Buscar por persona, playlist o presupuesto" value="${esc(portalPane.q)}" oninput="portalPane.q=this.value;clearTimeout(portalPane.t);portalPane.t=setTimeout(()=>{paintPortalPane();const s=document.querySelector('.pp-search');s.focus();s.setSelectionRange(s.value.length,s.value.length)},250)">
@@ -47,4 +48,13 @@ function portalLogHtml(q) {
       ${rows.map(r => `<tr><td class="mono">${esc(new Date(r.fecha).toLocaleString('es-AR', {dateStyle: 'short', timeStyle: 'short'}))}</td><td><b>${esc(r.tipo === 'presupuesto' ? 'Presupuesto' : 'Playlist')}</b> · ${esc(r.titulo)}</td>
         <td>${esc(r.accion)}${r.detalle && !/^https?:/.test(r.detalle) ? `<br><small class="muted">«${esc(r.detalle)}»</small>` : ''}</td><td>${(r.personas || []).map(esc).join(', ')}</td></tr>`).join('')
         || '<tr><td colspan="4" class="muted">Sin movimientos todavía. Desde esta versión queda registrado cada envío, actualización, respuesta y retiro.</td></tr>'}</tbody></table></div>`;
+}
+
+// Contraseña nueva para un acceso (el artista la olvidó y no le llegó el correo de recuperación, o no la tenés guardada).
+async function portalNewPassword(email) {
+    if (!await appConfirm({title: 'Contraseña nueva', message: `¿Crear una contraseña nueva para ${email}?`, detail: 'La anterior deja de funcionar. La nueva queda guardada acá para mandársela por WhatsApp o correo.', confirmLabel: 'Crear contraseña nueva', danger: false})) return;
+    const r = await api('/api/portal/accesos/clave', body({email}));
+    portalPane.show[email] = true;
+    await renderPortalPane();
+    notify(`Contraseña nueva para ${email}: ${r.password}. Mandásela con los botones de abajo.`);
 }

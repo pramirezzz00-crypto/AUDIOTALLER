@@ -206,8 +206,13 @@ def register_budgets(app, connect, logo_path, data_folder=None):
             for identity, doc in docs.items():
                 songs, scope = songs_in_scope(db, doc)
                 totals = compute(doc, songs)
+                portal = doc.get('portal') or {}
+                rev = portal.get('revision', 1)
+                answers = [dict(email=a.get('email', ''), decision=a.get('decision', ''), comentario=a.get('comentario', ''))
+                           for a in (portal.get('respuestas') or {}).values() if a.get('revision') == rev]
                 out.append(dict(id=identity, titulo=doc['titulo'], cliente=doc['cliente'], numero=doc.get('numero', ''), estado=doc['estado'],
-                                total=totals['total'], moneda=doc['moneda'], alcance=scope, creado=doc.get('creado', ''), actualizado=doc.get('actualizado', '')))
+                                total=totals['total'], moneda=doc['moneda'], alcance=scope, creado=doc.get('creado', ''), actualizado=doc.get('actualizado', ''),
+                                en_portal=bool(portal.get('id')) and not portal.get('retirado'), destinatarios=len(portal.get('miembros') or {}), respuestas=answers))
         out.sort(key=lambda b: b['actualizado'] or b['creado'], reverse=True)
         return jsonify(presupuestos=out)
 

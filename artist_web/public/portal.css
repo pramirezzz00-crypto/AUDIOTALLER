@@ -116,3 +116,9 @@ select{width:100%;font:16px var(--font);color:var(--text);background:var(--deep)
 .budget-text{white-space:pre-wrap;margin:6px 0 0}
 .budget-answer textarea{width:100%;margin:10px 0}
 @media print{header.top,.no-print,#notice,#error{display:none!important}body{background:#fff;color:#000}.f-card{border:1px solid #ccc;background:#fff}}
+
+/* 0.4.1: volver a Mi portal, recuperar contraseña, presupuesto cerrado y autor de cada devolución */
+#homeLink{font-weight:600;margin-right:6px}
+.forgot{align-self:flex-start;font-size:13px;margin-top:-4px}
+.budget-locked{border-color:var(--ok,#5ED17E)}
+.note .author{font-size:12px;font-weight:700;color:var(--accent);margin-left:auto}

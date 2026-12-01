@@ -29,7 +29,10 @@ async function authCall(operation, values) {
     if (!response.ok) throw Error('No se pudo ingresar. Revisá correo y contraseña o consultá a tu productor.');
     return result;
 }
-function saveAccount(value) { account = value; store.set(sessionKey(), JSON.stringify(value), sessionStorage); }
+function saveAccount(value) { account = value; store.set(sessionKey(), JSON.stringify(value), sessionStorage); showHomeLink(); }
+function showHomeLink() { const link = el('homeLink'); if (link) link.hidden = !account || /^\/(index\.html)?$/.test(location.pathname); }
+// Si la sesión ya está abierta no se muestra el ingreso mientras carga (antes aparecía un segundo y entraba sola).
+function revealAccessIfEmpty() { if (!el('app').hidden || el('budgetRoot') || el('homeRoot')) return; el('access').hidden = false; }
 async function refreshAccount() {
     if (!account || account.expires > Date.now() + 60000) return;
     const response = await fetch('https://securetoken.googleapis.com/v1/token?key=' + encodeURIComponent(config.apiKey),
@@ -41,7 +44,7 @@ async function refreshAccount() {
 function logout() {
     audio.pause(); audio.removeAttribute('src'); account = null; data = null; signature = '';
     store.del(sessionKey(), sessionStorage);
-    el('app').hidden = true; el('access').hidden = false; el('logout').hidden = true; el('who').textContent = ''; el('notice').hidden = true;
+    el('app').hidden = true; el('access').hidden = false; el('logout').hidden = true; el('who').textContent = ''; el('notice').hidden = true; showHomeLink();
     if (el('homeRoot') || el('budgetRoot')) location.reload();   // Mi portal y presupuestos: se vuelve a la portada limpia
 }
 el('accessForm').onsubmit = async event => {
@@ -54,6 +57,18 @@ el('accessForm').onsubmit = async event => {
     } catch (error) { showError(error.message); } finally { el('login').disabled = false; }
 };
 el('logout').onclick = logout;
+el('forgot').onclick = async () => {
+    const email = el('email').value.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { el('forgotMsg').textContent = 'Escribí tu correo arriba y tocá de nuevo «¿Olvidaste tu contraseña?».'; el('email').focus(); return; }
+    if (!config?.apiKey) return;
+    el('forgot').disabled = true;
+    try {
+        await fetch('https://identitytoolkit.googleapis.com/v1/accounts:sendOobCode?key=' + encodeURIComponent(config.apiKey),
+            {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({requestType: 'PASSWORD_RESET', email})});
+        el('forgotMsg').textContent = 'Si ese correo tiene acceso, te llegó un mail para elegir una contraseña nueva (mirá también en Spam). Si no llega, pedile al estudio que te genere una.';
+    } catch { el('forgotMsg').textContent = 'No se pudo conectar. Revisá tu Internet y volvé a intentar.'; }
+    finally { el('forgot').disabled = false; }
+};
 
 // ── Datos ──
 async function firestore(path, options = {}) {
@@ -312,7 +327,7 @@ el('composer').onsubmit = async event => {
 function renderSide() {
     const item = items[current]; if (!item) return;
     const mine = notesFor(item);
-    el('sideTitle').textContent = 'Tus devoluciones en «' + (item.titulo || item.nombre) + '»';
+    el('sideTitle').textContent = (bandMembers() ? 'Devoluciones de la banda en «' : 'Tus devoluciones en «') + (item.titulo || item.nombre) + '»';
     const counts = el('counts'); counts.replaceChildren();
     Object.keys(STATUS).forEach(k => { const n = mine.filter(x => statusOf(x) === k).length; if (!n) return;
         const c = node('span'); const dot = node('i'); dot.style.background = STATUS_COLOR[k]; c.append(dot, document.createTextNode(n + ' ' + STATUS_LABEL[k].toLowerCase())); counts.append(c); });
@@ -328,6 +343,8 @@ function renderSide() {
         head.append(time, node('span', 'st s-' + STATUS[st], STATUS_LABEL[st]));
         if (isFresh(n)) head.append(node('span', 'tag', 'respuesta nueva'));
         head.append(node('span', 'when', 'comentado en ' + versionOf(n.audioLabel)));
+        const author = authorOf(n);
+        if (author) head.append(node('span', 'author', author));
         card.append(head, node('p', '', n.body));
         if (r && r.reply) { const rp = node('p', 'reply'); rp.append(node('b', '', '↳ ' + (data.producerName || 'Productor') + ': '), document.createTextNode(r.reply)); card.append(rp); }
         if (r && validDrive(r.resolvedDriveId) && validDrive(n.driveId) && r.resolvedDriveId !== n.driveId) {
@@ -363,16 +380,15 @@ const HOME_MODE = !FORM_MODE && /^\/(index\.html)?$/.test(location.pathname);
 if (FORM_MODE) startArtistForm();
 else if (HOME_MODE) (async () => {
     // Portada: presentación del estudio y, debajo, el ingreso de cada artista a «Mi portal» (sus playlists y presupuestos).
-    el('home').hidden = false;
     try {
         config = await (await fetch('/config.json', {cache: 'no-store'})).json();
-        if (!config.projectId || !config.apiKey) { el('access').hidden = true; return; }
+        if (!config.projectId || !config.apiKey) { el('access').hidden = true; el('home').hidden = false; return; }
         document.querySelector('#access .eyebrow').textContent = 'Mi portal';
         document.querySelector('#access h1').textContent = 'Entrá a tu portal';
         document.querySelector('#access p.muted').textContent = 'Con el correo y la contraseña que te pasó el estudio ves tus playlists para escuchar y comentar y tus presupuestos para aceptar.';
         try { account = JSON.parse(store.get(sessionKey(), sessionStorage) || 'null'); } catch { account = null; }
-        if (account) await load();
-    } catch (error) { showError(error.message); }
+        if (account) { el('access').hidden = true; await load(); revealAccessIfEmpty(); }
+    } catch (error) { showError(error.message); el('home').hidden = false; }
 })();
 else (async () => {
     try {
@@ -381,7 +397,7 @@ else (async () => {
         if (!/^[a-f0-9]{32}$/.test(portalId || '')) throw Error('Abrí el enlace completo de la playlist que te compartió tu productor.');
         if (BUDGET_MODE) { document.querySelector('#access .eyebrow').textContent = 'Presupuesto para revisar'; document.querySelector('#access h1').textContent = 'Tu presupuesto'; document.querySelector('#access p.muted').textContent = 'Entrá con el correo y la contraseña que te pasó tu productor para ver el presupuesto, descargarlo y responder.'; }
         try { account = JSON.parse(store.get(sessionKey(), sessionStorage) || 'null'); } catch { account = null; }
-        if (account) await load();
+        if (account) { el('access').hidden = true; showHomeLink(); await load(); revealAccessIfEmpty(); }
         // Revisa novedades cada minuto sin interrumpir lo que estás escribiendo.
         if (!BUDGET_MODE) setInterval(() => { if (account && !el('text').value.trim()) load(); }, 60000);
     } catch (error) { showError(error.message); el('login').disabled = true; }
@@ -771,6 +787,8 @@ async function loadBudget() {
     if (b.notas) { const p = node('div', 'f-card'); p.append(node('b', '', 'Notas'), node('p', 'budget-text', b.notas)); wrap.append(p); }
     // Respuesta
     const respond = node('div', 'f-card budget-answer no-print');
+    const accepted = current && answer.decision === 'aceptado';
+    if (accepted) respond.classList.add('budget-locked');
     respond.append(node('b', '', current ? label[answer.decision] + ' el ' + new Date(answer.createdAt).toLocaleDateString('es-AR', {day: 'numeric', month: 'long'}) + '.' : '¿Qué hacemos con este presupuesto?'));
     if (current && answer.comentario) respond.append(node('p', 'muted', '«' + answer.comentario + '»'));
     const comment = node('textarea'); comment.rows = 3; comment.maxLength = 2000; comment.placeholder = 'Comentario (obligatorio si pedís un ajuste: qué querés cambiar)';
@@ -790,7 +808,13 @@ async function loadBudget() {
     const mk = (text, decision, cls) => { const button = node('button', cls, text); button.type = 'button'; button.onclick = () => send(decision).catch(error => showError(error.message)); return button; };
     const print = node('button', 'ghost', 'Descargar / imprimir (PDF)'); print.type = 'button'; print.onclick = () => window.print();
     actions.append(mk(current && answer.decision === 'aceptado' ? 'Aceptado ✓' : 'Aceptar presupuesto', 'aceptado', 'primary'), mk('Pedir un ajuste', 'ajuste', 'ghost'), mk('Rechazar', 'rechazado', 'ghost'), print);
-    respond.append(comment, actions, node('p', 'fine', 'Tu respuesta queda registrada con tu correo, la fecha y la versión del presupuesto. Si tu productor manda una versión ajustada, vas a poder responder de nuevo.'));
+    if (accepted) {
+        // Aceptado: queda cerrado. Si hace falta un cambio, el estudio manda una versión nueva.
+        const only = node('div', 'row'); only.append(print);
+        respond.append(only, node('p', 'fine', 'Este presupuesto quedó aceptado y cerrado. Si necesitás un cambio, hablalo con el estudio: te van a mandar una versión nueva para aceptar.'));
+    } else {
+        respond.append(comment, actions, node('p', 'fine', 'Tu respuesta queda registrada con tu correo, la fecha y la versión del presupuesto. Si aceptás, queda cerrado; si pedís un ajuste, el estudio te manda una versión nueva.'));
+    }
     wrap.append(respond);
     root.replaceChildren(wrap);
 }
@@ -828,4 +852,17 @@ async function loadHome() {
     wrap.append(group('Presupuestos', 'presupuesto', 'No tenés presupuestos pendientes.', 'ver, descargar y responder'),
         group('Playlists', 'playlist', 'No tenés playlists compartidas por ahora.', 'escuchar y comentar'));
     root.replaceChildren(wrap);
+}
+
+// Bandas: todos los integrantes ven las devoluciones de todos, con el nombre de quién la dejó.
+function bandMembers() {
+    const raw = data?.memberEmails;
+    const map = raw && raw.fields ? Object.fromEntries(Object.entries(raw.fields).map(([k, v]) => [k, Object.values(v)[0]])) : (raw || {});
+    return Object.keys(map).length ? {...map, [data.artistUid]: data.artistEmail} : null;
+}
+function authorOf(n) {
+    const members = bandMembers();
+    if (!members) return '';
+    if (n.artistUid === account?.uid) return 'Vos';
+    return String(members[n.artistUid] || '').split('@')[0] || 'Integrante';
 }

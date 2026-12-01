@@ -144,15 +144,13 @@ def register_budget_portal(app, connect, make_publisher, run, data_folder=None):
                         mensaje=f'Presupuesto enviado (versión {revision}). Cada destinatario lo ve en el portal con su correo y contraseña.')
         return run('presupuesto', share)
 
-    @app.post('/api/presupuestos/<bid>/respuestas')
-    def budget_answers(bid):
+    def sync_budget(bid, publisher):
         """Trae del portal lo que respondió cada destinatario y actualiza el estado del presupuesto."""
         with connect() as db:
             doc = doc_get(db, 'presupuesto', bid, None)
         portal = (doc or {}).get('portal')
         if not portal:
             raise ValueError('Este presupuesto todavía no se compartió por el portal.')
-        publisher = make_publisher()
         if portal.get('proyecto') and portal['proyecto'] != publisher.config['projectId']:
             raise ValueError('Conectá el proyecto del portal donde se compartió este presupuesto.')
         page = publisher.google(budget_url(publisher, portal['id'], '/respuestas?pageSize=100'))[2]
@@ -184,7 +182,74 @@ def register_budget_portal(app, connect, make_publisher, run, data_folder=None):
             labels = dict(aceptado='Aceptado', rechazado='Rechazado', ajuste='Ajuste pedido')
             for entry in news:
                 log_event(db, 'presupuesto', labels[entry['decision']] + ' por ' + entry['email'], doc.get('titulo', ''), [entry['email']], entry['comentario'])
-        return jsonify(estado=state, respuestas=answers, revision=portal.get('revision', 1))
+        return dict(estado=state, respuestas=answers, revision=portal.get('revision', 1), nuevas=news, titulo=doc.get('titulo', ''))
+
+    @app.post('/api/presupuestos/<bid>/respuestas')
+    def budget_answers(bid):
+        result = sync_budget(bid, make_publisher())
+        return jsonify(estado=result['estado'], respuestas=result['respuestas'], revision=result['revision'])
+
+    @app.post('/api/portal/sincronizar')
+    def portal_sync_all():
+        """«Revisar respuestas del portal»: trae las devoluciones de las playlists y las respuestas de los presupuestos.
+
+        Lo usa el botón de Inicio y también se corre solo cada algunos minutos mientras AudioTaller está abierto,
+        así el estado de cada presupuesto cambia sin que el productor tenga que hacer nada.
+        """
+        from flask import current_app
+        publisher = make_publisher()
+        out = dict(devoluciones=0, presupuestos=[], errores=[])
+        try:
+            response = current_app.view_functions['feedback_sync']()
+            out['devoluciones'] = (response.get_json() or {}).get('nuevas', 0)
+        except Exception as error:
+            out['errores'].append('Devoluciones: ' + (str(error) if isinstance(error, ValueError) else 'no se pudieron traer.'))
+        with connect() as db:
+            from redesign import doc_list
+            shared = [bid for bid, b in doc_list(db, 'presupuesto').items()
+                      if (b.get('portal') or {}).get('id') and not b['portal'].get('retirado') and b['portal'].get('proyecto') in ('', None, publisher.config['projectId'])]
+            trashed = {r[0] for r in db.execute("SELECT id FROM entidades_papelera WHERE tipo='presupuesto'")}
+        labels = dict(aceptado='aceptó', rechazado='rechazó', ajuste='pidió un ajuste en')
+        for bid in shared:
+            if bid in trashed:
+                continue
+            try:
+                result = sync_budget(bid, publisher)
+            except Exception as error:
+                out['errores'].append(result_title(bid) + ': ' + (str(error) if isinstance(error, ValueError) else 'no se pudo revisar.'))
+                continue
+            for entry in result['nuevas']:
+                out['presupuestos'].append(dict(id=bid, titulo=result['titulo'], email=entry['email'], decision=entry['decision'], comentario=entry['comentario'],
+                                                texto=f"{entry['email']} {labels[entry['decision']]} «{result['titulo']}»", estado=result['estado']))
+        try:
+            from portal_access import backfill_playlists
+            backfill_playlists(connect, publisher)
+        except Exception:
+            pass   # la portada se completa en la próxima revisión
+        return jsonify(out)
+
+    def result_title(bid):
+        with connect() as db:
+            return doc_get(db, 'presupuesto', bid, {}).get('titulo', 'Presupuesto')
+
+    @app.post('/api/portal/accesos/clave')
+    def portal_new_password():
+        """Contraseña nueva para un acceso del portal (si el artista la olvidó). Queda guardada cifrada en esta PC."""
+        mail = str((request.get_json() or {}).get('email', '')).strip().lower()
+        if not re.fullmatch(r'[^\s@]+@[^\s@]+\.[^\s@]+', mail):
+            raise ValueError('Elegí el correo de la persona.')
+        publisher = make_publisher()
+        base = 'https://identitytoolkit.googleapis.com/v1/projects/' + publisher.config['projectId']
+        users = publisher.google(base + '/accounts:lookup', 'POST', {'email': [mail]})[2].get('users') or []
+        if not users:
+            raise ValueError('Ese correo todavía no tiene acceso al portal. Se crea al compartirle una playlist o un presupuesto.')
+        password = secrets.token_hex(6)
+        publisher.google(base + '/accounts:update', 'POST', {'localId': users[0]['localId'], 'password': password})
+        if data_folder:
+            remember_passwords(data_folder, publisher.config['projectId'], {mail: password})
+        with connect() as db:
+            log_event(db, 'acceso', 'Contraseña nueva', mail, [mail])
+        return jsonify(email=mail, password=password)
 
     @app.post('/api/presupuestos/<bid>/retirar')
     def budget_unshare(bid):

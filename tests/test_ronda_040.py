@@ -171,3 +171,62 @@ class MicrofonosTest(unittest.TestCase):
         r = self.c.post(f"/api/microfonos/{mic['key']}/desde-web", json={'url': 'http://127.0.0.1:5000/'})
         self.assertEqual(r.status_code, 400)
         self.assertIn('local', r.json['error'])
+
+
+class PortalRespuestasTest(unittest.TestCase):
+    """0.4.1: las respuestas de los presupuestos llegan solas a AudioTaller y se puede dar una contraseña nueva."""
+    CONFIG = dict(projectId='audiotaller-test', apiKey='AIza' + 'X' * 35, driveApiKey='AIza' + 'Y' * 35,
+                  siteId='audiotaller-test-portal', producerName='Mi estudio', color='#55d6be')
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory(dir=Path(__file__).parent)
+        root = Path(self.tmp.name).resolve(); app.DB = root / 'db.sqlite3'; app.LIBRARY = root / 'Artistas'
+        self.c = app.app.test_client()
+        self.c.post('/api/portal/config', json=self.CONFIG)
+        from redesign import doc_get, doc_put
+        self.bid = self.c.post('/api/presupuestos', json={'titulo': 'Disco Bruma'}).json['id']
+        with app.db_open() as db:
+            doc = doc_get(db, 'presupuesto', self.bid, {})
+            doc['portal'] = dict(id='b' * 32, url='https://audiotaller-test-portal.web.app/b/' + 'b' * 32, proyecto='audiotaller-test', revision=1,
+                                 miembros={'u1': 'ana@example.com', 'u2': 'beto@example.com'})
+            doc_put(db, 'presupuesto', self.bid, doc)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_revisar_respuestas_cambia_el_estado_solo(self):
+        from unittest.mock import patch
+        from cloud_portal import Publisher, fields
+        answers = {'documents': [{'name': 'x/respuestas/u1', 'fields': fields(dict(decision='rechazado', comentario='¿me revisás el catering?', revision=1, createdAt='2026-12-01T10:00:00Z'))}]}
+
+        def google(self_, url, method='GET', data=None, headers=None, raw=False):
+            if '/respuestas' in url:
+                return 200, {}, answers
+            return 200, {}, {}
+        with patch.object(Publisher, 'google', google):
+            r = self.c.post('/api/portal/sincronizar', json={}).json
+        self.assertEqual(r['presupuestos'][0]['decision'], 'rechazado')
+        self.assertIn('catering', r['presupuestos'][0]['comentario'])
+        item = next(b for b in self.c.get('/api/presupuestos').json['presupuestos'] if b['id'] == self.bid)
+        self.assertEqual((item['estado'], item['en_portal'], item['destinatarios']), ('Rechazado', True, 2))
+        self.assertEqual(item['respuestas'][0]['email'], 'ana@example.com')
+        registro = self.c.get('/api/portal/accesos').json['registro']
+        self.assertTrue(any('Rechazado por ana@example.com' in e['accion'] for e in registro))
+        with patch.object(Publisher, 'google', google):   # la segunda vez no hay novedades
+            self.assertEqual(self.c.post('/api/portal/sincronizar', json={}).json['presupuestos'], [])
+
+    def test_contrasena_nueva(self):
+        from unittest.mock import patch
+        from cloud_portal import Publisher
+        calls = []
+
+        def google(self_, url, method='GET', data=None, headers=None, raw=False):
+            calls.append((url, data))
+            if url.endswith('accounts:lookup'):
+                return 200, {}, {'users': [{'localId': 'u1'}]}
+            return 200, {}, {}
+        with patch.object(Publisher, 'google', google):
+            r = self.c.post('/api/portal/accesos/clave', json={'email': 'Ana@example.com'}).json
+        self.assertEqual(r['email'], 'ana@example.com')
+        self.assertGreaterEqual(len(r['password']), 12)
+        self.assertEqual(calls[-1][1], {'localId': 'u1', 'password': r['password']})

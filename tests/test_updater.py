@@ -45,7 +45,7 @@ class UpdaterTest(unittest.TestCase):
         fetch = lambda url: json.dumps(data).encode()
         best = updater.latest_release(fetch)
         self.assertEqual(best[0], (0, 4, 1))   # el borrador no cuenta
-        with patch.object(updater, 'platform_key', return_value='windows'):
+        with patch.object(updater, 'VERSION', '0.4.0'), patch.object(updater, 'platform_key', return_value='windows'):
             info = updater.check(fetch)
         self.assertTrue(info['hay_nueva']); self.assertEqual(info['instalador'], 'AudioTaller-0.4.1-beta-Setup-x64.exe')
         self.assertEqual(info['correo'], 'pedroagustinramirezz@gmail.com')

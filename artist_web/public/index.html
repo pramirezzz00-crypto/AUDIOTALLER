@@ -5,7 +5,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap">
 <link rel="stylesheet" href="/portal.css"></head><body>
 <header class="top"><div class="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10v4M7 7v10M11 4v16M15 8v8M19 11v2"/></svg><b>Portal de escucha</b><span id="sharedBy"></span></div>
-  <div class="who"><span id="who"></span><button id="logout" class="link" hidden>Salir</button></div></header>
+  <div class="who"><a id="homeLink" class="link" href="/" hidden>← Mi portal</a><span id="who"></span><button id="logout" class="link" hidden>Salir</button></div></header>
 <div id="notice" class="notice" role="status" hidden></div>
 <p id="error" class="error" role="alert"></p>
 
@@ -22,8 +22,10 @@
   <p class="muted">Entrá con el correo y la contraseña que te pasó tu productor. Vas a poder escuchar, marcar el minuto exacto de cada comentario y ver sus respuestas.</p>
   <form id="accessForm"><label>Correo<input id="email" type="email" autocomplete="username" required></label>
     <label>Contraseña<input id="password" type="password" autocomplete="current-password" required></label>
-    <button id="login" class="primary">Ingresar</button></form>
-  <p class="fine">Portal de {{ESTUDIO}} · <a href="/privacidad.html">Política de privacidad</a></p></div></section>
+    <button id="login" class="primary">Ingresar</button>
+    <button id="forgot" type="button" class="link forgot">¿Olvidaste tu contraseña?</button><p id="forgotMsg" class="fine" role="status"></p></form>
+  <p class="fine">Portal de escucha de <b>{{ESTUDIO}}</b>: los artistas que trabajan con el estudio escuchan sus mezclas, dejan devoluciones con el minuto exacto y revisan sus presupuestos.
+    Contacto: {{CONTACTO}} · <a href="/privacidad.html">Política de privacidad</a> · Publicado con AudioTaller.</p></div></section>
 
 <main id="app" hidden>
   <section class="hero"><div class="cover" aria-hidden="true"><i></i><i></i></div>

@@ -56,7 +56,7 @@
   <div class="brand"><i><b style="height:4mm"></b><b style="height:7mm"></b><b style="height:5mm"></b><b style="height:8mm"></b></i>AudioTaller</div>
   <div>
     <h1 class="title">Manual de uso</h1>
-    <div class="subtitle">La sala de control del productor musical · versión 0.4.0 beta · noviembre de 2026</div>
+    <div class="subtitle">La sala de control del productor musical · versión 0.4.1 beta · diciembre de 2026</div>
   </div>
   <img class="shot" src="img/cancion.jpg" alt="AudioTaller: una canción abierta como proyecto">
   <div class="authors"><b>Desarrollado por</b>Bravo, Nahuel · Paganini, Silvio · Ramírez, Pedro A. · Rearte, Hernán · Velasco, Zharelly</div>
@@ -101,7 +101,7 @@
 <p>Funciona en <b>Windows 10 u 11</b> y en <b>macOS 13 o posterior</b> (Mac con chip Apple o con Intel). Es una aplicación de escritorio: tu biblioteca vive en tu computadora y los audios originales nunca se mueven ni se modifican.</p>
 <h2>Instalación</h2>
 <ul>
-  <li><b>Windows:</b> ejecutá <code>AudioTaller-0.4.0-beta-Setup-x64.exe</code>. Se instala para tu usuario, sin permisos de administrador.</li>
+  <li><b>Windows:</b> ejecutá <code>AudioTaller-0.4.1-beta-Setup-x64.exe</code>. Se instala para tu usuario, sin permisos de administrador.</li>
   <li><b>Mac:</b> abrí el <code>.dmg</code> de tu tipo de Mac (<code>arm64</code> para chip Apple M1 a M4, <code>x86_64</code> para Intel) y arrastrá AudioTaller a Aplicaciones.</li>
 </ul>
 <p>Los instaladores están en la página de versiones del proyecto en GitHub. A partir de la 0.3.1, la app se actualiza sola (ver <a href="#configuracion">capítulo 23</a>).</p>
@@ -125,6 +125,11 @@
 <p>Es el tablero del día: el saludo, el buscador general, la producción en curso agrupada por etapa (Demo, Maquetado, Grabación, Mezcla y Mastering), las últimas devoluciones del artista y «Seguir trabajando», con las canciones tocadas hace poco.</p>
 <figure><img src="img/inicio.jpg" alt="Inicio"><figcaption>Inicio: producción en curso por etapa y últimas devoluciones.</figcaption></figure>
 <p>Cuando un artista respondió el formulario de datos, aparece la tarjeta <b>Formularios de artistas</b>, con «Revisar e importar» y el botón «Buscar respuestas» (ver <a href="#artistas">capítulo 4</a>).</p>
+<p>La tarjeta <b>Portal del artista</b> muestra si la página está en línea, si Google está conectado, las playlists publicadas y los <b>presupuestos en el portal</b> con lo que respondió cada persona (aceptó, rechazó o pidió un ajuste, con su comentario) y cuántos faltan responder.</p>
+<ul>
+  <li><b>Revisar respuestas del portal</b> trae en el momento las devoluciones de las playlists y las respuestas de los presupuestos. No hace falta tocarlo: AudioTaller lo hace solo cada 5 minutos mientras está abierto, y el estado de cada presupuesto cambia solo.</li>
+  <li><b>Actualizar portal</b> sirve para otra cosa: sube la página del portal cuando actualizaste AudioTaller o cambiaste tu nombre o tu contacto. No trae respuestas.</li>
+</ul>
 <a class="back" href="#indice">Volver al índice</a>
 
 <h1 id="artistas"><span class="num">4</span> Artistas y formulario del artista</h1>
@@ -229,21 +234,30 @@
 <a class="back" href="#indice">Volver al índice</a>
 
 <h1 id="playlist"><span class="num">10</span> Playlist y portal del artista</h1>
-<p>Una playlist es una selección ordenada de audios para escuchar con el artista. Podés compartirla localmente o publicarla en tu <b>portal web</b>: una página privada, con usuario y contraseña y fecha de vencimiento, donde el artista escucha y deja devoluciones en el momento exacto del audio.</p>
+<p>Una playlist es una selección ordenada de audios para escuchar con el artista. Podés compartirla localmente o publicarla en tu <b>portal web</b>: una página privada, con usuario y contraseña y vencimiento opcional, donde el artista escucha y deja devoluciones en el momento exacto del audio.</p>
 <figure><img src="img/playlist.jpg" alt="Playlist"><figcaption>Una playlist con sus audios, el estado del portal y las opciones de publicación.</figcaption></figure>
 <ul>
   <li><b>Conectar el portal:</b> se usa tu propio proyecto de Firebase. Todo se configura en <b>Portal del artista</b> (barra lateral, debajo de Playlist, o la tarjeta de Configuración, que muestra si está instalado y al día y permite actualizarlo sin publicar). Seguí el «Instructivo del portal», que también trae un texto para pedir ayuda a una IA. La portada pública del portal muestra el nombre de tu estudio, tu correo de contacto y la política de privacidad.</li>
-  <li><b>Bandas:</b> al publicar, el correo sale de la ficha del artista. Cada integrante con correo recibe su propio acceso al mismo portal, con la invitación lista para copiar y un botón de WhatsApp.</li>
+  <li><b>Un solo enlace:</b> las invitaciones (WhatsApp, correo, Gmail o Copiar) llevan siempre la <b>portada de tu portal</b>, no la dirección de una playlist o de un presupuesto. El artista entra con su usuario y su contraseña y ve todo lo suyo junto («Mi portal»); desde cada playlist o presupuesto vuelve con «← Mi portal».</li>
+  <li><b>Bandas:</b> al publicar, el correo sale de la ficha del artista. Cada integrante con correo tiene su propio usuario y contraseña. Los integrantes ven la misma playlist y el mismo presupuesto; en cada audio ven las devoluciones de todos, con el nombre de quién la dejó. Vos recibís todas juntas en Devoluciones, cada una con su correo. Un presupuesto queda «Aceptado» cuando aceptan todos; mientras tanto figura «Aceptado parcialmente» y en Inicio ves quién falta.</li>
   <li><b>En el portal</b> el artista compara A/B al instante y en el mismo punto, y puede marcar un bucle (inicio y fin) para repetir una parte mientras alterna las versiones.</li>
   <li><b>Actualizar y revocar:</b> al actualizar la playlist se conserva la dirección. Revocar quita el acceso a la página.</li>
   <li><b>Las dos caras del portal:</b> el artista entra a la portada de tu portal con su correo y su contraseña y ve juntos sus playlists y sus presupuestos («Mi portal»). Vos, en AudioTaller › <b>Portal del artista</b>, ves cada persona con su usuario, su contraseña (guardada cifrada solo en tu computadora), lo que tiene compartido y los botones de WhatsApp, Correo y Gmail para mandarle la invitación. La pestaña <b>Registro</b> guarda cada publicación, envío, respuesta y retiro.</li>
 </ul>
-<div class="tip"><b>Después de actualizar AudioTaller</b>Tocá «Actualizar portal» en Inicio cuando lo pida: la versión 0.4.0 suma la portada «Mi portal» y las reglas para presupuestos.</div>
+<div class="tip"><b>Después de actualizar AudioTaller</b>Tocá «Actualizar portal» en Inicio cuando lo pida: así se sube la página nueva del portal (portada «Mi portal», recuperar contraseña y presupuestos cerrados al aceptarlos).</div>
+<h2 id="portal-claves">Usuarios y contraseñas del portal</h2>
+<ul>
+  <li><b>Usuario:</b> es el correo de cada persona. La primera vez que le compartís una playlist o un presupuesto, AudioTaller le crea el acceso y guarda la contraseña cifrada en tu computadora.</li>
+  <li><b>Ver la contraseña:</b> en <b>Playlist › Portal del artista</b>, pestaña <b>Accesos</b>, tocá «Ver» al lado de la persona. Ahí mismo están los botones para mandarle la invitación.</li>
+  <li><b>El artista la olvidó:</b> en el ingreso del portal escribe su correo y toca <b>«¿Olvidaste tu contraseña?»</b>. Google le manda un correo para elegir una nueva (puede llegar a Spam).</li>
+  <li><b>Crearle una nueva desde AudioTaller:</b> en Portal del artista › Accesos, tocá <b>«Contraseña nueva»</b> al lado de la persona. La anterior deja de funcionar y la nueva queda guardada para mandársela.</li>
+  <li><b>Desde la consola de Firebase</b> (si no tenés AudioTaller a mano): entrá a <code>console.firebase.google.com</code>, abrí el proyecto del portal, andá a <b>Authentication › Users</b>, buscá el correo y en el menú <b>⋮</b> elegí <b>Restablecer contraseña</b> (Google le manda un correo) o <b>Borrar cuenta</b> (al volver a compartirle algo desde AudioTaller se crea una cuenta nueva con su contraseña guardada).</li>
+</ul>
 <div class="warn"><b>Audios compartidos</b>Los audios se suben a tu Google Drive como copia y se comparten por enlace. Quien tenga ese enlace directo puede escucharlos aunque la playlist venza.</div>
 <a class="back" href="#indice">Volver al índice</a>
 
 <h1 id="devoluciones"><span class="num">11</span> Devoluciones</h1>
-<p>Acá llegan los comentarios que el artista dejó en el portal, cada uno con el audio y el momento exacto que escuchó. «Buscar devoluciones nuevas» consulta el portal.</p>
+<p>Acá llegan los comentarios que el artista dejó en el portal, cada uno con el audio y el momento exacto que escuchó. Llegan solas cada 5 minutos mientras AudioTaller está abierto; «Buscar devoluciones nuevas» (o «Revisar respuestas del portal» en Inicio) consulta el portal en el momento. En una banda, cada devolución muestra el correo del integrante que la dejó.</p>
 <figure><img src="img/devoluciones.jpg" alt="Devoluciones"><figcaption>Devoluciones: lista con filtros, escucha A/B con bucle y el panel de respuesta.</figcaption></figure>
 <ul>
   <li><b>Estados:</b> Pendiente, En revisión, Resuelta o Sin cambios. Con los filtros ocultás las resueltas; siguen en el historial de la canción.</li>
@@ -278,11 +292,12 @@
 <p>Armá presupuestos por bloques (locaciones, personal técnico, personal artístico, soporte, catering y postproducción) con ítems por hora (h), por unidad, por día, por sesión o por canción. Podés cotizar una canción, un disco, un audiovisual o una cantidad de canciones, en pesos o en dólares con la cotización que indiques, con descuento, impuesto, adelanto y período de validez. Un presupuesto nuevo arranca vacío: sumá los bloques con «Agregar bloques predefinidos» (Beat / Instrumental, Maqueta, Edición, Mezcla, Mastering, Diseño sonoro, Locaciones…) o creá los tuyos.</p>
 <ul>
   <li><b>Artista asociado y carpeta:</b> «Guardar PDF en la biblioteca» lo guarda en la carpeta de su canción, disco o artista (subcarpeta «Presupuestos»), sin sobrescribir versiones anteriores. En Configuración tenés acceso a la carpeta general.</li>
-  <li><b>Enviar por el portal:</b> el artista, o cada integrante de la banda con su propio acceso, lo ve, lo descarga y lo <b>acepta</b>, lo <b>rechaza</b> o <b>pide un ajuste</b>. «Buscar respuestas» trae lo que respondió cada uno; si falta alguien, queda «Aceptado parcialmente» y se ve quién falta. Si lo reenviás con cambios, sube la versión y cada uno responde de nuevo.</li>
+  <li><b>Enviar por el portal:</b> el artista, o cada integrante de la banda con su propio acceso, lo ve, lo descarga y lo <b>acepta</b>, lo <b>rechaza</b> o <b>pide un ajuste</b>. Las respuestas llegan solas (AudioTaller revisa el portal cada 5 minutos; también podés tocar «Revisar respuestas del portal» en Inicio o «Buscar respuestas» en el presupuesto) y el estado cambia solo: Aceptado, Aceptado parcialmente (se ve quién falta), Ajuste pedido (con el comentario) o Rechazado. Si lo reenviás con cambios, sube la versión y cada uno responde de nuevo.</li>
+  <li><b>Aceptado = cerrado:</b> cuando el artista acepta, en el portal ya no puede cambiar su respuesta; si hace falta un cambio, mandale una versión nueva.</li>
   <li><b>Seguimiento de pagos:</b> anotá los pagos recibidos y lo pagado a cada músico, con sus comprobantes, y descargá el <b>informe de pagos</b> en PDF.</li>
   <li>Si el pago es en otra moneda, el PDF aclara «cotización BNA al día de la fecha del pago». La cotización es opcional: si cobrás en dólares, dejala vacía.</li>
-  <li><b>Enlace y accesos:</b> después de enviarlo, cada destinatario tiene su fila con el enlace, el usuario y la contraseña, y botones de <b>WhatsApp</b>, <b>Correo</b> (abre Outlook o tu programa de correo) y <b>Gmail</b> con el mensaje listo, sin enviarlo. Los presupuestos que esperan respuesta aparecen en Inicio.</li>
-  <li><b>Borrar:</b> el botón «−» de la lista lo manda a la Papelera; se recupera con <kbd>Ctrl</kbd> + <kbd>Z</kbd> o desde la Papelera. Si está en el portal esperando respuesta, primero retiralo.</li>
+  <li><b>Enlace y accesos:</b> después de enviarlo, cada destinatario tiene su fila con el usuario y la contraseña, y botones de <b>WhatsApp</b>, <b>Correo</b> (abre Outlook o tu programa de correo) y <b>Gmail</b> con el mensaje listo, sin enviarlo. El enlace es la portada del portal: ahí el artista ve el presupuesto junto con sus playlists. Los presupuestos en el portal y sus respuestas aparecen en Inicio.</li>
+  <li><b>Borrar:</b> el botón «−» de la lista lo manda a la Papelera. Si estaba en el portal, primero se retira y deja de verlo el artista. Se recupera con <kbd>Ctrl</kbd> + <kbd>Z</kbd> o desde la Papelera (en el portal queda retirado: para que lo vuelva a ver, reenvialo).</li>
 </ul>
 <figure><img src="img/presupuestos.jpg" alt="Presupuestos"><figcaption>Un presupuesto con su resumen. «Descargar PDF» arma el documento con tu perfil.</figcaption></figure>
 <a class="back" href="#indice">Volver al índice</a>
@@ -339,7 +354,7 @@
 <a class="back" href="#indice">Volver al índice</a>
 
 <h1 id="configuracion"><span class="num">23</span> Configuración, actualizaciones y ayuda</h1>
-<div class="tip"><b>Deshacer y atajos</b><kbd>Ctrl</kbd> + <kbd>Z</kbd> deshace lo último que borraste o quitaste en cualquier sección (un presupuesto, una playlist, un estudio, un micrófono, un ítem, una fila, un archivo a la papelera) y <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Z</kbd> o <kbd>Ctrl</kbd> + <kbd>Y</kbd> lo rehace (en Mac, con <kbd>⌘</kbd>). Atajos de fábrica: <kbd>Alt</kbd> + <kbd>I</kbd> Inicio, <kbd>Alt</kbd> + <kbd>P</kbd> Producciones, <kbd>Alt</kbd> + <kbd>M</kbd> Mediateca, <kbd>Alt</kbd> + <kbd>A</kbd> Artistas, <kbd>Alt</kbd> + <kbd>L</kbd> Lanzamientos, <kbd>Alt</kbd> + <kbd>E</kbd> Entidades, <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>P</kbd> Playlist y <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>C</kbd> Nueva playlist. Mientras escribís, los atajos con Alt no actúan (así funciona <kbd>Alt</kbd> + <kbd>64</kbd> para la arroba). En Configuración › <b>Comandos de teclado</b> cambiás cada atajo, y en <b>Actualizaciones y ayuda</b> está el <b>historial de versiones</b>. Con clic derecho en un campo de texto tenés la corrección ortográfica con sugerencias.</div>
+<div class="tip"><b>Deshacer y atajos</b><kbd>Ctrl</kbd> + <kbd>Z</kbd> deshace lo último que borraste o quitaste en cualquier sección (un presupuesto, una playlist, un estudio, un micrófono, un ítem, una fila, un archivo a la papelera) y <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Z</kbd> o <kbd>Ctrl</kbd> + <kbd>Y</kbd> lo rehace (en Mac, con <kbd>⌘</kbd>). Atajos de fábrica: <kbd>Alt</kbd> + <kbd>I</kbd> Inicio, <kbd>Alt</kbd> + <kbd>P</kbd> Producciones, <kbd>Alt</kbd> + <kbd>M</kbd> Mediateca, <kbd>Alt</kbd> + <kbd>A</kbd> Artistas, <kbd>Alt</kbd> + <kbd>L</kbd> Lanzamientos, <kbd>Alt</kbd> + <kbd>E</kbd> Entidades, <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>P</kbd> Playlist y <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>C</kbd> Nueva playlist. Mientras escribís, los atajos con Alt no actúan (así funciona <kbd>Alt</kbd> + <kbd>64</kbd> para la arroba). En Configuración › <b>Comandos de teclado</b> cambiás cada atajo, y en <b>Actualizaciones y ayuda</b> está el <b>historial de versiones</b> con las novedades y correcciones de cada una. Con clic derecho en un campo de texto tenés la corrección ortográfica con sugerencias.</div>
 <figure><img src="img/configuracion.jpg" alt="Configuración"><figcaption>Configuración: perfil, actualizaciones y ayuda, apariencia y migración.</figcaption></figure>
 <h2>Actualizaciones automáticas</h2>
 <p>AudioTaller busca versiones nuevas al abrirse y cada 6 horas. Cuando hay una, muestra un aviso con «Actualizar ahora»: descarga el instalador de tu sistema, comprueba que sea el publicado (suma SHA-256) y lo instala. Se reemplaza solo el programa: tu biblioteca, tus proyectos y tu configuración quedan como están. En Windows la app se cierra y se vuelve a abrir sola. En Mac reemplaza AudioTaller.app; si no puede, abre el instalador para que lo arrastres.</p>
@@ -403,7 +418,7 @@
   <tr><td>Rearte, Hernán</td><td>Desarrollo</td></tr>
   <tr><td>Velasco, Zharelly</td><td>Desarrollo</td></tr>
 </table>
-<p>Manual de uso de AudioTaller 0.4.0 beta. Las capturas usan una biblioteca de demostración con artistas y canciones ficticios.</p>
+<p>Manual de uso de AudioTaller 0.4.1 beta. Las capturas usan una biblioteca de demostración con artistas y canciones ficticios.</p>
 <p>Consultas y reportes de problemas: <b>pedroagustinramirezz@gmail.com</b> y <b>noahbprod.contacto@gmail.com</b> (desde la app: Configuración › Reportar un problema).</p>
 <a class="back" href="#indice">Volver al índice</a>
 

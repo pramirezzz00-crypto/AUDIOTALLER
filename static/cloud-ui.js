@@ -175,7 +175,8 @@ function cloudResultDialog(result){
     $('copyPortalInvitation').onclick=()=>copyPortalInvitation(result,$('copyPortalInvitation')).catch(report);
 }
 
-function portalInvitation(value){return 'Te comparto tu playlist de AudioTaller:\n'+value.url+'\nUsuario: '+value.email+'\n'+(value.password?'Contraseña: '+value.password:'Contraseña: la que ya usabas (no está guardada en esta PC).')+'\nPodés escuchar y enviar tus devoluciones debajo de cada audio. Si actualizo la selección, usá este mismo enlace.';}
+const portalRootUrl = url => String(url || '').replace(/\/[pbf]\/[a-f0-9]{32}\/?$/, '');
+function portalInvitation(value){return 'Te compartí una playlist para escuchar en tu portal del estudio:\n'+portalRootUrl(value.url)+'\nUsuario: '+value.email+'\n'+(value.password?'Contraseña: '+value.password:'Contraseña: la que ya usás en el portal.')+'\nEntrá y vas a ver tus playlists y tus presupuestos. Podés escuchar y dejar tus devoluciones en el minuto exacto de cada audio. Siempre es el mismo enlace.';}
 // Integrantes de la banda: una invitación por persona (su correo y su contraseña), para copiar o abrir en WhatsApp.
 const portalPeople={};
 function memberInvitesHtml(result){
@@ -309,11 +310,17 @@ async function homePortalPaint() {
         next.end === Infinity ? 'Sin vencimiento.' : `La próxima en vencer: «${esc(next.nombre)}», el ${homePortalDate(next.end)}. Para extenderla, volvé a publicarla.`]);
     if (lists.expired.length) rows.push(['muted', countLabel(lists.expired.length, 'playlist vencida', 'playlists vencidas'), 'El artista ya no la ve. Volvé a publicarla con la contraseña vacía y se reactiva con el mismo enlace.']);
     if (!lists.active.length && !lists.expired.length) rows.push(['muted', 'Sin playlists publicadas', 'Publicá una desde Playlist para compartirla con un artista.']);
-    // 4. Presupuestos enviados que esperan respuesta (o con un ajuste pedido)
-    const waiting = budgets.filter(b => ['Enviado', 'Aceptado parcialmente', 'Ajuste pedido'].includes(b.estado));
-    if (waiting.length) rows.push([waiting.some(b => b.estado === 'Ajuste pedido') ? 'warn' : 'ok', countLabel(waiting.length, 'presupuesto esperando respuesta', 'presupuestos esperando respuesta'),
-        waiting.slice(0, 4).map(b => `<button class="link" onclick="bud.sel='${b.id}';go('budgetsPane')">${esc(b.titulo)}${b.cliente ? ' · ' + esc(b.cliente) : ''} (${esc(b.estado.toLowerCase())})</button>`).join(', ')
-        + (waiting.length > 4 ? '…' : '') + ` · <button class="link" onclick="go('portalPane')">Ver todo lo compartido</button>`]);
+    // 4. Presupuestos en el portal: qué respondió cada uno (se revisa solo cada algunos minutos).
+    const shared = budgets.filter(b => b.en_portal);
+    const verb = {aceptado: 'aceptó', rechazado: 'rechazó', ajuste: 'pidió un ajuste'};
+    const answerText = b => b.respuestas.length ? b.respuestas.map(a => `${esc(a.email.split('@')[0])} ${verb[a.decision] || ''}${a.comentario ? ` («${esc(a.comentario.slice(0, 80))}»)` : ''}`).join('; ')
+        + (b.destinatarios > b.respuestas.length ? ` · faltan ${b.destinatarios - b.respuestas.length}` : '') : 'sin respuesta todavía';
+    if (shared.length) {
+        const level2 = shared.some(b => ['Ajuste pedido', 'Rechazado'].includes(b.estado)) ? 'warn' : 'ok';
+        rows.push([level2, countLabel(shared.length, 'presupuesto en el portal', 'presupuestos en el portal'),
+            shared.slice(0, 5).map(b => `<span class="hp-budget"><button class="link" onclick="bud.sel='${b.id}';go('budgetsPane')">${esc(b.titulo)}${b.cliente ? ' · ' + esc(b.cliente) : ''}</button> <b class="bud-state ${BUD_STATES[b.estado] || ''}">${esc(b.estado)}</b> ${answerText(b)}</span>`).join('')
+            + (shared.length > 5 ? '…' : '') + ` <button class="link" onclick="go('portalPane')">Ver todo lo compartido</button>`]);
+    }
     const title = {ok: 'Activo', warn: 'Necesita atención', bad: 'Acción necesaria'}[level];
     if (action === 'google' && !state.google?.cliente) action = 'setup';
     const primary = action === 'setup' ? '<button class="btn-primary" onclick="portalSetupDialog().catch(report)">Completar la conexión</button>' : action === 'google' ? '<button class="btn-primary" onclick="homePortalReconnect(this).catch(report)">Reconectar Google</button>'
@@ -323,6 +330,7 @@ async function homePortalPaint() {
         <div><h2 id="homePortalTitle">Portal del artista <span class="hp-state">${title}</span></h2><p class="muted" id="homePortalMsg" role="status"></p></div>
         <div class="hp-actions">${primary}${url && state.portal?.instalado ? `<a class="mk-btn" href="${esc(url)}" target="_blank" rel="noopener noreferrer">Abrir portal</a>` : ''}
           ${canUpdate ? '<button class="mk-btn" onclick="homePortalUpdate(this).catch(report)">Actualizar portal</button>' : ''}
+          ${check.google === 'ok' ? '<button class="mk-btn" onclick="portalSyncNow(this).catch(report)" title="Trae las devoluciones de las playlists y las respuestas de los presupuestos. También se hace solo cada 5 minutos.">Revisar respuestas del portal</button>' : ''}
           <button class="mk-btn" onclick="portalSetupDialog().catch(report)">Configurar</button></div></div>
       <ul class="hp-rows">${rows.map(([cls, head, text]) => `<li><i class="hp-dot ${cls}"></i><b>${head}</b><span>${text}</span></li>`).join('')}</ul></section>`;
 }
@@ -371,3 +379,40 @@ function bindPortalShare(root, accesses, textOf, subject) {
         openExternal(links[btn.dataset.share]);
     });
 }
+
+// ── Respuestas del portal: devoluciones y presupuestos ──
+// Se revisan solas cada 5 minutos mientras AudioTaller está abierto (y al abrir Inicio), así el estado de cada
+// presupuesto cambia sin hacer nada. El botón «Revisar respuestas del portal» lo hace en el momento.
+const portalSync = {last: 0, busy: false};
+async function portalSyncRun(manual) {
+    if (portalSync.busy) return null;
+    portalSync.busy = true;
+    try {
+        const r = await api('/api/portal/sincronizar', body({}));
+        portalSync.last = Date.now();
+        const news = r.presupuestos.map(p => p.texto + (p.comentario ? `: «${p.comentario}»` : ''));
+        if (r.devoluciones) news.unshift(countLabel(r.devoluciones, 'devolución nueva', 'devoluciones nuevas'));
+        if (news.length) notify('Portal: ' + news.join(' · '));
+        else if (manual) notify(r.errores.length ? r.errores.join(' · ') : 'Sin respuestas nuevas en el portal.');
+        if (news.length || manual) {
+            const page = document.body.dataset.page;
+            if (page === 'home') homePortalPaint().catch(() => {});
+            if (page === 'budgetsPane' && typeof renderBudgetsPane === 'function') renderBudgetsPane(bud.sel).catch(() => {});
+            if (page === 'portalPane' && typeof renderPortalPane === 'function') renderPortalPane().catch(() => {});
+            if (page === 'feedbackPane' && typeof renderFeedbackPane === 'function') renderFeedbackPane();
+        }
+        return r;
+    } finally { portalSync.busy = false; }
+}
+async function portalSyncNow(button) {
+    if (button) { button.disabled = true; button.textContent = 'Revisando…'; }
+    try { await portalSyncRun(true); } finally { if (button?.isConnected) { button.disabled = false; button.textContent = 'Revisar respuestas del portal'; } }
+}
+async function portalSyncAuto() {
+    if (Date.now() - portalSync.last < 4 * 60 * 1000) return;
+    const state = await api('/api/portal/config').catch(() => null);
+    if (!state?.portal?.instalado || !state.google?.conectado) return;
+    portalSyncRun(false).catch(() => {});
+}
+setTimeout(() => portalSyncAuto().catch(() => {}), 20000);
+setInterval(() => portalSyncAuto().catch(() => {}), 5 * 60 * 1000);

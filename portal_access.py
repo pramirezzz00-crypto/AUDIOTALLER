@@ -140,6 +140,24 @@ def register_portal_access(app, connect, data_folder):
         return jsonify(personas=out, registro=log[:500])
 
 
+def backfill_playlists(connect, publisher):
+    """Las playlists publicadas antes de la 0.4.0 no figuraban en la portada «Mi portal»: se suman una vez."""
+    from cloud_portal import decode
+    with connect() as db:
+        done = set(doc_get(db, 'portal_registro', 'indexadas', {}).get('ids', []))
+        rows = [dict(r) for r in db.execute('''SELECT p.id, p.url, l.nombre FROM portal_publicaciones p LEFT JOIN playlists l ON l.id=p.playlist_id
+            WHERE p.proyecto=? AND p.estado='Publicado' ''', (publisher.config['projectId'],))]
+    for row in rows:
+        if row['id'] in done:
+            continue
+        portal = decode(publisher.get_document(row['id']) or {})
+        accounts = {portal.get('artistUid', ''): portal.get('artistEmail', ''), **(portal.get('memberEmails') or {})}
+        index_many(publisher, {k: v for k, v in accounts.items() if k}, dict(tipo='playlist', id=row['id'], titulo=row['nombre'] or 'Playlist', url=row['url']))
+        done.add(row['id'])
+    with connect() as db:
+        doc_put(db, 'portal_registro', 'indexadas', dict(ids=sorted(done)))
+
+
 def phones(db):
     """Teléfono de cada correo cargado en los artistas (integrantes y contacto), para abrir WhatsApp."""
     out = {}

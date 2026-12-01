@@ -1,5 +1,19 @@
 // Historial de versiones: qué cambió y qué se corrigió en cada una (Configuración › Actualizaciones y ayuda).
 const VERSION_HISTORY = [
+    {version: '0.4.1', fecha: '1 de diciembre de 2026', cambios: [
+        'Un solo enlace para el artista: las invitaciones llevan la portada del portal, donde ve sus playlists y presupuestos juntos, y desde cada uno vuelve con «← Mi portal».',
+        'La portada del portal muestra solo el ingreso, con «¿Olvidaste tu contraseña?» para recuperarla por correo.',
+        '«Contraseña nueva» en Portal del artista para crearle otra a cualquier persona.',
+        'Las respuestas de los presupuestos y las devoluciones llegan solas cada 5 minutos, y en Inicio está «Revisar respuestas del portal» para traerlas en el momento.',
+        'Inicio muestra los presupuestos en el portal con lo que respondió cada uno y quién falta.',
+        'Un presupuesto aceptado queda cerrado en el portal; si lo borrás, se retira y le desaparece al artista.',
+        'En las bandas, cada devolución en el portal muestra quién la dejó.',
+        'Manual actualizado, con cómo recuperar o cambiar la contraseña de un artista.',
+    ], correcciones: [
+        'El estado del presupuesto no cambiaba cuando el artista aceptaba, rechazaba o pedía un ajuste.',
+        'Al abrir un presupuesto o una playlist desde Mi portal aparecía un segundo la pantalla de ingreso.',
+        'La portada del portal repetía la información en dos secciones.',
+    ]},
     {version: '0.4.0', fecha: '1 de diciembre de 2026', cambios: [
         'Portal del artista con dos caras: el artista entra a la portada con su usuario y ve juntos sus playlists y sus presupuestos; el productor ve en AudioTaller, por persona, el usuario, la contraseña, lo que tiene compartido y un registro de todo lo enviado, respondido y retirado.',
         'Presupuestos: «Enlace y accesos» con WhatsApp, correo y Gmail para cada destinatario (el mensaje se abre listo, sin enviarse solo); los presupuestos que esperan respuesta aparecen en Inicio.',

@@ -184,8 +184,12 @@ async function budPdf() {
 async function budDuplicate() { const r = await api('/api/presupuestos/' + bud.sel + '/duplicar', {method: 'POST'}); await renderBudgetsPane(r.id); notify('Presupuesto duplicado.'); }
 async function budDelete(id = bud.sel) {
     const item = bud.list.find(b => b.id === id) || bud.doc;
-    if (!await appConfirm({title: 'Borrar presupuesto', message: `¿Mover «${item.titulo}» a la Papelera?`, detail: 'Lo podés recuperar con Ctrl+Z o desde la Papelera.', confirmLabel: 'Mover a la Papelera'})) return;
+    const full = id === bud.sel ? bud.doc : (await api('/api/presupuestos/' + id)).presupuesto;
+    const live = full?.portal?.id && !full.portal.retirado;
+    if (!await appConfirm({title: 'Borrar presupuesto', message: `¿Mover «${item.titulo}» a la Papelera?`,
+        detail: (live ? 'Está en el portal: primero se retira y deja de verlo el artista. ' : '') + 'Lo podés recuperar con Ctrl+Z o desde la Papelera.', confirmLabel: 'Mover a la Papelera'})) return;
     clearTimeout(bud.timer);
+    if (live) await api('/api/presupuestos/' + id + '/retirar', body({}));
     const r = await api('/api/presupuestos/' + id + '/borrar', {method: 'POST'});
     if (bud.sel === id) bud.sel = null;
     await renderBudgetsPane();
@@ -265,9 +269,9 @@ function budShareDialog() {
     $('iterationSubmit').textContent = 'Enviar';
 }
 function budInvitation(info, a) {
-    return 'Hola' + (a.nombre ? ' ' + a.nombre.split(' ')[0] : '') + '! Te comparto el presupuesto «' + info.titulo + '»:\n' + info.url + '\nUsuario: ' + a.email + '\n'
+    return 'Hola' + (a.nombre ? ' ' + a.nombre.split(' ')[0] : '') + '! Te compartí el presupuesto «' + info.titulo + '» en tu portal del estudio:\n' + portalRootUrl(info.url) + '\nUsuario: ' + a.email + '\n'
         + (a.password ? 'Contraseña: ' + a.password : 'Contraseña: la misma que usás en el portal.')
-        + '\nAhí podés verlo, descargarlo y aceptarlo, rechazarlo o pedir un ajuste. Con el mismo usuario ves también tus playlists en ' + info.url.replace(/\/b\/.*$/, '') + '.';
+        + '\nEntrá y vas a ver tus presupuestos y tus playlists. Ahí podés ver el presupuesto, descargarlo y aceptarlo, rechazarlo o pedir un ajuste. Siempre es el mismo enlace.';
 }
 // Accesos del presupuesto: enlace, usuario y contraseña de cada destinatario, con WhatsApp, correo y Gmail.
 // Siempre disponibles (las contraseñas quedan cifradas en esta PC), no solo al momento de enviar.
@@ -275,7 +279,7 @@ async function budShowAccess(message) {
     const info = await api('/api/presupuestos/' + bud.sel + '/accesos');
     formDialog('Accesos del presupuesto', `${message ? `<p>${esc(message)}</p>` : ''}
       <p class="insp-help">Mandale a cada uno su invitación. WhatsApp y el correo se abren con el mensaje listo: nada se envía hasta que vos lo mandes.</p>
-      <p><b>Enlace:</b> <code class="bud-link">${esc(info.url)}</code></p>
+      <p><b>Enlace del portal:</b> <code class="bud-link">${esc(portalRootUrl(info.url))}</code> <small class="muted">(un solo enlace: adentro cada uno ve sus presupuestos y playlists)</small></p>
       ${info.accesos.map((a, i) => `<div class="bud-answer"><span><b>${esc(a.nombre || a.email)}</b>${a.nombre ? `<br><small class="muted">${esc(a.email)}</small>` : ''}<br>
         <small class="muted">${a.password ? 'Contraseña: <code>' + esc(a.password) + '</code>' : 'Contraseña: la que ya usa en el portal (no está guardada en esta PC)'}</small></span>
         ${portalShareButtons(i)}</div>`).join('')}`, async () => {});
@@ -290,7 +294,7 @@ async function budFetchAnswers(button) {
         await renderBudgetsPane(bud.sel);
     } finally { if (button?.isConnected) { button.disabled = false; button.textContent = 'Buscar respuestas'; } }
 }
-function budCopyLink() { navigator.clipboard.writeText(bud.doc.portal.url).then(() => notify('Enlace copiado.')).catch(() => appAlert({title: 'Enlace', message: bud.doc.portal.url})); }
+function budCopyLink() { const url = portalRootUrl(bud.doc.portal.url); navigator.clipboard.writeText(url).then(() => notify('Enlace del portal copiado.')).catch(() => appAlert({title: 'Enlace', message: url})); }
 async function budUnshare() {
     if (!await appConfirm({title: 'Retirar del portal', message: '¿Dejar de mostrar este presupuesto en el portal?', detail: 'Las respuestas que ya llegaron quedan registradas.', confirmLabel: 'Retirar'})) return;
     await api('/api/presupuestos/' + bud.sel + '/retirar', body({}));
