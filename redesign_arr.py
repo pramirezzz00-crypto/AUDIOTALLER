@@ -419,7 +419,7 @@ def register_people_redesign(app, connect):
     def rp_entity_trash_list():
         with connect() as db:
             rows = [dict(row) for row in db.execute('''SELECT tipo,id,grupo,eliminado_en FROM entidades_papelera
-                WHERE tipo IN ('artista','disco','cancion','audiovisual') ORDER BY eliminado_en DESC''')]
+                WHERE tipo IN ('artista','disco','cancion','audiovisual','presupuesto') ORDER BY eliminado_en DESC''')]
             out = []
             seen = set()
             for row in rows:
@@ -440,6 +440,11 @@ def register_people_redesign(app, connect):
                     found = db.execute('SELECT titulo FROM canciones WHERE id=?', (identity,)).fetchone()
                     name = found['titulo'] if found else 'Canción'
                     children = 0
+                elif tipo == 'presupuesto':
+                    found = db.execute("SELECT datos FROM rediseno_datos WHERE tipo='presupuesto' AND id=?", (identity,)).fetchone()
+                    data = json.loads(found['datos']) if found else {}
+                    name = ' · '.join(x for x in (data.get('titulo', 'Presupuesto'), data.get('cliente', ''), 'N.° ' + str(data.get('numero', ''))) if x.strip())
+                    children = 0
                 else:
                     found = db.execute("SELECT datos FROM rediseno_datos WHERE tipo='audiovisual' AND id=?", (identity,)).fetchone()
                     name = json.loads(found['datos']).get('nombre', 'Producción audiovisual') if found else 'Producción audiovisual'
@@ -449,7 +454,7 @@ def register_people_redesign(app, connect):
 
     @app.post('/api/papelera-entidades/<tipo>/<identity>')
     def rp_entity_trash_move(tipo, identity):
-        if tipo not in ('artista','disco','cancion','audiovisual'):
+        if tipo not in ('artista','disco','cancion','audiovisual','presupuesto'):
             raise ValueError('Tipo de elemento no compatible con la Papelera.')
         with connect() as db:
             if tipo == 'artista':
@@ -459,7 +464,7 @@ def register_people_redesign(app, connect):
             elif tipo == 'cancion':
                 row = db.execute('SELECT id FROM canciones WHERE id=?', (identity,)).fetchone()
             else:
-                row = db.execute("SELECT id FROM rediseno_datos WHERE tipo='audiovisual' AND id=?", (identity,)).fetchone()
+                row = db.execute("SELECT id FROM rediseno_datos WHERE tipo=? AND id=?", (tipo, identity)).fetchone()
             if not row:
                 raise ValueError('No se encontró el elemento.')
             group = f'{tipo}:{identity}'
@@ -503,6 +508,10 @@ def register_people_redesign(app, connect):
                 song_ids = [identity]
             elif kind == 'audiovisual':
                 audiovisual_ids = [identity]
+            elif kind == 'presupuesto':
+                db.execute("DELETE FROM rediseno_datos WHERE tipo='presupuesto' AND id=?", (identity,))
+                db.execute('DELETE FROM entidades_papelera WHERE grupo=?', (grupo,))
+                return jsonify(ok=True)
             else:
                 raise ValueError('Tipo de elemento no compatible con la Papelera.')
 
@@ -649,7 +658,11 @@ def register_playlist_options(app, connect):
                 doc.update(archivada=True, archivada_en=datetime.now().isoformat(timespec='seconds'))
                 doc_put(db, 'playlist_opc', pid, doc)
                 return jsonify(ok=True, archivada=True, mensaje=f"«{row['nombre']}» pasó al historial de playlists: se conservan sus {notes} devoluciones y su recorrido.")
-            db.execute('DELETE FROM playlist_items WHERE playlist_id=?', (pid,))
+            # Todo lo que apunta a la playlist (ítems, enlaces locales de escucha…) se va con ella; los audios no se tocan.
+            for (table,) in db.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall():
+                for fk in db.execute(f'PRAGMA foreign_key_list("{table}")').fetchall():
+                    if fk[2] == 'playlists' and table != 'playlists':
+                        db.execute(f'DELETE FROM "{table}" WHERE "{fk[3]}"=?', (pid,))
             db.execute('DELETE FROM playlists WHERE id=?', (pid,))
             db.execute("DELETE FROM rediseno_datos WHERE tipo='playlist_opc' AND id=?", (pid,))
         return jsonify(ok=True, archivada=False, mensaje=f"Se eliminó «{row['nombre']}». Los audios siguen en la Mediateca.")

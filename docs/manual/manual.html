@@ -56,7 +56,7 @@
   <div class="brand"><i><b style="height:4mm"></b><b style="height:7mm"></b><b style="height:5mm"></b><b style="height:8mm"></b></i>AudioTaller</div>
   <div>
     <h1 class="title">Manual de uso</h1>
-    <div class="subtitle">La sala de control del productor musical · versión 0.3.9 beta · noviembre de 2026</div>
+    <div class="subtitle">La sala de control del productor musical · versión 0.4.0 beta · noviembre de 2026</div>
   </div>
   <img class="shot" src="img/cancion.jpg" alt="AudioTaller: una canción abierta como proyecto">
   <div class="authors"><b>Desarrollado por</b>Bravo, Nahuel · Paganini, Silvio · Ramírez, Pedro A. · Rearte, Hernán · Velasco, Zharelly</div>
@@ -101,7 +101,7 @@
 <p>Funciona en <b>Windows 10 u 11</b> y en <b>macOS 13 o posterior</b> (Mac con chip Apple o con Intel). Es una aplicación de escritorio: tu biblioteca vive en tu computadora y los audios originales nunca se mueven ni se modifican.</p>
 <h2>Instalación</h2>
 <ul>
-  <li><b>Windows:</b> ejecutá <code>AudioTaller-0.3.9-beta-Setup-x64.exe</code>. Se instala para tu usuario, sin permisos de administrador.</li>
+  <li><b>Windows:</b> ejecutá <code>AudioTaller-0.4.0-beta-Setup-x64.exe</code>. Se instala para tu usuario, sin permisos de administrador.</li>
   <li><b>Mac:</b> abrí el <code>.dmg</code> de tu tipo de Mac (<code>arm64</code> para chip Apple M1 a M4, <code>x86_64</code> para Intel) y arrastrá AudioTaller a Aplicaciones.</li>
 </ul>
 <p>Los instaladores están en la página de versiones del proyecto en GitHub. A partir de la 0.3.1, la app se actualiza sola (ver <a href="#configuracion">capítulo 23</a>).</p>
@@ -173,6 +173,7 @@
 <h1 id="plan"><span class="num">7</span> Plan de grabación</h1>
 <p>Se abre desde la etapa Grabación de la canción. Reúne la planta del estudio, los micrófonos con su técnica, el ruteo, las mezclas de auriculares y los exportes para el día de grabación. Se guarda solo.</p>
 <figure><img src="img/plan.jpg" alt="Plan de grabación"><figcaption>Arriba, el formato de grabación y los exportes; abajo, la planta.</figcaption></figure>
+<p><b>Ordenar cables</b> lleva el patchbay de cada sala al borde que da a la consola y los auriculares a un rincón, para que los cables corran por el borde. Los auriculares sin bus reciben uno en orden (Bus 1-2, Bus 3-4…), que pasa a su mezcla. Debajo de la planta están las referencias de cada tipo de cable; la línea punteada violeta es el envío de auriculares.</p>
 <h2 id="plan-planta">Planta, escenario y micrófonos</h2>
 <ul>
   <li><b>Salas:</b> «+ Sala» agrega una sala de toma, de control o de aislación. Se mueven desde la barra de título y se agrandan desde la esquina. Al mover una sala se mueve lo que tiene adentro.</li>
@@ -203,6 +204,7 @@
   <li><b>Videos:</b> cortes, videos finales y tomas de rodaje, con filtro por tipo de plano y por escena.</li>
   <li><b>PDF:</b> presupuestos, fichas técnicas y documentos, con sus <i>relacionados</i>: el mismo archivo en otros formatos.</li>
   <li><b>Sesiones DAW</b>, <b>Sesiones de edición</b> (con el botón «Ver diagrama» de la sesión) y <b>Otros</b>, entre ellos los comprobantes de pago.</li>
+  <li>Si un archivo se movió a mano, se borró de la carpeta o la unidad externa no está conectada, aparece un aviso en rojo («Se perdió la ubicación del archivo») y el botón <b>Limpiar de la vista</b> lo deja de mostrar (no borra nada y se puede deshacer).</li>
   <li>Cada sección se ve en <b>grilla</b> o en <b>lista</b>. Con clic derecho sobre un archivo lo abrís, abrís su carpeta o el original, vas a su canción o lo mandás a la papelera (se puede deshacer).</li>
 </ul>
 <figure><img src="img/catalogo.jpg" alt="Catálogo"><figcaption>Catálogo: filtros por tipo, artista, versiones vigentes y favoritas.</figcaption></figure>
@@ -210,14 +212,17 @@
 <a class="back" href="#indice">Volver al índice</a>
 
 <h1 id="microfonos"><span class="num">9</span> Biblioteca de micrófonos</h1>
-<p>En <b>Mediateca › Biblioteca de micrófonos</b> están los micrófonos conocidos y los tuyos. Podés buscar por modelo o por característica (por ejemplo «cinta», «válvulas», «figura 8» o «voz») y filtrar por tipo.</p>
+<p>En <b>Mediateca › Biblioteca de micrófonos</b> están los micrófonos conocidos y los tuyos. Podés buscar por modelo o por característica (por ejemplo «cinta», «válvulas», «figura 8» o «voz») y filtrar por tipo. Marcá <b>«Lo tengo en mi estudio»</b> en los que tenés: solo esos figuran como «Tuyo» (guardar la ficha de un micrófono no lo hace tuyo) y «Solo los que tengo» los filtra.</p>
 <figure><img src="img/microfonos.jpg" alt="Biblioteca de micrófonos"><figcaption>Cada micrófono con su patrón polar y su curva de respuesta.</figcaption></figure>
 <ul>
   <li><b>Patrón polar:</b> el diagrama teórico del patrón en dB (omnidireccional, cardioide, supercardioide, hipercardioide, figura 8 o semicardioide). En los multipatrón elegís cuál ver. El patrón real cambia con la frecuencia: consultá la ficha del fabricante.</li>
   <li><b>Curva de respuesta automática:</b> subí la imagen de la curva o el PDF del manual del micrófono. AudioTaller encuentra el gráfico, lee la curva y la dibuja. Además la muestra en verde sobre tu imagen para que verifiques la lectura.</li>
   <li><b>Corregir la escala:</b> AudioTaller propone los ejes (de 20 Hz a 20 kHz, 5 dB por división y 0 dB en 1 kHz). Si el gráfico usa otra escala, cargá «Hz desde», «Hz hasta», «dB arriba» y «dB abajo» y tocá «Recalcular».</li>
   <li><b>Si no se puede leer</b> (imagen borrosa, escaneo torcido o curva dibujada como vector dentro del PDF), queda tu archivo para consultarlo y podés cargar los puntos a mano, por ejemplo <code>50:-3, 1000:0, 6000:+4</code>.</li>
-  <li><b>Fichas técnicas:</b> asociá el PDF o la imagen de la ficha, el enlace del fabricante, o buscala en la web con un clic.</li>
+  <li><b>Fichas técnicas:</b> asociá el PDF o la imagen de la ficha, el enlace del fabricante, o buscala en la web con un clic. También podés <b>arrastrarlas</b> sobre el recuadro de la ficha.</li>
+  <li><b>Varias curvas:</b> si la ficha trae dos gráficos (por ejemplo «Frente» y «Atrás»), AudioTaller lee cada uno por separado; poneles nombre en «Editar». Si un mismo gráfico tiene varias curvas superpuestas (con filtro, efecto de proximidad), se conserva la imagen real y podés cargar cada curva a mano con su nombre.</li>
+  <li><b>Qué ver:</b> «Solo imagen», «Imagen y curva» o «Solo curva». Pasando el mouse sobre la imagen aparece una lupa.</li>
+  <li><b>Foto del micrófono:</b> subila o arrastrala; si la ficha es un PDF con foto, se toma sola. Con <b>«Traer de la página del fabricante»</b> pegás el enlace de la página del micrófono (fabricante o tienda) y AudioTaller busca la curva y la foto entre sus imágenes.</li>
 </ul>
 <figure><img src="img/microfono-curva.jpg" alt="Curva y ficha"><figcaption>La curva de respuesta y la ficha técnica asociada.</figcaption></figure>
 <p>Los micrófonos que escribís en un plan de grabación y no estaban en la biblioteca se guardan solos.</p>
@@ -231,7 +236,9 @@
   <li><b>Bandas:</b> al publicar, el correo sale de la ficha del artista. Cada integrante con correo recibe su propio acceso al mismo portal, con la invitación lista para copiar y un botón de WhatsApp.</li>
   <li><b>En el portal</b> el artista compara A/B al instante y en el mismo punto, y puede marcar un bucle (inicio y fin) para repetir una parte mientras alterna las versiones.</li>
   <li><b>Actualizar y revocar:</b> al actualizar la playlist se conserva la dirección. Revocar quita el acceso a la página.</li>
+  <li><b>Las dos caras del portal:</b> el artista entra a la portada de tu portal con su correo y su contraseña y ve juntos sus playlists y sus presupuestos («Mi portal»). Vos, en AudioTaller › <b>Portal del artista</b>, ves cada persona con su usuario, su contraseña (guardada cifrada solo en tu computadora), lo que tiene compartido y los botones de WhatsApp, Correo y Gmail para mandarle la invitación. La pestaña <b>Registro</b> guarda cada publicación, envío, respuesta y retiro.</li>
 </ul>
+<div class="tip"><b>Después de actualizar AudioTaller</b>Tocá «Actualizar portal» en Inicio cuando lo pida: la versión 0.4.0 suma la portada «Mi portal» y las reglas para presupuestos.</div>
 <div class="warn"><b>Audios compartidos</b>Los audios se suben a tu Google Drive como copia y se comparten por enlace. Quien tenga ese enlace directo puede escucharlos aunque la playlist venza.</div>
 <a class="back" href="#indice">Volver al índice</a>
 
@@ -273,7 +280,9 @@
   <li><b>Artista asociado y carpeta:</b> «Guardar PDF en la biblioteca» lo guarda en la carpeta de su canción, disco o artista (subcarpeta «Presupuestos»), sin sobrescribir versiones anteriores. En Configuración tenés acceso a la carpeta general.</li>
   <li><b>Enviar por el portal:</b> el artista, o cada integrante de la banda con su propio acceso, lo ve, lo descarga y lo <b>acepta</b>, lo <b>rechaza</b> o <b>pide un ajuste</b>. «Buscar respuestas» trae lo que respondió cada uno; si falta alguien, queda «Aceptado parcialmente» y se ve quién falta. Si lo reenviás con cambios, sube la versión y cada uno responde de nuevo.</li>
   <li><b>Seguimiento de pagos:</b> anotá los pagos recibidos y lo pagado a cada músico, con sus comprobantes, y descargá el <b>informe de pagos</b> en PDF.</li>
-  <li>Si el pago es en otra moneda, el PDF aclara «cotización BNA al día de la fecha del pago».</li>
+  <li>Si el pago es en otra moneda, el PDF aclara «cotización BNA al día de la fecha del pago». La cotización es opcional: si cobrás en dólares, dejala vacía.</li>
+  <li><b>Enlace y accesos:</b> después de enviarlo, cada destinatario tiene su fila con el enlace, el usuario y la contraseña, y botones de <b>WhatsApp</b>, <b>Correo</b> (abre Outlook o tu programa de correo) y <b>Gmail</b> con el mensaje listo, sin enviarlo. Los presupuestos que esperan respuesta aparecen en Inicio.</li>
+  <li><b>Borrar:</b> el botón «−» de la lista lo manda a la Papelera; se recupera con <kbd>Ctrl</kbd> + <kbd>Z</kbd> o desde la Papelera. Si está en el portal esperando respuesta, primero retiralo.</li>
 </ul>
 <figure><img src="img/presupuestos.jpg" alt="Presupuestos"><figcaption>Un presupuesto con su resumen. «Descargar PDF» arma el documento con tu perfil.</figcaption></figure>
 <a class="back" href="#indice">Volver al índice</a>
@@ -313,6 +322,7 @@
 <h1 id="plugins"><span class="num">21</span> Plugins</h1>
 <p>Todo lo que tenés instalado, de qué fabricante es y cómo se licencia (central del fabricante, iLok, número de serie o gratis).</p>
 <figure><img src="img/plugins.jpg" alt="Mis plugins"><figcaption>Mis plugins: buscador, formatos, licencias y tamaño.</figcaption></figure>
+<p>En <b>Por proceso</b>, la reverb tiene su guía por tipo con los nombres que se usan en la industria (Room, Hall, Plate, Spring, Chamber, Ambience, Convolution, Shimmer); el delay, la suya (Slapback, Digital, Tape, Analógico, Ping-pong, Multi-tap, Doubler) con una <b>calculadora por BPM</b> y tap tempo que da el tiempo de cada figura (normal, con puntillo y en tresillo) en milisegundos y en hercios; y cada efecto de modulación trae sus variantes y ajustes de partida.</p>
 <ul>
   <li><b>Por proceso:</b> elegí qué querés hacer con el sonido (filtros, shelving, paramétrico, EQ dinámico, tilt, compresión con sus tipos óptico, VCA, FET, Vari-Mu, digital, multibanda, limitador y de-esser, compresión ascendente, puerta, transientes, reverb, delay, chorus, phaser, flanger, trémolo, vibrato y wah). Para cada proceso ves qué hace, cuándo usarlo, tus plugins de ese tipo y los nativos de cada DAW, con la opción «Solo nativos de DAW».</li>
   <li><b>Optimizador:</b> encuentra plugins duplicados en varios formatos o versiones.</li>
@@ -329,7 +339,7 @@
 <a class="back" href="#indice">Volver al índice</a>
 
 <h1 id="configuracion"><span class="num">23</span> Configuración, actualizaciones y ayuda</h1>
-<div class="tip"><b>Deshacer y atajos</b><kbd>Ctrl</kbd> + <kbd>Z</kbd> deshace lo último que quitaste (un ítem, una etapa, una fila, un archivo a la papelera) y <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Z</kbd> o <kbd>Ctrl</kbd> + <kbd>Y</kbd> lo rehace (en Mac, con <kbd>⌘</kbd>). En Configuración › <b>Comandos de teclado</b> cambiás cada atajo. Con clic derecho en un campo de texto tenés la corrección ortográfica con sugerencias.</div>
+<div class="tip"><b>Deshacer y atajos</b><kbd>Ctrl</kbd> + <kbd>Z</kbd> deshace lo último que borraste o quitaste en cualquier sección (un presupuesto, una playlist, un estudio, un micrófono, un ítem, una fila, un archivo a la papelera) y <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Z</kbd> o <kbd>Ctrl</kbd> + <kbd>Y</kbd> lo rehace (en Mac, con <kbd>⌘</kbd>). Atajos de fábrica: <kbd>Alt</kbd> + <kbd>I</kbd> Inicio, <kbd>Alt</kbd> + <kbd>P</kbd> Producciones, <kbd>Alt</kbd> + <kbd>M</kbd> Mediateca, <kbd>Alt</kbd> + <kbd>A</kbd> Artistas, <kbd>Alt</kbd> + <kbd>L</kbd> Lanzamientos, <kbd>Alt</kbd> + <kbd>E</kbd> Entidades, <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>P</kbd> Playlist y <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>C</kbd> Nueva playlist. Mientras escribís, los atajos con Alt no actúan (así funciona <kbd>Alt</kbd> + <kbd>64</kbd> para la arroba). En Configuración › <b>Comandos de teclado</b> cambiás cada atajo, y en <b>Actualizaciones y ayuda</b> está el <b>historial de versiones</b>. Con clic derecho en un campo de texto tenés la corrección ortográfica con sugerencias.</div>
 <figure><img src="img/configuracion.jpg" alt="Configuración"><figcaption>Configuración: perfil, actualizaciones y ayuda, apariencia y migración.</figcaption></figure>
 <h2>Actualizaciones automáticas</h2>
 <p>AudioTaller busca versiones nuevas al abrirse y cada 6 horas. Cuando hay una, muestra un aviso con «Actualizar ahora»: descarga el instalador de tu sistema, comprueba que sea el publicado (suma SHA-256) y lo instala. Se reemplaza solo el programa: tu biblioteca, tus proyectos y tu configuración quedan como están. En Windows la app se cierra y se vuelve a abrir sola. En Mac reemplaza AudioTaller.app; si no puede, abre el instalador para que lo arrastres.</p>
@@ -393,7 +403,7 @@
   <tr><td>Rearte, Hernán</td><td>Desarrollo</td></tr>
   <tr><td>Velasco, Zharelly</td><td>Desarrollo</td></tr>
 </table>
-<p>Manual de uso de AudioTaller 0.3.9 beta. Las capturas usan una biblioteca de demostración con artistas y canciones ficticios.</p>
+<p>Manual de uso de AudioTaller 0.4.0 beta. Las capturas usan una biblioteca de demostración con artistas y canciones ficticios.</p>
 <p>Consultas y reportes de problemas: <b>pedroagustinramirezz@gmail.com</b> y <b>noahbprod.contacto@gmail.com</b> (desde la app: Configuración › Reportar un problema).</p>
 <a class="back" href="#indice">Volver al índice</a>
 

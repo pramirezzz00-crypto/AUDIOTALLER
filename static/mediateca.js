@@ -61,8 +61,9 @@ function paintMediaFiles() {
         ${kind === 'video' ? `<select aria-label="Tipo de plano" onchange="media.plano=this.value;paintMediaFiles()"><option value="">Todos los planos</option>${planes.map(p => `<option ${media.plano === p ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select>
           <select aria-label="Escena" onchange="media.escena=this.value;paintMediaFiles()"><option value="">Todas las escenas</option>${scenes.map(p => `<option ${media.escena === p ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select>
           <button class="mk-pill ${media.final ? 'is-on' : ''}" onclick="media.final=!media.final;paintMediaFiles()">Solo videos finales</button>` : ''}${viewSeg('archivos')}</div>
+      ${mediaLostBanner(all)}
       <table class="mk-table media-table" data-view="archivos"><thead><tr><th>Archivo</th><th>${kind === 'video' ? 'Detalle · plano' : 'Detalle'}</th><th>Pertenece a</th><th>Relacionados</th><th></th></tr></thead><tbody>
-      ${list.map((f, i) => `<tr class="${f.disponible ? '' : 'is-missing'}" data-ctx-path="${esc(f.ruta)}"><td><strong>${esc(f.nombre)}</strong><small class="mono">${esc(f.ext.toUpperCase())}${f.disponible ? '' : ' · no se encuentra (¿unidad desconectada?)'}</small></td>
+      ${list.map((f, i) => `<tr class="${f.disponible ? '' : 'is-missing'}" data-ctx-path="${esc(f.ruta)}"><td><strong>${esc(f.nombre)}</strong><small class="mono">${esc(f.ext.toUpperCase())}</small>${f.disponible ? '' : '<small class="media-lost-tag" title="Se movió a mano, se borró de la carpeta o la unidad externa no está conectada">ⓘ Se perdió la ubicación del archivo</small>'}</td>
         <td>${esc(f.detalle || '')}${f.plano ? ` <span class="mk-tag">${esc(f.plano)}</span>` : ''}${f.final ? ' <span class="ok-green">★ final</span>' : ''}</td>
         <td class="media-origin">${mediaOrigin(f)}</td>
         <td>${f.relacionados?.length ? `<details class="menu"><summary class="menu-button">${countLabel(f.relacionados.length, 'formato', 'formatos')}</summary><div class="menu-list">${f.relacionados.map(r => `<button onclick="mediaOpen(${esc(JSON.stringify(r))}).catch(report)">${esc(r.split(/[\\/]/).pop())}</button>`).join('')}</div></details>` : '<span class="muted">—</span>'}</td>
@@ -74,3 +75,19 @@ function paintMediaFiles() {
     if (keepFocus) q.focus();
 }
 async function mediaOpen(path, folder) { await api('/api/mediateca/abrir', body({ruta: path, carpeta: !!folder})); }
+
+// Archivos que ya no están donde se guardaron: aviso en rojo y opción de limpiarlos de la vista (no se borra nada).
+function mediaLostBanner(all) {
+    const lost = all.filter(f => !f.disponible);
+    if (!lost.length) return '';
+    return `<div class="media-lost" role="alert"><span class="media-lost-i" aria-hidden="true">i</span>
+      <div><b>${lost.length === 1 ? 'Se perdió la ubicación de 1 archivo' : `Se perdió la ubicación de ${lost.length} archivos`}.</b>
+        Posiblemente se movió a mano o se borró de la carpeta, o la unidad externa no está conectada. AudioTaller solo guardaba dónde estaba.</div>
+      <button class="mk-btn" onclick="mediaCleanLost().catch(report)" title="Deja de mostrarlos. Si el archivo vuelve a su lugar, aparece otra vez.">Limpiar de la vista</button></div>`;
+}
+async function mediaCleanLost() {
+    const kind = cat.view, rutas = (media.cache[kind] || []).filter(f => !f.disponible).map(f => f.ruta);
+    await api('/api/mediateca/perdidos/quitar', body({rutas}));
+    media.cache = {};
+    paintMediaFiles();
+}

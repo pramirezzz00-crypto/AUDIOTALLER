@@ -101,7 +101,7 @@ def clean_budget(data):
                              audiovisual_id=short_text(scope.get('audiovisual_id', ''), 40), cantidad=int(num(scope.get('cantidad', 1), 1, 200))),
                 archivos=[short_text(a, 1000) for a in (data.get('archivos') or [])[:50] if isinstance(a, str)],
                 moneda=currency(data.get('moneda'), 'USD'), moneda_pdf=currency(data.get('moneda_pdf'), 'USD'), moneda_pago=currency(data.get('moneda_pago'), 'USD'),
-                cotizacion=num(data.get('cotizacion', 1000), 0.0001, 10 ** 8), cotizacion_fuente=short_text(data.get('cotizacion_fuente', ''), 80),
+                cotizacion=num(data.get('cotizacion') or 0, 0, 10 ** 8), cotizacion_fuente=short_text(data.get('cotizacion_fuente', ''), 80),
                 validez=dict(mostrar=bool(validity.get('mostrar', True)), dias=int(num(validity.get('dias', 15), 1, 365))),
                 descuento=num(data.get('descuento', 0), 0, 100), impuesto=num(data.get('impuesto', 0), 0, 100),
                 impuesto_nombre=short_text(data.get('impuesto_nombre', 'IVA'), 40), adelanto=num(data.get('adelanto', 0), 0, 100),
@@ -175,6 +175,8 @@ def compute(doc, songs):
 def convert(value, source, target, rate):
     if source == target:
         return value
+    if not rate:
+        raise ValueError('Para convertir entre USD y ARS cargá la cotización (o dejá todo en la misma moneda).')
     return value * rate if (source, target) == ('USD', 'ARS') else value / rate
 
 
@@ -186,11 +188,20 @@ def money(value, currency):
     return f'{whole} {currency}'
 
 
+def next_number(db):
+    """Número siguiente del año (2026-001, 2026-002…), sin repetir aunque se hayan borrado presupuestos."""
+    year = f'{date.today():%Y}'
+    used = [int(m.group(1)) for d in doc_list(db, 'presupuesto').values() for m in [re.fullmatch(year + r'-(\d+)', str(d.get('numero', '')))] if m]
+    return f'{year}-{max(used, default=0) + 1:03d}'
+
+
 def register_budgets(app, connect, logo_path, data_folder=None):
     @app.get('/api/presupuestos')
     def budgets_list():
         with connect() as db:
             docs = doc_list(db, 'presupuesto')
+            trashed = {r[0] for r in db.execute("SELECT id FROM entidades_papelera WHERE tipo='presupuesto'")}
+            docs = {k: v for k, v in docs.items() if k not in trashed}
             out = []
             for identity, doc in docs.items():
                 songs, scope = songs_in_scope(db, doc)
@@ -227,10 +238,9 @@ def register_budgets(app, connect, logo_path, data_folder=None):
     def budget_create():
         data = request.get_json() or {}
         with connect() as db:
-            count = len(doc_list(db, 'presupuesto')) + 1
             base = dict(titulo=data.get('titulo') or 'Presupuesto', cliente=data.get('cliente', ''), alcance=data.get('alcance') or dict(tipo='cantidad', cantidad=1),
-                        bloques=[], numero=f'{date.today():%Y}-{count:03d}', moneda='USD', moneda_pdf='USD', moneda_pago='USD',
-                        cotizacion=data.get('cotizacion', 1000), validez=dict(mostrar=True, dias=15), adelanto=50,
+                        bloques=[], numero=next_number(db), moneda='USD', moneda_pdf='USD', moneda_pago='USD',
+                        cotizacion=data.get('cotizacion', 0), validez=dict(mostrar=True, dias=15), adelanto=50,
                         notas='Los valores no incluyen gastos de traslado fuera de la ciudad salvo que se indique.')
             doc = clean_budget(base)
             doc['creado'] = doc['actualizado'] = datetime.now().isoformat(timespec='seconds')
@@ -242,7 +252,7 @@ def register_budgets(app, connect, logo_path, data_folder=None):
     def budget_get(bid):
         with connect() as db:
             doc = doc_get(db, 'presupuesto', bid, None)
-            if doc is None:
+            if not doc:
                 raise ValueError('No encuentro ese presupuesto.')
             songs, scope = songs_in_scope(db, doc)
             return jsonify(presupuesto=doc, calculo=compute(doc, songs), canciones=songs, alcance_texto=scope)
@@ -251,7 +261,7 @@ def register_budgets(app, connect, logo_path, data_folder=None):
     def budget_save(bid):
         with connect() as db:
             old = doc_get(db, 'presupuesto', bid, None)
-            if old is None:
+            if not old:
                 raise ValueError('No encuentro ese presupuesto.')
             doc = clean_budget(request.get_json() or {})
             if old.get('portal'):
@@ -266,10 +276,9 @@ def register_budgets(app, connect, logo_path, data_folder=None):
     def budget_duplicate(bid):
         with connect() as db:
             doc = doc_get(db, 'presupuesto', bid, None)
-            if doc is None:
+            if not doc:
                 raise ValueError('No encuentro ese presupuesto.')
-            count = len(doc_list(db, 'presupuesto')) + 1
-            doc = dict(doc, titulo=doc['titulo'] + ' (copia)', estado='Borrador', numero=f'{date.today():%Y}-{count:03d}',
+            doc = dict(doc, titulo=doc['titulo'] + ' (copia)', estado='Borrador', numero=next_number(db), portal={}, pagos_recibidos=[],
                        creado=datetime.now().isoformat(timespec='seconds'), actualizado=datetime.now().isoformat(timespec='seconds'))
             identity = uuid.uuid4().hex[:12]
             doc_put(db, 'presupuesto', identity, doc)
@@ -277,15 +286,23 @@ def register_budgets(app, connect, logo_path, data_folder=None):
 
     @app.post('/api/presupuestos/<bid>/borrar')
     def budget_delete(bid):
+        """Va a la Papelera (se restaura desde ahí o con Ctrl+Z). Si está en el portal esperando respuesta, primero se retira."""
         with connect() as db:
-            db.execute("DELETE FROM rediseno_datos WHERE tipo='presupuesto' AND id=?", (bid,))
-        return jsonify(ok=True)
+            doc = doc_get(db, 'presupuesto', bid, None)
+            if not doc:
+                raise ValueError('No encuentro ese presupuesto.')
+            portal = doc.get('portal') or {}
+            if portal.get('id') and not portal.get('retirado'):
+                raise ValueError('Este presupuesto está en el portal del artista. Retiralo del portal antes de borrarlo, así no queda un enlace sin respaldo.')
+            group = f'presupuesto:{bid}'
+            db.execute('INSERT OR IGNORE INTO entidades_papelera(tipo,id,grupo) VALUES(?,?,?)', ('presupuesto', bid, group))
+        return jsonify(ok=True, grupo=group)
 
     @app.get('/api/presupuestos/<bid>/pagos.pdf')
     def budget_payments_pdf(bid):
         with connect() as db:
             doc = doc_get(db, 'presupuesto', bid, None)
-            if doc is None:
+            if not doc:
                 raise ValueError('No encuentro ese presupuesto.')
             songs, _ = songs_in_scope(db, doc)
             profile = load_profile(db)
@@ -297,7 +314,7 @@ def register_budgets(app, connect, logo_path, data_folder=None):
     def budget_pdf(bid):
         with connect() as db:
             doc = doc_get(db, 'presupuesto', bid, None)
-            if doc is None:
+            if not doc:
                 raise ValueError('No encuentro ese presupuesto.')
             songs, scope = songs_in_scope(db, doc)
             profile = load_profile(db)
@@ -327,7 +344,7 @@ def register_budgets(app, connect, logo_path, data_folder=None):
         """Guarda una copia del PDF en la biblioteca (nunca pisa: si existe, numera) y la registra en el presupuesto."""
         with connect() as db:
             doc = doc_get(db, 'presupuesto', bid, None)
-            if doc is None:
+            if not doc:
                 raise ValueError('No encuentro ese presupuesto.')
             songs, scope = songs_in_scope(db, doc)
             profile = load_profile(db)
@@ -382,6 +399,8 @@ def budget_pdf_bytes(doc, calc, scope, songs, profile, logo):
     pages, ops = [], []
     y = H - M
     out_cur, rate, base_cur = doc['moneda_pdf'], doc['cotizacion'], doc['moneda']
+    if not rate:
+        out_cur = base_cur   # sin cotización el PDF va en la moneda en que se cargaron los valores
     conv = lambda v: convert(v, base_cur, out_cur, rate)
     accent = (0.06, 0.43, 0.39)
     studio = profile.get('estudio') or ' '.join(filter(None, (profile.get('nombre'), profile.get('apellido')))) or 'Tu estudio'

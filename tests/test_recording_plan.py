@@ -119,10 +119,12 @@ class RecordingPlanTest(unittest.TestCase):
         self.assertEqual(again['puntos'], [[50.0, -3.0], [1000.0, 0.0], [6000.0, 4.0], [15000.0, -2.0]])
         self.assertTrue(again['curva'])                                            # editar conserva lo subido
         curve_file = Path(self.tmp.name) / 'Microfonos' / again['curva']
-        self.c.post(f"/api/microfonos/{mic['key']}/borrar", json={})
-        self.assertFalse(curve_file.exists())
-        self.assertFalse(stored.exists())
+        token = self.c.post(f"/api/microfonos/{mic['key']}/borrar", json={}).json['deshacer']
         self.assertNotIn('MI CINTA 1', self.c.get('/api/plan-grabacion/catalogo').json['microfonos'])
+        # Las copias de la ficha y la curva se conservan: Deshacer devuelve el micrófono completo.
+        self.assertTrue(curve_file.exists() and stored.exists())
+        self.c.post('/api/deshacer/' + token)
+        self.assertIn('MI CINTA 1', self.c.get('/api/plan-grabacion/catalogo').json['microfonos'])
 
     def test_guarda_y_limpia_el_plan(self):
         dirty = dict(PLAN, frecuencia=999999, fuentes=PLAN['fuentes'] + [dict(id='x', tecnica='inventada', sala='no-existe', canal=-4, fuente='A' * 500)])

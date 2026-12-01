@@ -103,10 +103,13 @@ function paintRecPlan() {
             <select aria-label="Agregar equipo" onchange="if(this.value){rpAddGear(this.value);this.value=''}"><option value="">+ Equipo…</option>${Object.entries(rp.cat.equipos).filter(([k]) => !(rp.cat.escenario || []).includes(k)).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('')}</select>
             <button class="btn-primary" onclick="rp.adding=true;rp.sel=null;paintRecPlan()">+ Fuente con técnica</button>
             <button class="mk-btn" onclick="rpRenumber()" title="Numera los canales por sala, en orden">Renumerar canales</button>
+            <button class="mk-btn" onclick="rpTidyCables()" title="Lleva cada patchbay al borde de su sala que da al control y los auriculares a un rincón, para que los cables corran prolijos por el borde">Ordenar cables</button>
             <button class="mk-btn ${rp.linking ? 'is-on' : ''}" onclick="rpToggleLink()" title="Tocá un micrófono o equipo y después el equipo al que va">🔌 ${rp.linking ? 'Elegí el destino…' : 'Conectar a mano'}</button>
             <span class="muted rp-hint">${rp.linking ? (rp.linking.from ? 'Ahora tocá el equipo de destino (patchbay, consola, auriculares…). Esc para cancelar.' : 'Tocá el micrófono o equipo de origen.')
               : 'Arrastrá músicos, instrumentos, equipos y micrófonos. Las salas se mueven desde su barra de título y se agrandan desde la esquina. Los pares estéreo se mueven juntos.'}</span></div>
-          <svg id="rpSvg" viewBox="0 0 ${rp.cat.lienzo[0]} ${rp.cat.lienzo[1]}" role="img" aria-label="Planta de la grabación"></svg></section>
+          <svg id="rpSvg" viewBox="0 0 ${rp.cat.lienzo[0]} ${rp.cat.lienzo[1]}" role="img" aria-label="Planta de la grabación"></svg>
+          <div class="rp-legend"><span><i class="lg-mic"></i>Micrófono → patchbay de la sala</span><span><i class="lg-trunk"></i>Multipar del patchbay a la consola</span>
+            <span><i class="lg-hp"></i>Envío de auriculares desde la consola (el bus de cada sala, por ejemplo Bus 1-2)</span><span><i class="lg-usb"></i>Consola → computadora</span></div></section>
         <aside class="card rp-inspector" id="rpInspector">${rp.adding ? rpAddForm() : rpInspector()}</aside>
       </div>
       ${warnings.length ? `<div class="rp-warn">${warnings.map(w => `<span class="warn-amber">⚠ ${esc(w)}</span>`).join('')}</div>` : ''}
@@ -143,7 +146,7 @@ function rpPaintSvg() {
       ${lines.map(([s, t]) => rpCablePath(s, t, 'rp-cable', roomColor(s))).join('')}
       ${trunks.map(([a, b]) => line(a, b, 'rp-trunk')).join('')}
       ${pc ? line(pc[0], pc[1], 'rp-usb') : ''}
-      ${phones.map(e => line(hub, e, 'rp-hp')).join('')}
+      ${phones.map((e, i) => rpPhonesCable(e, hub, i)).join('')}
       ${links.map(([a, b, c]) => { const route = rpRoute(a, b); const tag = route.at(-2) || a;
         return `<g class="rp-link${isSel('conexion', c.id)}" data-kind="conexion" data-id="${c.id}"><path d="${rpPathD(route)}" class="rp-link-hit"/>
         <path d="${rpPathD(route)}" class="rp-manual${c.tipo === 'Auriculares' ? ' is-hp' : ''}"/>${c.punto ? `<text x="${tag.x}" y="${tag.y - 5}" text-anchor="middle" class="rp-link-tag">${esc(c.punto)}</text>` : ''}</g>`; }).join('')}

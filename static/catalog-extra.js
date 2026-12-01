@@ -1,6 +1,6 @@
 // Catálogo y Playlist con el diseño del mockup: tabla de audios con tipo, versión vigente, LUFS/dBTP y playlists;
 // barra de selección para sumar a una playlist. Playlist con lista lateral, portada, acciones, pistas y panel del portal.
-const KIND = {mastering: ['master', 'Master', '#FF6B8B'], mezcla: ['mix', 'Mezcla', '#5ED17E'], grabacion: ['take', 'Toma', '#FFB547'],
+const KIND = {mastering: ['master', 'Master', '#FF6B8B'], mezcla: ['mix', 'Mezcla', '#5ED17E'], grabacion: ['take', 'Grabación', '#FFB547'],
     maqueta: ['maq', 'Maqueta', '#5AA7FF'], demo: ['demo', 'Demo', '#9B8CFF'], historico: ['otro', 'Otro', '#8A8A94']};
 const cat = {all: [], q: '', kind: '', artist: '', vigentes: false, favs: false, song: '', sel: new Set(), extra: {}, lists: [], playing: '', audio: new Audio()};
 const catKindOf = a => KIND[a.etapa] || KIND.historico;
@@ -51,14 +51,14 @@ function paintCatalog() {
       <div class="mk-chips"><button class="mk-chip ${!cat.kind ? 'is-on' : ''}" onclick="cat.kind='';paintCatalog()">Todos <span>${cat.all.length}</span></button>
         ${['master', 'mix', 'take', 'maq', 'demo'].map(k => { const [, label, color] = Object.values(KIND).find(x => x[0] === k); return `<button class="mk-chip ${cat.kind === k ? 'is-on' : ''}" onclick="cat.kind='${k}';paintCatalog()"><i style="background:${color}"></i>${label} <span>${count(k)}</span></button>`; }).join('')}</div>
       <table class="mk-table cat-table" data-view="mediateca"><thead><tr><th><input type="checkbox" aria-label="Seleccionar todos" ${list.length && list.every(a => cat.sel.has(a.id)) ? 'checked' : ''} onchange="catAll(this.checked)"></th><th></th><th>Audio</th><th>Canción · artista</th><th>Disco</th><th>Tipo</th><th>Versión</th><th>LUFS</th><th>dBTP</th><th>Dur.</th><th>En playlists</th></tr></thead>
-      <tbody>${list.map(a => { const [k, , color] = catKindOf(a); const x = cat.extra[a.id] || {}; const playing = cat.playing === a.id && !cat.audio.paused;
+      <tbody>${list.map(a => { const [k, kindLabel, color] = catKindOf(a); const x = cat.extra[a.id] || {}; const playing = cat.playing === a.id && !cat.audio.paused;
         return `<tr class="${cat.sel.has(a.id) ? 'is-sel' : ''} ${a.disponible ? '' : 'is-missing'}" data-ctx-audio="${a.id}" data-ctx-song="${a.cancion_id}" data-ctx-name="${esc(a.nombre)}" title="Clic derecho: abrir, ver la carpeta, ver el original o mandar a la papelera">
           <td><input type="checkbox" aria-label="Seleccionar ${esc(a.nombre)}" ${cat.sel.has(a.id) ? 'checked' : ''} onchange="catPick('${a.id}',this.checked)"></td>
           <td><button class="mk-play ${playing ? 'is-on' : ''}" ${a.disponible ? '' : 'disabled'} aria-label="${playing ? 'Pausar' : 'Escuchar'} ${esc(a.nombre)}" onclick="catPlay('${a.id}')">${playing ? '❚❚' : '▶'}</button></td>
           <td><strong>${esc(a.titulo)} · ${esc(KIND[a.etapa]?.[1] || a.clase || 'Audio')} ${esc(catVersionOf(a))}</strong><small class="mono">${esc(a.nombre)}</small></td>
           <td><button class="link" onclick="openSong('${a.cancion_id}','${a.id}').catch(report)">${esc(a.titulo)}</button><small>${esc(a.artista || '')}</small></td>
           <td>${a.disco_id ? `<button class="link" onclick="openGlobalAlbum('${a.disco_id}','${a.artista_id}').catch(report)" title="Ir al disco">${esc(a.disco)}</button>` : '<span class="muted">Canción suelta</span>'}</td>
-          <td><span class="mk-kind" style="--c:${color}">${k}</span></td>
+          <td><span class="mk-kind" style="--c:${color}">${esc(kindLabel)}</span></td>
           <td class="mono">${esc(catVersionOf(a))} ${a.vigente ? '<span class="ok-green">★ vigente</span>' : '<span class="muted">anterior</span>'}${a.favorito ? ' <span class="star">★</span>' : ''}</td>
           <td class="mono">${x.estado === 'ok' ? formatDecimal(x.lufs) : x.estado === 'midiendo' ? '…' : '—'}</td>
           <td class="mono ${x.estado === 'ok' && x.dbtp > -1 ? 'warn-amber' : ''}">${x.estado === 'ok' ? formatDecimal(x.dbtp) : '—'}</td>

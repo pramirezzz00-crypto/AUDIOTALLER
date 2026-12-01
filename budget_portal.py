@@ -16,6 +16,7 @@ from flask import jsonify, request
 
 from cloud_auth import CloudError, http_request
 from cloud_portal import decode, fields
+from portal_access import index_many, known_password, log_event, phones, remember_passwords
 from redesign import doc_get, doc_put
 
 DECISIONS = ('aceptado', 'rechazado', 'ajuste')
@@ -44,7 +45,7 @@ def portal_state(portal):
     return 'Enviado'
 
 
-def account_for(publisher, email, progress):
+def account_for(publisher, email, progress, saved=''):
     """Cuenta del portal para un correo: nueva con contraseña generada o la que ya tenía (se busca con el OAuth del productor)."""
     key = publisher.config['apiKey']
     password = secrets.token_hex(9)
@@ -56,17 +57,18 @@ def account_for(publisher, email, progress):
         if getattr(error, 'code', '') != 'EMAIL_EXISTS':
             raise
     progress('El correo ' + email + ' ya tiene acceso al portal: se usa su contraseña de siempre.')
+    password = saved
     found = publisher.google('https://identitytoolkit.googleapis.com/v1/projects/' + publisher.config['projectId'] + '/accounts:lookup', 'POST', {'email': [email]})[2]
     users = found.get('users') or []
     if not users:
         raise ValueError('No se pudo encontrar la cuenta de ' + email + '.')
-    return users[0]['localId'], ''
+    return users[0]['localId'], password
 
 
 def budget_payload(doc, calc, scope, producer):
     """Lo que ve el artista: ítems por bloque, totales, condiciones y notas (sin datos internos del productor)."""
-    cur = doc['moneda_pdf']
     rate = doc['cotizacion']
+    cur = doc['moneda_pdf'] if rate else doc['moneda']
     conv = (lambda v: v) if cur == doc['moneda'] else (lambda v: v * rate if doc['moneda'] == 'USD' else v / rate)
     blocks = [dict(titulo=b['titulo'], total=round(conv(b['total']), 2), items=[dict(concepto=i['concepto'], cantidad=i['cantidad'], unidad=i['unidad'],
                    valor=round(conv(i['valor']), 2), factor=i['factor'], total=round(conv(i['total']), 2)) for i in b['items']]) for b in calc['bloques']]
@@ -77,7 +79,7 @@ def budget_payload(doc, calc, scope, producer):
                 validez=doc['validez']['dias'] if doc['validez']['mostrar'] else 0, plan=doc.get('plan', ''), notas=doc.get('notas', ''), productor=producer)
 
 
-def register_budget_portal(app, connect, make_publisher, run):
+def register_budget_portal(app, connect, make_publisher, run, data_folder=None):
     from budgets import compute, songs_in_scope
 
     @app.post('/api/presupuestos/<bid>/compartir')
@@ -94,7 +96,7 @@ def register_budget_portal(app, connect, make_publisher, run):
             raise ValueError('Hasta 20 destinatarios por presupuesto.')
         with connect() as db:
             doc = doc_get(db, 'presupuesto', bid, None)
-            if doc is None:
+            if not doc:
                 raise ValueError('No encuentro ese presupuesto.')
             songs, scope = songs_in_scope(db, doc)
         calc = compute(doc, songs)
@@ -111,7 +113,8 @@ def register_budget_portal(app, connect, make_publisher, run):
                 if mail in known:
                     continue
                 progress('Preparando el acceso de ' + mail + '…')
-                uid, password = account_for(publisher, mail, progress)
+                saved = known_password(data_folder, publisher.config['projectId'], mail) if data_folder else ''
+                uid, password = account_for(publisher, mail, progress, saved)
                 members[uid] = mail
                 if password:
                     passwords[mail] = password
@@ -127,12 +130,17 @@ def register_budget_portal(app, connect, make_publisher, run):
             history = list(portal.get('envios', [])) + [dict(revision=revision, fecha=datetime.now().isoformat(timespec='seconds'), destinatarios=list(members.values()))]
             portal.update(id=identity, url=url, miembros=members, revision=revision, enviado=datetime.now().isoformat(timespec='seconds'), envios=history[-50:],
                           proyecto=publisher.config['projectId'])
+            if data_folder:
+                remember_passwords(data_folder, publisher.config['projectId'], {m: p for m, p in passwords.items()})
+            index_many(publisher, members, dict(tipo='presupuesto', id=identity, titulo=doc['titulo'], url=url), progress=progress)
             with connect() as db:
                 fresh = doc_get(db, 'presupuesto', bid, {})
                 fresh['portal'] = portal
                 fresh['estado'] = 'Enviado'
                 doc_put(db, 'presupuesto', bid, fresh)
-            return dict(url=url, revision=revision, accesos=[dict(email=m, password=passwords.get(m, '')) for m in members.values()],
+                log_event(db, 'presupuesto', 'Enviado' if revision == 1 else f'Reenviado (versión {revision})', doc['titulo'], members.values(), url)
+            saved = {m: known_password(data_folder, publisher.config['projectId'], m) for m in members.values()} if data_folder else {}
+            return dict(url=url, revision=revision, accesos=[dict(email=m, password=passwords.get(m) or saved.get(m, '')) for m in members.values()],
                         mensaje=f'Presupuesto enviado (versión {revision}). Cada destinatario lo ve en el portal con su correo y contraseña.')
         return run('presupuesto', share)
 
@@ -149,6 +157,7 @@ def register_budget_portal(app, connect, make_publisher, run):
             raise ValueError('Conectá el proyecto del portal donde se compartió este presupuesto.')
         page = publisher.google(budget_url(publisher, portal['id'], '/respuestas?pageSize=100'))[2]
         answers = dict(portal.get('respuestas') or {})
+        news = []
         for document in page.get('documents', []):
             uid = document['name'].rsplit('/', 1)[-1]
             value = decode(document)
@@ -161,6 +170,8 @@ def register_budget_portal(app, connect, make_publisher, run):
             if old and (old.get('revision'), old.get('decision'), old.get('fecha')) != (entry['revision'], entry['decision'], entry['fecha']):
                 history.append({k: old[k] for k in ('decision', 'comentario', 'revision', 'fecha') if k in old})
             entry['historial'] = history[-20:]
+            if (old.get('revision'), old.get('decision'), old.get('fecha')) != (entry['revision'], entry['decision'], entry['fecha']):
+                news.append(entry)
             answers[uid] = entry
         portal['respuestas'] = answers
         state = portal_state(portal)
@@ -170,6 +181,9 @@ def register_budget_portal(app, connect, make_publisher, run):
             if state:
                 fresh['estado'] = state
             doc_put(db, 'presupuesto', bid, fresh)
+            labels = dict(aceptado='Aceptado', rechazado='Rechazado', ajuste='Ajuste pedido')
+            for entry in news:
+                log_event(db, 'presupuesto', labels[entry['decision']] + ' por ' + entry['email'], doc.get('titulo', ''), [entry['email']], entry['comentario'])
         return jsonify(estado=state, respuestas=answers, revision=portal.get('revision', 1))
 
     @app.post('/api/presupuestos/<bid>/retirar')
@@ -182,8 +196,23 @@ def register_budget_portal(app, connect, make_publisher, run):
             raise ValueError('Este presupuesto no está en el portal.')
         publisher = make_publisher()
         publisher.google(budget_url(publisher, portal['id']) + '?updateMask.fieldPaths=revoked', 'PATCH', {'fields': fields(dict(revoked=True))})
+        index_many(publisher, portal.get('miembros', {}), remove=('presupuesto', portal['id']))
         with connect() as db:
             fresh = doc_get(db, 'presupuesto', bid, {})
             fresh['portal'] = dict(portal, retirado=datetime.now().isoformat(timespec='seconds'))
             doc_put(db, 'presupuesto', bid, fresh)
+            log_event(db, 'presupuesto', 'Retirado del portal', doc.get('titulo', ''), portal.get('miembros', {}).values())
         return jsonify(ok=True)
+
+    @app.get('/api/presupuestos/<bid>/accesos')
+    def budget_access(bid):
+        """Enlace y datos de acceso de cada destinatario (para copiar, WhatsApp o correo), siempre disponibles."""
+        with connect() as db:
+            doc = doc_get(db, 'presupuesto', bid, None)
+            contacts = phones(db)
+        portal = (doc or {}).get('portal') or {}
+        if not portal.get('id'):
+            raise ValueError('Este presupuesto todavía no se compartió por el portal.')
+        project = portal.get('proyecto', '')
+        return jsonify(url=portal['url'], titulo=doc.get('titulo', ''), retirado=bool(portal.get('retirado')),
+                       accesos=[dict(email=m, password=known_password(data_folder, project, m) if data_folder else '', **contacts.get(m, {})) for m in portal.get('miembros', {}).values()])

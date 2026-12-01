@@ -10,7 +10,7 @@ root = Path(__file__).resolve().parents[3]
 html = root / 'docs' / 'manual' / 'manual.html'
 out = root / 'static' / 'docs' / 'Manual-AudioTaller.pdf'
 footer = ('<div style="width:100%;font:8px Segoe UI,Arial;color:#888;padding:0 16mm;display:flex;justify-content:space-between">'
-          '<span>Manual de AudioTaller · 0.3.9 beta</span><span><span class="pageNumber"></span> / <span class="totalPages"></span></span></div>')
+          '<span>Manual de AudioTaller · 0.4.0 beta</span><span><span class="pageNumber"></span> / <span class="totalPages"></span></span></div>')
 with sync_playwright() as p:
     for channel in ('msedge', 'chrome', None):
         try:

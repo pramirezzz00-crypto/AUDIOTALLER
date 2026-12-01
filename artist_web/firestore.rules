@@ -79,6 +79,11 @@ service cloud.firestore {
         allow list, delete: if false;
       }
     }
+    // Portada del portal: lo que puede ver cada cuenta (playlists y presupuestos). Solo la lee su dueño; la escribe AudioTaller.
+    match /accesos/{uid} {
+      allow get: if request.auth != null && request.auth.uid == uid;
+      allow list, create, update, delete: if false;
+    }
     match /{document=**} {
       allow read, write: if false;
     }

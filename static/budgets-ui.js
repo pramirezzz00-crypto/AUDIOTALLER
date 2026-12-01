@@ -2,11 +2,11 @@
 const bud = {list: [], sel: null, doc: null, calc: null, tpl: null, opts: null, timer: null, saving: null};
 const BUD_STATES = {Borrador: '', Enviado: 'sent', Aceptado: 'ok', 'Aceptado parcialmente': 'sent', 'Ajuste pedido': 'sent', Rechazado: 'bad', Ejecutado: 'ok'};
 const budMoney = (v, cur) => (Number(v) || 0).toLocaleString('es-AR', {maximumFractionDigits: 2}).replace(/\./g, '\u202f') + '\u00a0' + cur;
-const budConv = (v, from, to, rate) => from === to ? v : from === 'USD' ? v * rate : v / rate;
+const budConv = (v, from, to, rate) => from === to ? v : !rate ? 0 : from === 'USD' ? v * rate : v / rate;
 
 async function renderBudgetsPane(selectId) {
     const root = $('budgetsPane');
-    if (!bud.tpl) [bud.tpl, bud.opts] = await Promise.all([api('/api/presupuestos/plantilla'), api('/api/presupuestos/opciones')]);
+    [bud.tpl, bud.opts] = await Promise.all([bud.tpl || api('/api/presupuestos/plantilla'), api('/api/presupuestos/opciones')]);
     bud.list = (await api('/api/presupuestos')).presupuestos;
     if (selectId) bud.sel = selectId;
     if (!bud.list.some(b => b.id === bud.sel)) bud.sel = bud.list[0]?.id || null;
@@ -14,9 +14,10 @@ async function renderBudgetsPane(selectId) {
     else bud.doc = null;
     root.innerHTML = `<div class="bud-layout">
       <aside class="pl-side bud-side"><div class="pl-side-head"><span class="eyebrow">Presupuestos</span><button class="link" onclick="newBudget().catch(report)">+ Nuevo</button></div>
-        ${bud.list.map(b => `<button class="pl-item bud-item ${b.id === bud.sel ? 'is-on' : ''}" onclick="renderBudgetsPane('${b.id}').catch(report)">
+        ${bud.list.map(b => `<div class="bud-item-wrap"><button class="pl-item bud-item ${b.id === bud.sel ? 'is-on' : ''}" onclick="renderBudgetsPane('${b.id}').catch(report)">
           <span><strong>${esc(b.titulo)}</strong><small>${esc(b.cliente || 'Sin cliente')} · N.° ${esc(b.numero)}</small><small>${esc(b.alcance)}</small>
-          <small class="bud-row"><span class="bud-state ${BUD_STATES[b.estado]}">${esc(b.estado)}</span><b>${budMoney(b.total, b.moneda)}</b></small></span></button>`).join('')
+          <small class="bud-row"><span class="bud-state ${BUD_STATES[b.estado]}">${esc(b.estado)}</span><b>${budMoney(b.total, b.moneda)}</b></small></span></button>
+          <button class="bud-item-del" title="Mover a la Papelera" aria-label="Borrar ${esc(b.titulo)}" onclick="budDelete('${b.id}').catch(report)">−</button></div>`).join('')
           || '<p class="muted">Todavía no hay presupuestos. Creá el primero con «+ Nuevo».</p>'}</aside>
       <section class="bud-main" id="budMain">${bud.doc ? budEditor() : `<div class="bud-empty"><h1>Presupuestos</h1><p class="muted">Armá el presupuesto de una canción, un disco o una cantidad de canciones: locaciones, personal técnico y artístico, soporte, catering y postproducción. Al final descargás el PDF con el logo de tu estudio.</p><button class="btn-primary" onclick="newBudget().catch(report)">+ Nuevo presupuesto</button></div>`}</section></div>`;
     if (bud.doc) bindBudget();
@@ -49,7 +50,7 @@ function budEditor() {
             <p class="insp-help" id="budScopeText">${esc(bud.scope)} · los ítems marcados «× canción» se multiplican por ${bud.songs}.</p></div></section>
         <section class="card bud-card"><h3>Monedas</h3><div class="bud-cur">
           <label>Cargo los valores en <select data-f="moneda">${['USD', 'ARS'].map(c => `<option ${c === d.moneda ? 'selected' : ''}>${c}</option>`).join('')}</select></label>
-          <label>Cotización: 1 USD = <input type="number" min="0" step="0.01" data-f="cotizacion" value="${d.cotizacion}"> ARS</label>
+          <label>Cotización: 1 USD = <input type="number" min="0" step="0.01" data-f="cotizacion" value="${d.cotizacion || ''}" placeholder="opcional"> ARS</label>
           <label>Fuente <input data-f="cotizacion_fuente" value="${esc(d.cotizacion_fuente)}" placeholder="Ej.: dólar oficial BNA"></label>
           <label>El PDF muestra <select data-f="moneda_pdf">${['USD', 'ARS'].map(c => `<option ${c === d.moneda_pdf ? 'selected' : ''}>${c}</option>`).join('')}</select></label>
           <label>Se paga en <select data-f="moneda_pago">${['USD', 'ARS'].map(c => `<option ${c === d.moneda_pago ? 'selected' : ''}>${c}</option>`).join('')}</select></label></div></section>
@@ -93,7 +94,7 @@ function budSummary() {
       <label class="bud-sum-line">Descuento <span><input type="number" min="0" max="100" step="0.5" data-f="descuento" value="${d.descuento}"> %</span></label>
       <label class="bud-sum-line"><input class="bud-tax-name" data-f="impuesto_nombre" value="${esc(d.impuesto_nombre)}"> <span><input type="number" min="0" max="100" step="0.5" data-f="impuesto" value="${d.impuesto}"> %</span></label>
       <div class="bud-total"><span>Total</span><b class="mono">${budMoney(c.total, cur)}</b></div>
-      <p class="insp-help">≈ ${budMoney(budConv(c.total, cur, other, d.cotizacion), other)} · en el PDF: <b>${pdf(c.total)}</b></p>
+      <p class="insp-help">${d.cotizacion ? `≈ ${budMoney(budConv(c.total, cur, other, d.cotizacion), other)} · ` : ''}en el PDF: <b>${d.moneda_pdf !== cur && !d.cotizacion ? 'cargá la cotización para mostrarlo en ' + d.moneda_pdf : pdf(c.total)}</b></p>
       <label class="bud-sum-line">Adelanto para reservar <span><input type="number" min="0" max="100" step="5" data-f="adelanto" value="${d.adelanto}"> %</span></label>
       <p class="insp-help">${d.adelanto ? 'Adelanto: ' + pdf(c.adelanto) : 'Sin adelanto'}</p>
       <div class="bud-validity"><label class="check"><input type="checkbox" data-f="validez.mostrar" ${d.validez.mostrar ? 'checked' : ''}> Imprimir período de validez</label>
@@ -142,7 +143,12 @@ function budRefreshNumbers() {
     if (inSummary && key) { const again = $('budSummary').querySelector(`[data-f="${key}"]`); if (again) { again.focus(); if (again.type === 'text') again.setSelectionRange(again.value.length, again.value.length); } }
     const t = $('budScopeText'); if (t) t.textContent = `${bud.scope} · los ítems marcados «× canción» se multiplican por ${bud.songs}.`;
 }
-function budStructural() { budSave(true); }
+function budStructural() {
+    const y = $('budMain')?.scrollTop;
+    $('budMain').innerHTML = budEditor(); bindBudget();
+    if (y != null) $('budMain').scrollTop = y;
+    budSave(true);
+}
 function budAddItem(bi, concept = '') { bud.doc.bloques[bi].items.push({concepto: concept, valor: 0, cantidad: 1, unidad: 'UN', por_cancion: false}); budStructural(); }
 function budRemoveItem(bi, ii) {
     const bid = bud.sel, [removed] = bud.doc.bloques[bi].items.splice(ii, 1); budStructural();
@@ -176,9 +182,14 @@ async function budPdf() {
     const a = document.createElement('a'); a.href = url; a.download = ''; document.body.append(a); a.click(); a.remove();
 }
 async function budDuplicate() { const r = await api('/api/presupuestos/' + bud.sel + '/duplicar', {method: 'POST'}); await renderBudgetsPane(r.id); notify('Presupuesto duplicado.'); }
-async function budDelete() {
-    if (!await appConfirm({title: 'Borrar presupuesto', message: `¿Borrar «${bud.doc.titulo}»?`, detail: 'Esta acción no se puede deshacer.', confirmLabel: 'Borrar'})) return;
-    await api('/api/presupuestos/' + bud.sel + '/borrar', {method: 'POST'}); bud.sel = null; await renderBudgetsPane();
+async function budDelete(id = bud.sel) {
+    const item = bud.list.find(b => b.id === id) || bud.doc;
+    if (!await appConfirm({title: 'Borrar presupuesto', message: `¿Mover «${item.titulo}» a la Papelera?`, detail: 'Lo podés recuperar con Ctrl+Z o desde la Papelera.', confirmLabel: 'Mover a la Papelera'})) return;
+    clearTimeout(bud.timer);
+    const r = await api('/api/presupuestos/' + id + '/borrar', {method: 'POST'});
+    if (bud.sel === id) bud.sel = null;
+    await renderBudgetsPane();
+    // Ctrl+Z lo trae de vuelta (deshacer general, ver undo.js); también se restaura desde la Papelera.
 }
 
 // «Agregar bloques predefinidos»: elegís cuáles sumar (Locaciones, Personal técnico, Beat / Instrumental, Mezcla, Mastering…).
@@ -225,7 +236,8 @@ function budPortalCard() {
     return `<section class="card bud-card bud-portal"><h3>En el portal <small class="muted">versión ${rev}${p.retirado ? ' · retirado' : ''}</small></h3>
       ${bud.doc.estado === 'Aceptado parcialmente' && missing.length ? `<p class="bud-warn">Falta que acepten: ${missing.map(esc).join(', ')}.</p>` : ''}
       <div class="bud-answers">${rows}</div>
-      <div class="mig-card-actions"><button class="mk-btn" onclick="budFetchAnswers(this).catch(report)">Buscar respuestas</button>
+      <div class="mig-card-actions"><button class="btn-primary" onclick="budShowAccess().catch(report)">Enlace y accesos · WhatsApp / correo</button>
+        <button class="mk-btn" onclick="budFetchAnswers(this).catch(report)">Buscar respuestas</button>
         <button class="mk-btn" onclick="budCopyLink()">Copiar enlace</button>
         ${p.retirado ? '' : '<button class="mk-btn menu-danger" onclick="budUnshare().catch(report)">Retirar del portal</button>'}</div>
       <p class="insp-help">Si cambiás algo y lo reenviás, sube la versión y cada uno vuelve a responder. Las respuestas anteriores quedan en el historial.</p></section>`;
@@ -244,24 +256,30 @@ function budShareDialog() {
         if (!list.length) throw Error('Elegí o escribí al menos un correo.');
         clearTimeout(bud.timer);
         await api('/api/presupuestos/' + bud.sel, body(bud.doc));
-        const status = document.createElement('p'); status.className = 'insp-help'; form.append(status);
+        let status = form.querySelector('.bud-send-status');
+        if (!status) { status = document.createElement('p'); status.className = 'insp-help bud-send-status'; form.append(status); }
         const r = await cloudOperation('/api/presupuestos/' + bud.sel + '/compartir', {email: list[0], miembros: list.slice(1)}, status);
         await renderBudgetsPane(bud.sel);
-        budShowAccess(r);
+        setTimeout(() => budShowAccess(r.mensaje).catch(report), 0);
     });
     $('iterationSubmit').textContent = 'Enviar';
 }
-function budInvitation(r, a) {
-    return 'Te comparto el presupuesto «' + bud.doc.titulo + '»:\n' + r.url + '\nUsuario: ' + a.email + '\n' + (a.password ? 'Contraseña: ' + a.password : 'Contraseña: la misma que usás en el portal.') + '\nAhí podés verlo, descargarlo y aceptarlo, rechazarlo o pedir un ajuste.';
+function budInvitation(info, a) {
+    return 'Hola' + (a.nombre ? ' ' + a.nombre.split(' ')[0] : '') + '! Te comparto el presupuesto «' + info.titulo + '»:\n' + info.url + '\nUsuario: ' + a.email + '\n'
+        + (a.password ? 'Contraseña: ' + a.password : 'Contraseña: la misma que usás en el portal.')
+        + '\nAhí podés verlo, descargarlo y aceptarlo, rechazarlo o pedir un ajuste. Con el mismo usuario ves también tus playlists en ' + info.url.replace(/\/b\/.*$/, '') + '.';
 }
-function budShowAccess(r) {
-    formDialog('Presupuesto enviado', `<p>${esc(r.mensaje)}</p><p class="insp-help">Pasale a cada uno su invitación. Las contraseñas nuevas se muestran solo ahora.</p>
-      ${r.accesos.map((a, i) => `<div class="bud-answer"><span><b>${esc(a.email)}</b><br><small class="muted">${a.password ? 'Contraseña: <code>' + esc(a.password) + '</code>' : 'Ya tenía acceso al portal'}</small></span>
-        <button type="button" class="mk-btn" data-copy="${i}">Copiar invitación</button></div>`).join('')}`, async () => {});
-    $('iterationForm').querySelectorAll('[data-copy]').forEach(btn => btn.onclick = async () => {
-        await navigator.clipboard.writeText(budInvitation(r, r.accesos[Number(btn.dataset.copy)])).catch(() => {});
-        btn.textContent = '✓ Copiada';
-    });
+// Accesos del presupuesto: enlace, usuario y contraseña de cada destinatario, con WhatsApp, correo y Gmail.
+// Siempre disponibles (las contraseñas quedan cifradas en esta PC), no solo al momento de enviar.
+async function budShowAccess(message) {
+    const info = await api('/api/presupuestos/' + bud.sel + '/accesos');
+    formDialog('Accesos del presupuesto', `${message ? `<p>${esc(message)}</p>` : ''}
+      <p class="insp-help">Mandale a cada uno su invitación. WhatsApp y el correo se abren con el mensaje listo: nada se envía hasta que vos lo mandes.</p>
+      <p><b>Enlace:</b> <code class="bud-link">${esc(info.url)}</code></p>
+      ${info.accesos.map((a, i) => `<div class="bud-answer"><span><b>${esc(a.nombre || a.email)}</b>${a.nombre ? `<br><small class="muted">${esc(a.email)}</small>` : ''}<br>
+        <small class="muted">${a.password ? 'Contraseña: <code>' + esc(a.password) + '</code>' : 'Contraseña: la que ya usa en el portal (no está guardada en esta PC)'}</small></span>
+        ${portalShareButtons(i)}</div>`).join('')}`, async () => {});
+    bindPortalShare($('iterationForm'), info.accesos, a => budInvitation(info, a), 'Presupuesto: ' + info.titulo);
     $('iterationSubmit').textContent = 'Listo';
 }
 async function budFetchAnswers(button) {
@@ -317,7 +335,7 @@ function budPayAdd(kind) {
 function budPayRemove(kind, i) {
     const [row] = bud.doc[kind].splice(i, 1);
     budStructural();
-    if (typeof atUndo === 'object') atUndo.push('Pago quitado', () => { bud.doc[kind].splice(i, 0, row); budStructural(); });
+    atUndo.push({label: 'Pago quitado', undo: () => { bud.doc[kind].splice(i, 0, row); budStructural(); }, redo: () => { bud.doc[kind].splice(i, 1); budStructural(); }});
 }
 // El comprobante queda en su ubicación original: se guarda la ruta y aparece en la Mediateca.
 async function budProof(kind, i) {

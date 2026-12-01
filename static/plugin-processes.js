@@ -49,31 +49,86 @@ const PROCESSES = [
      que: 'Realza los picos (o el ataque) por encima de lo que había. Los modeladores de transientes separan ataque y sustain.',
      cuando: 'Devolver vida a una batería sobrecomprimida, más clic al bombo, más golpe a la guitarra acústica; o sacar room bajando el sustain.'},
 
-    {key: 'reverb', grupo: 'tiempo', nombre: 'Reverb', alias: 'reverberación sala room plate placa hall cámara resorte spring convolución',
-     que: 'Simula un espacio: salas, placas, halls, cámaras, resortes o respuestas al impulso reales (convolución).',
-     cuando: 'Ubicar los instrumentos en un mismo lugar y en profundidad. Pre-delay para que la voz no se aleje, EQ en la reverb para que no embarre. Mejor en envío (bus) que en inserción.'},
-    {key: 'delay', grupo: 'tiempo', nombre: 'Delay', alias: 'eco echo slap ping pong tape cinta',
-     que: 'Repite la señal con un tiempo y una realimentación (feedback). Puede ser digital limpio, de cinta o analógico.',
-     cuando: 'Slap corto (de 80 ms a 140 ms) para engordar una voz, delays a tempo (1/4, 1/8 con puntillo) para dar espacio sin reverb, ping-pong para abrir el estéreo.'},
+    {key: 'reverb', grupo: 'tiempo', nombre: 'Reverb', alias: 'reverberación sala room plate placa hall cámara chamber resorte spring convolución ambience shimmer',
+     que: 'Simula un espacio. En la industria los tipos se nombran en inglés: Room, Hall, Plate, Spring, Chamber, Ambience y Convolution (respuestas al impulso de lugares reales).',
+     cuando: 'Ubicar los instrumentos en un mismo lugar y en profundidad. Pre-delay para que la voz no se aleje, EQ en la reverb (cortá graves y algo de agudos) para que no embarre. Mejor en envío (bus) que en inserción.',
+     ajustes: 'Decay (tiempo de caída): Room de 0,3 s a 1,2 s · Plate de 1 s a 2,5 s · Hall de 1,8 s a 4 s. Pre-delay de 10 ms a 40 ms (o a tempo: una fusa o una semifusa). Mezcla en envío al 100 % húmedo.',
+     subtipos: [
+        {key: 'room', nombre: 'Room', que: 'Una habitación chica o mediana: reflexiones tempranas marcadas y cola corta (de 0,3 s a 1,2 s).', cuando: 'Batería, guitarras y voces que tienen que sonar «en un lugar» sin alejarse. Pegar instrumentos grabados en lugares distintos.'},
+        {key: 'hall', nombre: 'Hall', que: 'Una sala de conciertos: cola larga y envolvente (de 1,8 s a 4 s), sin reflexiones tempranas fuertes.', cuando: 'Cuerdas, orquestaciones, pianos, baladas y voces que piden grandeza. Con pre-delay para no perder la claridad.'},
+        {key: 'plate', nombre: 'Plate', que: 'Una placa de metal vibrando (EMT 140): densa, brillante y sin sensación de espacio físico.', cuando: 'La clásica para voces y redoblante: brilla, se despega de la mezcla y no ensucia los graves.'},
+        {key: 'spring', nombre: 'Spring', que: 'Resortes dentro de un amplificador: rebota, «boing» metálico y cola irregular.', cuando: 'Guitarras surf, rockabilly y reggae/dub, órganos, efectos lo-fi. Tiene carácter: se nota.'},
+        {key: 'chamber', nombre: 'Chamber', que: 'Una cámara de eco (sala revestida con un parlante y micrófonos, como las de Abbey Road): cálida y densa, entre Room y Hall.', cuando: 'Voces y mezclas con sabor clásico de los 60 y 70; da profundidad sin el brillo de la placa.'},
+        {key: 'ambience', nombre: 'Ambience', que: 'Solo las primeras reflexiones, casi sin cola: da aire sin sonar a reverb.', cuando: 'Para que algo grabado seco suene natural y cerca, en diálogos, voces al frente y baterías programadas.'},
+        {key: 'convolucion', nombre: 'Convolution', que: 'Usa la respuesta al impulso (IR) grabada de un lugar o de un equipo real: el espacio suena idéntico al original.', cuando: 'Realismo (iglesias, estudios, salas famosas) y para recrear equipos clásicos (placas, cámaras). Gasta más CPU y se ajusta menos que una algorítmica.'},
+        {key: 'shimmer', nombre: 'Shimmer', que: 'Una reverb larga con cambio de afinación (octava arriba) realimentado: cola etérea que sube.', cuando: 'Pads, guitarras ambient, transiciones y finales. Con poca mezcla.'},
+     ]},
+    {key: 'delay', grupo: 'tiempo', nombre: 'Delay', alias: 'eco echo slap ping pong tape cinta bpm tempo negra corchea',
+     que: 'Repite la señal con un tiempo y una realimentación (feedback). Según la máquina, las repeticiones salen limpias, más oscuras (analógico) o con el carácter de la cinta.',
+     cuando: 'Slap corto (de 80 ms a 140 ms) para engordar una voz, delays a tempo (negra, corchea con puntillo) para dar espacio sin reverb, ping-pong para abrir el estéreo.',
+     ajustes: 'Feedback de 15 % a 35 % para que se escuche sin amontonarse. Filtrá las repeticiones (pasa altos en 200 Hz, pasa bajos en 5 kHz) para que no compitan con la voz. Calculá el tiempo con la calculadora de abajo.',
+     subtipos: [
+        {key: 'slap', nombre: 'Slapback', que: 'Una sola repetición corta (de 80 ms a 140 ms), sin realimentación.', cuando: 'Voces de rockabilly y country, guitarras, engordar sin reverb.'},
+        {key: 'digital', nombre: 'Digital', que: 'Repeticiones idénticas y limpias, con tiempos exactos.', cuando: 'Delays rítmicos a tempo, efectos precisos, cuando no querés que el eco cambie el timbre.'},
+        {key: 'tape', nombre: 'Tape (cinta)', que: 'Simula un eco de cinta (Space Echo, Echoplex): cada repetición se oscurece, se satura y fluctúa (wow y flutter).', cuando: 'Voces y guitarras con calidez, dub, psicodelia; subiendo el feedback se autooscila.'},
+        {key: 'analogico', nombre: 'Analógico (BBD)', que: 'Chips de los pedales clásicos (Memory Man, DM-2): repeticiones más oscuras y suaves que se pierden.', cuando: 'Guitarras y sintes: el eco acompaña sin competir con la fuente.'},
+        {key: 'pingpong', nombre: 'Ping-pong', que: 'Las repeticiones alternan entre izquierda y derecha.', cuando: 'Abrir el estéreo de una voz o un sinte que está al centro.'},
+        {key: 'multitap', nombre: 'Multi-tap', que: 'Varias repeticiones con tiempos, paneos y niveles distintos al mismo tiempo.', cuando: 'Patrones rítmicos complejos y texturas: armar un groove con los ecos.'},
+        {key: 'doubler', nombre: 'Doubler (ADT)', que: 'Un retraso muy corto (de 10 ms a 30 ms) con leve modulación: simula una segunda toma.', cuando: 'Duplicar voces o guitarras cuando no hay doble toma.'},
+     ]},
 
     {key: 'chorus', grupo: 'modulacion', nombre: 'Chorus', alias: 'coro ensemble dimension',
-     que: 'Copias levemente retrasadas y desafinadas que se mueven: suena a varios tocando a la vez.',
-     cuando: 'Ensanchar guitarras limpias, pads y coros; con poca mezcla en voces para engrosar.'},
-    {key: 'phaser', grupo: 'modulacion', nombre: 'Phaser', alias: 'fase',
-     que: 'Barre muescas de fase por el espectro: el clásico «remolino».',
-     cuando: 'Guitarras, Rhodes, sintes y efectos de transición.'},
+     que: 'Copias levemente retrasadas (de 15 ms a 35 ms) cuyo retraso sube y baja con un LFO: la afinación oscila apenas y suena a varios tocando a la vez.',
+     cuando: 'Ensanchar guitarras limpias, pads y coros; con poca mezcla en voces para engrosar. En el bajo, solo en los agudos para no perder el centro.',
+     ajustes: 'Rate de 0,3 Hz a 1,5 Hz, depth bajo o medio, mezcla de 20 % a 50 %. Más rate y depth: más desafinado y «líquido».',
+     subtipos: [
+        {key: 'analogico', nombre: 'Analógico (BBD)', que: 'Chorus de pedal o de sinte (CE-1, CE-2, Juno-60): cálido y con algo de ruido.', cuando: 'Guitarras limpias de los 80, pads y Rhodes.'},
+        {key: 'dimension', nombre: 'Dimension · Ensemble', que: 'Varias voces sutiles con modulación casi imperceptible (Roland Dimension D, ensembles de cuerdas).', cuando: 'Ensanchar sin que se note el efecto: voces, pianos, buses.'},
+        {key: 'tri', nombre: 'Tri-chorus', que: 'Tres líneas de modulación desfasadas, una a cada lado y otra al centro.', cuando: 'Estéreo muy ancho en guitarras y teclados.'},
+     ]},
+    {key: 'phaser', grupo: 'modulacion', nombre: 'Phaser', alias: 'fase etapas',
+     que: 'Mezcla la señal con una copia que pasó por filtros pasa todo: aparecen muescas que un LFO barre por el espectro, el clásico «remolino».',
+     cuando: 'Guitarras, Rhodes, sintes y efectos de transición. Lento en pads; rápido para un efecto evidente.',
+     ajustes: 'Rate de 0,1 Hz a 1 Hz (o a tempo), feedback (resonance) bajo para algo sutil y alto para silbido marcado. Más etapas: muescas más profundas.',
+     subtipos: [
+        {key: 'cuatro', nombre: '4 etapas', que: 'Dos muescas, suave y musical (Phase 90, Small Stone).', cuando: 'Guitarras rítmicas y Rhodes.'},
+        {key: 'ocho', nombre: '8 a 12 etapas', que: 'Más muescas, efecto más profundo y sintético.', cuando: 'Sintes y efectos marcados.'},
+        {key: 'univibe', nombre: 'Uni-Vibe', que: 'Fases desiguales con bombitas: entre phaser y chorus, ondulante.', cuando: 'Guitarras psicodélicas (Hendrix), órganos.'},
+     ]},
     {key: 'flanger', grupo: 'modulacion', nombre: 'Flanger', alias: 'jet',
-     que: 'Un delay muy corto modulado con realimentación: efecto de «avión».',
-     cuando: 'Efectos marcados en guitarras, baterías o transiciones.'},
+     que: 'Un delay muy corto (de 1 ms a 10 ms) modulado y con realimentación: las muescas del filtro peine se mueven, el efecto «avión».',
+     cuando: 'Efectos marcados en guitarras, baterías, voces en puentes o transiciones.',
+     ajustes: 'Rate lento (de 0,1 Hz a 0,5 Hz) para el barrido clásico; feedback positivo: metálico, negativo: más hueco. Mezcla al 50 %.',
+     subtipos: [
+        {key: 'cinta', nombre: 'Tape · thru-zero', que: 'El original: dos cintas, una se frena con el dedo; el retraso pasa por cero y la señal se cancela un instante.', cuando: 'Baterías y mezclas enteras con el «jet» de los 60 y 70.'},
+        {key: 'bbd', nombre: 'Jet (BBD)', que: 'Flanger de pedal con mucha realimentación: metálico e intenso.', cuando: 'Guitarras de rock y efectos.'},
+     ]},
     {key: 'tremolo', grupo: 'modulacion', nombre: 'Trémolo', alias: 'autopan paneo',
      que: 'Modula el volumen en ciclos (o el paneo, en el autopan).',
-     cuando: 'Guitarras y teclados con pulso, sincronizado al tempo.'},
+     cuando: 'Guitarras y teclados con pulso, sincronizado al tempo.',
+     ajustes: 'Rate a tempo (negra, corchea o tresillo de corchea), depth de 30 % a 80 %; onda senoidal suave, cuadrada para cortes tipo «gate».',
+     subtipos: [
+        {key: 'amplitud', nombre: 'Amplitud (bias · óptico)', que: 'Sube y baja el volumen, como en los amplificadores Fender.', cuando: 'Guitarras surf, country y western.'},
+        {key: 'harmonico', nombre: 'Armónico', que: 'Alterna graves y agudos en vez del volumen (amplificadores Brownface).', cuando: 'Movimiento más sutil y con textura.'},
+        {key: 'autopan', nombre: 'Autopan', que: 'Mueve el sonido de izquierda a derecha.', cuando: 'Teclados, hi-hats, efectos en estéreo.'},
+     ]},
     {key: 'vibrato', grupo: 'modulacion', nombre: 'Vibrato · rotary', alias: 'leslie rotor',
-     que: 'Modula la afinación en ciclos. El rotary simula el parlante giratorio Leslie.',
-     cuando: 'Órganos, guitarras y voces con movimiento sutil.'},
+     que: 'Modula la afinación en ciclos (sin la señal original, a diferencia del chorus). El rotary simula el parlante giratorio Leslie.',
+     cuando: 'Órganos, guitarras y voces con movimiento sutil.',
+     ajustes: 'Rate de 4 Hz a 7 Hz como un vibrato natural; depth bajo. En el rotary, «chorale» lento y «tremolo» rápido, con la aceleración del rotor.',
+     subtipos: [
+        {key: 'vibrato', nombre: 'Vibrato', que: 'Solo la señal modulada en afinación.', cuando: 'Guitarras y voces con ondulación.'},
+        {key: 'rotary', nombre: 'Rotary (Leslie)', que: 'Bocina y rotor girando: modulación de afinación, volumen y espacio a la vez.', cuando: 'Órgano Hammond, guitarras y Rhodes.'},
+     ]},
     {key: 'wah', grupo: 'modulacion', nombre: 'Wah · autofiltro', alias: 'auto wah envelope filter',
      que: 'Un filtro resonante que se mueve con un pedal, un LFO o la dinámica de lo que suena.',
-     cuando: 'Guitarras funk, bajos con envelope filter, sintes y transiciones que se abren.'},
+     cuando: 'Guitarras funk, bajos con envelope filter, sintes y transiciones que se abren.',
+     ajustes: 'Resonancia (Q) alta para el «cuac»; en el envelope, la sensibilidad decide cuánto se abre con cada golpe.',
+     subtipos: [
+        {key: 'pedal', nombre: 'Pedal', que: 'Lo maneja el músico con el pie (Cry Baby).', cuando: 'Solos y rítmicas funk.'},
+        {key: 'auto', nombre: 'Auto-wah (LFO)', que: 'Se abre y cierra solo, a tempo.', cuando: 'Patrones repetitivos, sintes.'},
+        {key: 'envelope', nombre: 'Envelope filter', que: 'Se abre según la fuerza con que se toca (Mu-Tron).', cuando: 'Bajo y clavinet funk.'},
+     ]},
 ];
 
 // Nombres conocidos (y palabras clave) → proceso y subtipo. De lo más específico a lo más general.
@@ -95,6 +150,14 @@ const PROC_RULES = [
     [/hpf|high ?pass|low ?cut|(?<!fab)filter|philter|volcano|morph ?filter/i, 'fpa'],
     [/lpf|low ?pass|high ?cut|(?<!fab)filter|philter|volcano|morph ?filter/i, 'fpb'],
     [/pro-?q|\beq\b|eq ?(8|eight|three|iii)|equali|channel ?(eq|strip)|1073|api ?5[56]0|\bq10\b|reaeq|curve ?eq|frequency|studio ?eq|parametric|fat ?channel|ssl ?(e|g) ?channel/i, 'parametrico'],
+    [/shimmer/i, 'reverb', 'shimmer'], [/spring/i, 'reverb', 'spring'], [/plate|emt|\bpl ?140/i, 'reverb', 'plate'], [/chamber|abbey ?road ?chambers/i, 'reverb', 'chamber'],
+    [/convol|\bir\b|impulse|altiverb|space ?designer|reverence|open ?air|\bir-?\d/i, 'reverb', 'convolucion'], [/\bhall\b|cathedral|concert/i, 'reverb', 'hall'],
+    [/ambien|early ?ref/i, 'reverb', 'ambience'], [/\broom\b|roomworks|drum ?room/i, 'reverb', 'room'],
+    [/tape ?(echo|delay)|space ?echo|re-?201|echoplex|echoboy|binson|roland ?ste/i, 'delay', 'tape'], [/memory ?man|dm-?2|analog ?delay|\bbbd\b|carbon ?copy/i, 'delay', 'analogico'],
+    [/ping ?pong/i, 'delay', 'pingpong'], [/multi-?tap|ultratap|primal ?tap|\btap ?delay/i, 'delay', 'multitap'], [/doubler|\badt\b|double ?track/i, 'delay', 'doubler'],
+    [/dimension|ensemble|\bce-?[12]\b/i, 'chorus', 'dimension'], [/juno|analog ?chorus|tal-?chorus/i, 'chorus', 'analogico'], [/tri-?chorus/i, 'chorus', 'tri'],
+    [/uni-?vibe|univibe/i, 'phaser', 'univibe'], [/phase ?90|small ?stone/i, 'phaser', 'cuatro'],
+    [/leslie|rotary|rotor/i, 'vibrato', 'rotary'], [/envelope ?filter|mu-?tron/i, 'wah', 'envelope'], [/auto ?wah|auto ?filter/i, 'wah', 'auto'], [/cry ?baby/i, 'wah', 'pedal'],
     [/verb|room|plate|\bhall\b|convol|chamber|spring|blackhole|altiverb|seventh ?heaven|abbey ?road ?(plates|chambers)|space ?designer|open ?air|vintage ?(verb|room|plate)|shimmer|supermassive/i, 'reverb'],
     [/delay|echo|timeless|ultratap|primal ?tap|ping ?pong|tape ?echo/i, 'delay'],
     [/chorus|dimension|ensemble|juno|\bcho\b/i, 'chorus'],
@@ -231,7 +294,8 @@ function prcDetail(proc, installed) {
     const natives = (prc.daws || []).flatMap(d => dawNatives(d).filter(x => x[1] === proc.key && (!prc.sub || x[2] === prc.sub)).map(x => ({daw: d, nombre: x[0], sub: x[2] || ''})));
     const subName = key => subs.find(s => s.key === key)?.nombre || '';
     return `<div class="eyebrow">${esc(group.nombre)}</div><h2>${esc(proc.nombre)}</h2>
-      <p>${esc(proc.que)}</p><p><b>Cuándo usarlo:</b> ${esc(proc.cuando)}</p>
+      <p>${esc(proc.que)}</p><p><b>Cuándo usarlo:</b> ${esc(proc.cuando)}</p>${proc.ajustes ? `<p><b>Ajustes de partida:</b> ${esc(proc.ajustes)}</p>` : ''}
+      ${proc.key === 'delay' ? prcDelayCalc() : ''}
       ${subs.length ? `<div class="seg prc-subs"><button class="${!prc.sub ? 'is-on' : ''}" onclick="prc.sub='';paintPlugins()">Todos</button>${subs.map(s => `<button class="${prc.sub === s.key ? 'is-on' : ''}" onclick="prc.sub='${s.key}';paintPlugins()">${esc(s.nombre)}</button>`).join('')}</div>
         ${sub ? `<div class="prc-subinfo"><p>${esc(sub.que)}</p><p><b>Cuándo:</b> ${esc(sub.cuando)}</p></div>`
           : `<div class="prc-subgrid">${subs.map(s => `<div><b>${esc(s.nombre)}</b><small>${esc(s.que)} ${esc(s.cuando)}</small></div>`).join('')}</div>`}` : ''}
@@ -257,4 +321,25 @@ function bindProcesses() {
         paintPlugins();
         const again = $('prcSearch'); again.focus(); again.setSelectionRange(at, at);
     };
+}
+
+// Calculadora de delay por tempo: cuánto dura cada figura a un BPM (normal, con puntillo y en tresillo), en ms y en Hz.
+// Sirve también para el pre-delay de la reverb y el release de un compresor que «respire» con el tema.
+function prcDelayCalc() {
+    const bpm = Math.min(300, Math.max(20, Number(prc.bpm) || 120)), beat = 60000 / bpm;
+    const figures = [['Redonda', '1/1', 4], ['Blanca', '1/2', 2], ['Negra', '1/4', 1], ['Corchea', '1/8', 0.5], ['Semicorchea', '1/16', 0.25], ['Fusa', '1/32', 0.125], ['Semifusa', '1/64', 0.0625]];
+    const n = (v, d) => v.toLocaleString('es-AR', {minimumFractionDigits: d, maximumFractionDigits: d}).replace(/\./g, ' ');
+    const cell = ms => `<td class="mono">${n(ms, ms < 100 ? 1 : 0)} ms<small>${n(1000 / ms, 2)} Hz</small></td>`;
+    return `<div class="prc-calc card"><div class="prc-calc-head"><h3>Calculadora de delay</h3>
+        <label class="fld">Tempo del tema <span><input type="number" min="20" max="300" step="0.1" value="${bpm}" oninput="prc.bpm=this.value;const box=this.closest('.prc-calc');box.outerHTML=prcDelayCalc();document.querySelector('.prc-calc input').focus()"> BPM</span></label>
+        <button class="mk-btn" onclick="prcTapTempo()" title="Tocá varias veces al ritmo del tema">Tap tempo</button></div>
+      <table class="prc-calc-table"><thead><tr><th>Figura</th><th>Normal</th><th>Con puntillo (×1,5)</th><th>Tresillo (×⅔)</th></tr></thead><tbody>
+        ${figures.map(([name, note, beats]) => `<tr><td><b>${name}</b> <small class="muted">${note}</small></td>${cell(beat * beats)}${cell(beat * beats * 1.5)}${cell(beat * beats * 2 / 3)}</tr>`).join('')}</tbody></table>
+      <p class="insp-help">Clásicos: corchea con puntillo para voces y guitarras (el eco «galopa»), negra para baladas, semicorchea para ritmo. Pre-delay de reverb: una fusa o una semifusa. Release de compresor a tempo: una corchea o una negra.</p></div>`;
+}
+function prcTapTempo() {
+    const now = performance.now(), taps = (prc.taps || []).filter(t => now - t < 2500);
+    taps.push(now); prc.taps = taps;
+    if (taps.length >= 2) prc.bpm = (60000 / ((taps.at(-1) - taps[0]) / (taps.length - 1))).toFixed(1);
+    const box = document.querySelector('.prc-calc'); if (box) box.outerHTML = prcDelayCalc();
 }

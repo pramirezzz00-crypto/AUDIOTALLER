@@ -10,7 +10,7 @@ from pathlib import Path
 
 from flask import jsonify, request
 
-from redesign import doc_list
+from redesign import doc_get, doc_list, doc_put
 
 VIDEO = {'.mp4', '.mov', '.m4v', '.webm', '.mkv', '.avi', '.mxf'}
 AUDIO = {'.wav', '.aif', '.aiff', '.mp3', '.flac', '.m4a', '.ogg', '.aac'}
@@ -137,12 +137,26 @@ def register_mediateca(app, connect, data_folder=None):
             raise ValueError('Tipo de archivo inválido.')
         with connect() as db:
             items = collect(db, data_folder)
+            hidden = {p.casefold() for p in doc_get(db, 'mediateca_ocultos', 'lista', {}).get('rutas', [])}
+        # Los archivos perdidos que el usuario limpió de la vista no se muestran (si vuelven a aparecer, se ven de nuevo).
+        items = [i for i in items if i['disponible'] or i['ruta'].casefold() not in hidden]
         counts = {k: sum(1 for i in items if i['tipo'] == k) for k in KINDS}
         if kind:
             items = [i for i in items if i['tipo'] == kind]
         for item in items:
             item['relacionados'] = related(item['ruta'])
         return jsonify(archivos=items, cantidades=counts)
+
+    @app.post('/api/mediateca/perdidos/quitar')
+    def media_hide_lost():
+        """Limpia de la vista los archivos que ya no están donde se guardaron (no borra nada: solo deja de mostrarlos)."""
+        paths = [str(p)[:1000] for p in (request.get_json() or {}).get('rutas', []) if isinstance(p, str)][:2000]
+        with connect() as db:
+            doc = doc_get(db, 'mediateca_ocultos', 'lista', {})
+            current = list(doc.get('rutas', []))
+            current += [p for p in paths if not Path(p).exists() and p not in current]
+            doc_put(db, 'mediateca_ocultos', 'lista', dict(rutas=current[-5000:]))
+        return jsonify(ok=True, ocultos=len(current))
 
     @app.post('/api/mediateca/abrir')
     def media_open():

@@ -283,7 +283,8 @@ async function homePortalPaint() {
         return;
     }
     box.innerHTML = `<section class="card home-portal"><div class="hp-head"><span class="hp-dot wait"></span><div><h2>Portal del artista</h2><p class="muted">Revisando la página y la conexión con Google…</p></div></div></section>`;
-    const [check, lists] = await Promise.all([api('/api/portal/verificar').catch(() => ({google: 'sin_red', sitio: 'sin_respuesta'})), homePortalLists()]);
+    const [check, lists, budgets] = await Promise.all([api('/api/portal/verificar').catch(() => ({google: 'sin_red', sitio: 'sin_respuesta'})), homePortalLists(),
+        api('/api/presupuestos').then(r => r.presupuestos).catch(() => [])]);
     if (!box.isConnected) return;
     const url = state.portal?.url || '', rows = [];
     let level = 'ok', action = '';
@@ -308,6 +309,11 @@ async function homePortalPaint() {
         next.end === Infinity ? 'Sin vencimiento.' : `La próxima en vencer: «${esc(next.nombre)}», el ${homePortalDate(next.end)}. Para extenderla, volvé a publicarla.`]);
     if (lists.expired.length) rows.push(['muted', countLabel(lists.expired.length, 'playlist vencida', 'playlists vencidas'), 'El artista ya no la ve. Volvé a publicarla con la contraseña vacía y se reactiva con el mismo enlace.']);
     if (!lists.active.length && !lists.expired.length) rows.push(['muted', 'Sin playlists publicadas', 'Publicá una desde Playlist para compartirla con un artista.']);
+    // 4. Presupuestos enviados que esperan respuesta (o con un ajuste pedido)
+    const waiting = budgets.filter(b => ['Enviado', 'Aceptado parcialmente', 'Ajuste pedido'].includes(b.estado));
+    if (waiting.length) rows.push([waiting.some(b => b.estado === 'Ajuste pedido') ? 'warn' : 'ok', countLabel(waiting.length, 'presupuesto esperando respuesta', 'presupuestos esperando respuesta'),
+        waiting.slice(0, 4).map(b => `<button class="link" onclick="bud.sel='${b.id}';go('budgetsPane')">${esc(b.titulo)}${b.cliente ? ' · ' + esc(b.cliente) : ''} (${esc(b.estado.toLowerCase())})</button>`).join(', ')
+        + (waiting.length > 4 ? '…' : '') + ` · <button class="link" onclick="go('portalPane')">Ver todo lo compartido</button>`]);
     const title = {ok: 'Activo', warn: 'Necesita atención', bad: 'Acción necesaria'}[level];
     if (action === 'google' && !state.google?.cliente) action = 'setup';
     const primary = action === 'setup' ? '<button class="btn-primary" onclick="portalSetupDialog().catch(report)">Completar la conexión</button>' : action === 'google' ? '<button class="btn-primary" onclick="homePortalReconnect(this).catch(report)">Reconectar Google</button>'
@@ -331,4 +337,37 @@ async function homePortalUpdate(button) {
     try { await cloudOperation('/api/portal/instalar', {proyecto_dedicado: true}, $('homePortalMsg')); notify('Portal actualizado'); }
     catch (error) { if ($('homePortalMsg')) $('homePortalMsg').textContent = error.message; button.disabled = false; return; }
     await homePortalPaint();
+}
+
+// ── Compartir accesos del portal (presupuestos y playlists) ──
+// Nada se envía solo: WhatsApp y el correo se abren con el mensaje armado para que el productor lo revise y lo mande.
+function openExternal(url) {
+    if (window.pywebview?.api?.open_link) return window.pywebview.api.open_link(url);
+    window.open(url, '_blank', 'noopener');
+}
+function portalShareLinks(access, text, subject) {
+    const phone = String(access.telefono || '').replace(/\D/g, '');
+    const enc = encodeURIComponent;
+    return {
+        wa: phone ? `https://wa.me/${phone}?text=${enc(text)}` : `https://wa.me/?text=${enc(text)}`,
+        mail: `mailto:${access.email}?subject=${enc(subject)}&body=${enc(text)}`,
+        gmail: `https://mail.google.com/mail/?view=cm&fs=1&to=${enc(access.email)}&su=${enc(subject)}&body=${enc(text)}`,
+    };
+}
+function portalShareButtons(index) {
+    return `<span class="share-btns"><button type="button" class="mk-btn" data-share="wa" data-i="${index}" title="Abre WhatsApp con el mensaje listo">WhatsApp</button>
+      <button type="button" class="mk-btn" data-share="mail" data-i="${index}" title="Abre tu programa de correo (Outlook, Mail…) con el mensaje listo, sin enviarlo">Correo</button>
+      <button type="button" class="mk-btn" data-share="gmail" data-i="${index}" title="Abre Gmail en el navegador con el mensaje listo, sin enviarlo">Gmail</button>
+      <button type="button" class="mk-btn" data-share="copy" data-i="${index}">Copiar</button></span>`;
+}
+function bindPortalShare(root, accesses, textOf, subject) {
+    root.querySelectorAll('[data-share]').forEach(btn => btn.onclick = async () => {
+        const access = accesses[Number(btn.dataset.i)], text = textOf(access), links = portalShareLinks(access, text, subject);
+        if (btn.dataset.share === 'copy') {
+            try { await navigator.clipboard.writeText(text); btn.textContent = '✓ Copiado'; }
+            catch { appAlert({title: 'Invitación', message: text}); }
+            return;
+        }
+        openExternal(links[btn.dataset.share]);
+    });
 }

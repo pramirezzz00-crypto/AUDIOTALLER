@@ -193,7 +193,7 @@ function rpMicLibrary() {
 function rpMicRows() {
     const words = rp.micQ.trim().toLowerCase().split(/\s+/).filter(Boolean);
     const list = rpMicList().filter(m => words.every(w => [m.modelo, m.tipo, m.patron, m.caracteristicas, m.notas, m.phantom ? 'phantom 48v' : 'sin phantom', m.propio ? 'propio mío' : ''].join(' ').toLowerCase().includes(w)));
-    return list.slice(0, 40).map(m => `<div class="rp-mic-row"><span><b>${esc(m.modelo)}</b>${m.propio ? ' <span class="chip">Tuyo</span>' : ''}
+    return list.slice(0, 40).map(m => `<div class="rp-mic-row"><span><b>${esc(m.modelo)}</b>${m.tengo ? ' <span class="chip">Tuyo</span>' : ''}
         <small class="muted">${esc([m.tipo, m.patron, m.phantom ? '48 V' : 'sin 48 V', m.caracteristicas].filter(Boolean).join(' · '))}</small></span>
       <span class="row-tight">${m.ficha_url ? `<a class="btn-link" href="${esc(m.ficha_url)}" target="_blank" rel="noopener noreferrer">Ficha ↗</a>` : ''}
         ${m.archivo ? `<a class="btn-link" href="/api/microfonos/${esc(m.key)}/ficha" target="_blank" rel="noopener noreferrer">Curva / PDF</a>` : ''}
@@ -373,4 +373,45 @@ function rpMicLabels() {
           <text x="${box.x + 10}" y="${box.y + 15}" class="rp-label-1">${esc(line1)}</text><text x="${box.x + 10}" y="${box.y + 29}" class="rp-label-2">${esc(line2)}</text></g>`);
     }
     return out.join('');
+}
+
+// ── Auriculares: el envío sale de la consola por su bus (Bus 1-2 para una sala, Bus 3-4 para otra) y entra a la sala
+// por el borde, como los demás cables. La etiqueta del bus va junto a los auriculares. ──
+function rpPhonesCable(e, hub, index) {
+    const room = rpRoomAt(e.x, e.y), control = rpRoomAt(hub.x, hub.y);
+    const route = room && room !== control ? rpRoute({...e, fuente: '', sala: room.id}, hub).reverse() : [hub, e];
+    const bus = e.salida || `Bus ${index * 2 + 1}-${index * 2 + 2}`;
+    const end = route.at(-2) || hub;
+    const tx = e.x + (end.x < e.x ? -10 : 10), ty = e.y + (end.y < e.y ? -18 : 26);
+    return `<path class="rp-hp" d="${rpPathD(route)}"/><text x="${tx}" y="${ty}" text-anchor="${end.x < e.x ? 'end' : 'start'}" class="rp-link-tag rp-hp-tag${e.salida ? '' : ' is-suggested'}">${esc(bus)}${e.salida ? '' : ' (sugerido)'}</text>`;
+}
+// «Ordenar cables»: cada patchbay va al borde de su sala que mira a la consola y los auriculares a un rincón libre;
+// los auriculares sin bus reciben uno en orden (Bus 1-2, Bus 3-4…). Se puede deshacer con Ctrl+Z.
+function rpTidyCables() {
+    const p = rp.plan, before = JSON.parse(JSON.stringify(p));
+    const hub = p.equipos.find(e => e.tipo === 'consola') || p.equipos.find(e => e.tipo === 'interfaz');
+    const control = hub && rpRoomAt(hub.x, hub.y);
+    const rooms = [...p.salas].filter(r => r !== control).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es', {numeric: true}));
+    let bus = 1;
+    for (const room of rooms) {
+        const inside = e => e.x >= room.x && e.x <= room.x + room.w && e.y >= room.y && e.y <= room.y + room.h;
+        const toward = hub ? {x: hub.x - (room.x + room.w / 2), y: hub.y - (room.y + room.h / 2)} : {x: 0, y: 1};
+        p.equipos.filter(e => ['patchbay', 'stagebox'].includes(e.tipo) && inside(e)).forEach((e, i) => {
+            const below = hub && hub.y > room.y + room.h, above = hub && hub.y < room.y;
+            if (below || above || Math.abs(toward.y) >= Math.abs(toward.x)) {   // la consola está abajo o arriba: el patchbay va a ese borde
+                e.x = Math.min(room.x + room.w - 60, Math.max(room.x + 60, hub ? hub.x : room.x + room.w / 2)) - i * 90;
+                e.y = (below || (!above && toward.y > 0)) ? room.y + room.h - 22 : room.y + 50;
+            } else {
+                e.x = toward.x > 0 ? room.x + room.w - 60 : room.x + 60;
+                e.y = room.y + room.h / 2 + i * 36;
+            }
+        });
+        p.equipos.filter(e => e.tipo === 'auriculares' && inside(e)).forEach((e, i) => {
+            e.x = room.x + room.w - 70; e.y = room.y + 52 + i * 34;
+            if (!e.salida) { e.salida = `Bus ${bus}-${bus + 1}`; const mix = p.mezclas.find(m => m.id === e.mezcla); if (mix && !mix.salida) mix.salida = e.salida; }
+            bus += 2;
+        });
+    }
+    atUndo.push({label: 'Cables ordenados', undo: () => { rp.plan = JSON.parse(JSON.stringify(before)); rpChanged(); }, redo: () => rpTidyCables()});
+    rpChanged();
 }

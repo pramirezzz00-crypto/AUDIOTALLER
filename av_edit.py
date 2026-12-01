@@ -140,7 +140,7 @@ def register_av_edit(app, connect):
     def av_lyrics(vid):
         with connect() as db:
             doc = doc_get(db, 'audiovisual', vid, None)
-            if doc is None:
+            if not doc:
                 raise ValueError('Audiovisual inexistente.')
             songs = doc.get('canciones', []) or []
             blocks = lyric_blocks(db, songs[0]) if songs else []
@@ -154,7 +154,7 @@ def register_av_edit(app, connect):
     def av_scenes(vid):
         with connect() as db:
             doc = doc_get(db, 'audiovisual', vid, None)
-        if doc is None:
+        if not doc:
             raise ValueError('Audiovisual inexistente.')
         return jsonify(escenas=[dict(s, planos=[dict(codigo=p.get('codigo', ''), descripcion=p.get('descripcion', ''), tipo=p.get('tipo', ''),
                                                        toma=(p['toma'] or {}).get('numero', ''), archivo=Path(str((p['toma'] or {}).get('ruta', '')).replace('\\', '/')).name)
@@ -168,7 +168,7 @@ def register_av_edit(app, connect):
         fps = fps if fps in FPS else 25
         with connect() as db:
             doc = doc_get(db, 'audiovisual', vid, None)
-        if doc is None:
+        if not doc:
             raise ValueError('Audiovisual inexistente.')
         if not timeline(doc, fps)[0]:
             raise ValueError('Todavía no hay planos con una toma vinculada: en Rodaje, vinculá el archivo de cada toma y calificala.')

@@ -73,6 +73,7 @@ function updatesCardHtml() {
         <label class="chk"><input type="checkbox" ${i.auto === false ? '' : 'checked'} onchange="updSetAuto(this.checked).catch(report)"> Buscar solo y avisarme</label>
         <button class="mk-btn" onclick="openManual().catch(report)">Manual de uso</button>
         <button class="mk-btn" onclick="reportProblem().catch(report)">Reportar un problema</button></div>
+      ${typeof versionHistoryHtml === 'function' ? versionHistoryHtml() : ''}
       <p class="muted upd-credits">Desarrollado por Bravo, Nahuel · Paganini, Silvio · Ramírez, Pedro A. · Rearte, Hernán · Velasco, Zharelly. Contacto de desarrollo: pedroagustinramirezz@gmail.com · noahbprod.contacto@gmail.com</p></section>`;
 }
 function updRepaintCard() {

@@ -183,6 +183,15 @@ def main():
             except OSError:
                 return False
 
+        # Abre un enlace externo con el programa del sistema: el navegador (WhatsApp, Gmail) o el correo (mailto:).
+        # Nunca envía nada: solo deja el mensaje armado para que el productor lo revise y lo mande.
+        def open_link(self, url):
+            import webbrowser
+            url = str(url or '')
+            if not (url.startswith('https://') or url.startswith('mailto:')) or len(url) > 8000:
+                return False
+            return bool(webbrowser.open(url))
+
         # Se devuelve la ubicación elegida, sin copiar ni mover el archivo.
         def choose_path(self, folder=False):
             kind = webview.FileDialog.FOLDER if folder else webview.FileDialog.OPEN

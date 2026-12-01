@@ -438,6 +438,12 @@ class Publisher:
             doc_put(db,'playlist_opc',pid,options)
         message='Playlist publicada. El enlace conserva su dirección al actualizarla.'
         if skipped:message+=' Sin acceso nuevo (ya tienen cuenta con otra contraseña): '+', '.join(skipped)+'.'
+        # Portada del portal: cada cuenta ve esta playlist junto con sus presupuestos.
+        from portal_access import index_many,log_event
+        accounts={artist_uid:email,**members}
+        index_many(self,accounts,dict(tipo='playlist',id=identity,titulo=playlist['nombre'],url=url),progress=progress)
+        with self.connect() as db:
+            log_event(db,'playlist','Publicada' if not old else 'Actualizada',playlist['nombre'],accounts.values(),url)
         return dict(id=identity,url=url,email=email,password=created_password,mensaje=message,
                     miembros=[dict(email=mail,password=member_passwords.get(mail,'')) for mail in members.values()],omitidos=skipped)
 
@@ -509,7 +515,9 @@ def register_cloud_portal(app,connect,data_folder):
     from artist_forms import register_artist_forms
     register_artist_forms(app,connect,lambda:Publisher(connect,session(),config()),run)
     from budget_portal import register_budget_portal
-    register_budget_portal(app,connect,lambda:Publisher(connect,session(),config()),run)
+    register_budget_portal(app,connect,lambda:Publisher(connect,session(),config()),run,data_folder)
+    from portal_access import register_portal_access
+    register_portal_access(app,connect,data_folder)
     @app.get('/api/portal/config')
     def cloud_status():
         with connect() as db:row=db.execute('SELECT datos FROM portal_config WHERE id=1').fetchone()
@@ -635,5 +643,12 @@ def register_cloud_portal(app,connect,data_folder):
             payload['expiresAt']=datetime.fromisoformat(payload['expiresAt'].replace('Z','+00:00'))
             payload['updatedAt']=datetime.now(timezone.utc)
             publisher.save_document(identity,payload,previous)
-        with connect() as db:db.execute("UPDATE portal_publicaciones SET estado='Revocado' WHERE id=?",(identity,))
+            from portal_access import index_many
+            accounts={payload.get('artistUid',''):payload.get('artistEmail',''),**(payload.get('memberEmails') or {})}
+            index_many(publisher,{k:v for k,v in accounts.items() if k},remove=('playlist',identity))
+        from portal_access import log_event
+        with connect() as db:
+            db.execute("UPDATE portal_publicaciones SET estado='Revocado' WHERE id=?",(identity,))
+            name=(db.execute('SELECT nombre FROM playlists WHERE id=?',(publication['playlist_id'],)).fetchone() or {'nombre':'Playlist'})['nombre']
+            log_event(db,'playlist','Revocada',name,[publication['email']])
         return jsonify(ok=True,mensaje='Portal revocado. Los enlaces directos de Drive siguen compartidos.')

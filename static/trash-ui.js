@@ -9,7 +9,7 @@ async function loadTrash() {
     try {
         const [files, entities] = await Promise.all([api('/api/papelera'), api('/api/papelera-entidades')]);
         const entityCards = entities.map(item => `<article class="trash-card" data-trash-type="${item.tipo}">
-          <div class="trash-main"><div><span class="trash-kind">${({artista:'ARTISTA',disco:'DISCO',cancion:'CANCIÓN',audiovisual:'AUDIOVISUAL'})[item.tipo]}</span>
+          <div class="trash-main"><div><span class="trash-kind">${({artista:'ARTISTA',disco:'DISCO',cancion:'CANCIÓN',audiovisual:'AUDIOVISUAL',presupuesto:'PRESUPUESTO'})[item.tipo]}</span>
             <h2>${esc(item.nombre)}</h2><p class="muted">${item.elementos ? `${item.elementos} producciones relacionadas; también volverán al restaurar.` : 'Perfil o proyecto conservado para restaurarlo.'}</p>
             <small class="muted">En Papelera desde ${esc(item.eliminado_en)}</small></div>
             <div class="trash-actions"><button class="alt" onclick="restoreTrashEntity('${item.grupo}').catch(report)">Restaurar</button>
@@ -66,7 +66,8 @@ async function permanentlyDeleteTrashEntity(group) {
         artista: 'Se borrarán definitivamente el perfil, sus discos, canciones y audiovisuales relacionados de AudioTaller.',
         disco: 'Se borrarán definitivamente el disco y sus canciones de AudioTaller.',
         cancion: 'Se borrará definitivamente la canción y sus datos de AudioTaller.',
-        audiovisual: 'Se borrará definitivamente esta producción audiovisual de AudioTaller.'
+        audiovisual: 'Se borrará definitivamente esta producción audiovisual de AudioTaller.',
+        presupuesto: 'Se borrará definitivamente este presupuesto, con sus pagos y respuestas registradas.'
     };
     const detail = `${effects[item.tipo]}\n\nLas carpetas y archivos del equipo se conservarán. Esta acción no se puede deshacer.`;
     if (!await appConfirm({title:'Eliminar definitivamente',message:`¿Eliminar “${item.nombre}” de forma permanente?`,detail,confirmLabel:'Eliminar definitivamente'})) return;

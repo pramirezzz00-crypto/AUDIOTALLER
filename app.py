@@ -18,6 +18,17 @@ from pathlib import Path
 import os, re, sqlite3, uuid
 
 app = Flask(__name__)
+
+
+@app.after_request
+def revalidate_interface(response):
+    # La interfaz (HTML, JS y CSS) se revalida siempre: después de actualizar AudioTaller la ventana no debe usar
+    # scripts viejos guardados en caché (mezclar versiones rompe funciones compartidas entre archivos).
+    if request.path == '/' or request.path.startswith('/static/'):
+        response.headers['Cache-Control'] = 'no-cache'
+    return response
+
+
 from runtime_paths import data_directory
 ROOT = data_directory()
 LIBRARY = ROOT / 'Artistas'
@@ -385,6 +396,57 @@ def unexpected_error(error):
         return jsonify(error=error.description or error.name), error.code
     app.logger.exception('Error inesperado en %s %s', request.method, request.path)
     return jsonify(error=('Error interno (' + type(error).__name__ + '): ' + str(error))[:300]), 500
+
+
+# ── Deshacer general (Ctrl+Z) para todo lo que se borra o se quita ──
+import undo_journal
+from flask import g
+
+
+@app.before_request
+def undo_begin():
+    if undo_journal.is_undoable(request.method, request.path):
+        with db_open() as db:
+            g.undo_batch = undo_journal.begin(db)
+
+
+@app.after_request
+def undo_finish(response):
+    batch = g.pop('undo_batch', None)
+    if not batch:
+        return response
+    with db_open() as db:
+        done = undo_journal.end(db, batch)
+        if response.status_code >= 400:
+            db.execute('DELETE FROM deshacer_filas WHERE lote=?', (batch,))
+            done = ''
+    if done and response.is_json:
+        data = response.get_json(silent=True)
+        if isinstance(data, dict):
+            data['deshacer'] = done
+            response.set_data(json.dumps(data, ensure_ascii=False))
+        elif data is None or isinstance(data, list):
+            response.headers['X-Deshacer'] = done
+    if done:
+        response.headers['X-Deshacer'] = done
+    return response
+
+
+@app.teardown_request
+def undo_cleanup(_error=None):
+    batch = g.pop('undo_batch', None)
+    if batch:   # la operación se cortó antes de responder: el lote se cierra igual
+        with db_open() as db:
+            undo_journal.end(db, batch)
+
+
+@app.post('/api/deshacer/<batch>')
+def undo_batch(batch):
+    if not re.fullmatch(r'[a-f0-9]{32}', batch):
+        raise ValueError('Acción desconocida.')
+    with db_open() as db:
+        undo_journal.undo(db, batch)
+    return jsonify(ok=True)
 
 
 if __name__ == '__main__':

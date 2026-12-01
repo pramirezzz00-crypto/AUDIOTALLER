@@ -37,6 +37,15 @@ class Ronda039Test(unittest.TestCase):
         self.c.post(f'/api/playlists/{used}/restaurar', json={})
         self.assertFalse(self.c.get(f'/api/playlists/{used}/opciones').json['archivada'])
 
+    def test_quitar_playlist_con_enlace_local_no_falla(self):
+        audio = self.c.post(f'/api/produccion/{self.songs[0]}/archivos/mezcla', data={'file': (io.BytesIO(b'x'), 'Mix.wav')}).json['id']
+        pid = self.c.post('/api/playlists', json={'nombre': 'Vos sabés', 'archivos': [audio]}).json['id']
+        with app.db_open() as db:   # un enlace de escucha local (borrador, nunca publicado en el portal)
+            db.execute("INSERT INTO entregas_playlist(id,playlist_id,token_hash,nombre,instantanea,vence) VALUES('e1',?,'h','Escucha','{}',0)", (pid,))
+        r = self.c.post(f'/api/playlists/{pid}/quitar', json={})
+        self.assertEqual(r.status_code, 200, r.json)
+        self.assertNotIn(pid, [p['id'] for p in self.c.get('/api/playlists').json])
+
     def test_campana_en_curso_se_archiva_y_sin_uso_se_borra(self):
         empty = self.c.post('/api/campanas', json={'nombre': 'Nueva', 'etapas': [{'tipo': 'Single', 'nombre': 'Single'}]}).json['id']
         self.assertFalse(self.c.post(f'/api/campanas/{empty}/borrar', json={}).json['archivada'])

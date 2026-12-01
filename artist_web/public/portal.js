@@ -42,6 +42,7 @@ function logout() {
     audio.pause(); audio.removeAttribute('src'); account = null; data = null; signature = '';
     store.del(sessionKey(), sessionStorage);
     el('app').hidden = true; el('access').hidden = false; el('logout').hidden = true; el('who').textContent = ''; el('notice').hidden = true;
+    if (el('homeRoot') || el('budgetRoot')) location.reload();   // Mi portal y presupuestos: se vuelve a la portada limpia
 }
 el('accessForm').onsubmit = async event => {
     event.preventDefault(); el('login').disabled = true; showError('');
@@ -63,6 +64,7 @@ async function firestore(path, options = {}) {
 async function load() {
     if (!account || sending) return;
     if (BUDGET_MODE) return loadBudget().catch(error => showError(error.message));
+    if (HOME_MODE) return loadHome().catch(error => showError(error.message));
     try {
         const response = await firestore('portals/' + portalId);
         if (!response.ok) throw Error('Esta playlist venció, fue revocada o no corresponde a tu cuenta. Consultá a tu productor.');
@@ -359,7 +361,19 @@ const BUDGET_MODE = location.pathname.startsWith('/b/');
 // La raíz del sitio es la presentación pública del estudio (la piden Google y los artistas): sin enlace de playlist no hay ingreso.
 const HOME_MODE = !FORM_MODE && /^\/(index\.html)?$/.test(location.pathname);
 if (FORM_MODE) startArtistForm();
-else if (HOME_MODE) { el('access').hidden = true; el('home').hidden = false; }
+else if (HOME_MODE) (async () => {
+    // Portada: presentación del estudio y, debajo, el ingreso de cada artista a «Mi portal» (sus playlists y presupuestos).
+    el('home').hidden = false;
+    try {
+        config = await (await fetch('/config.json', {cache: 'no-store'})).json();
+        if (!config.projectId || !config.apiKey) { el('access').hidden = true; return; }
+        document.querySelector('#access .eyebrow').textContent = 'Mi portal';
+        document.querySelector('#access h1').textContent = 'Entrá a tu portal';
+        document.querySelector('#access p.muted').textContent = 'Con el correo y la contraseña que te pasó el estudio ves tus playlists para escuchar y comentar y tus presupuestos para aceptar.';
+        try { account = JSON.parse(store.get(sessionKey(), sessionStorage) || 'null'); } catch { account = null; }
+        if (account) await load();
+    } catch (error) { showError(error.message); }
+})();
 else (async () => {
     try {
         config = await (await fetch('/config.json', {cache: 'no-store'})).json();
@@ -561,8 +575,8 @@ function buildArtistForm(doc) {
         const bio = node('textarea'); bio.name = 'bio'; bio.rows = 3; bio.maxLength = 2000; bio.placeholder = 'Dos o tres líneas sobre el proyecto';
         const country = formInput('pais', 'Argentina', 'pais'); country.input.value = 'Argentina';
         pg.append(formField('Nombre del proyecto *', nameInput, true), formField('Tipo de proyecto', formSelect('tipo_proyecto', FORM_TYPES)),
-            formField('Género principal', formInput('genero', 'Elegí o escribí', 'genero')), formField('Localidad', formInput('localidad', 'Mar del Plata', 'localidad')),
-            formField('Provincia', formInput('provincia', 'Buenos Aires', 'provincia')), formField('País', country), formField('Sello (si tiene)', formInput('sello', 'Independiente')),
+            formField('Género principal', formInput('genero', 'Elegí o escribí', 'genero')), formField('País de residencia', country),
+            formField('Provincia', formInput('provincia', 'Buenos Aires', 'provincia')), formField('Localidad', formInput('localidad', 'Mar del Plata', 'localidad')), formField('Sello (si tiene)', formInput('sello', 'Independiente')),
             formField('Biografía corta', bio, true));
         project.append(pg, formPhoto('Logo o foto del proyecto (opcional)', '', 700, data => { formState.logo = data; }));
     }
@@ -572,7 +586,7 @@ function buildArtistForm(doc) {
     people.append(node('p', 'muted', solo ? 'Tus datos como músico/a. No se piden datos bancarios.' : 'Cargá a cada persona una vez: integrantes, quienes escriben letra o música y quien produce. No se piden datos bancarios.'), list);
     if (solo) {
         const where = node('div', 'f-grid'); const country = formInput('pais', 'Argentina', 'pais'); country.input.value = 'Argentina';
-        where.append(formField('Localidad', formInput('localidad', 'Mar del Plata', 'localidad')), formField('Provincia', formInput('provincia', 'Buenos Aires', 'provincia')), formField('País', country));
+        where.append(formField('País de residencia', country), formField('Provincia', formInput('provincia', 'Buenos Aires', 'provincia')), formField('Localidad', formInput('localidad', 'Mar del Plata', 'localidad')));
         people.append(where);
     } else { const add = node('button', 'ghost', '+ Agregar persona'); add.type = 'button'; add.onclick = () => { list.append(formPerson()); }; people.append(add); }
     // Plataformas
@@ -671,8 +685,8 @@ function buildTypedForm(doc) {
     const list = node('div', 'f-people'); list.id = 'formPeople';
     const extra = node('div', 'f-grid'); const country = formInput('pais', 'Argentina', 'pais'); country.input.value = 'Argentina';
     const bio = node('textarea'); bio.name = 'bio'; bio.rows = 3; bio.maxLength = 2000; bio.placeholder = 'Dos o tres líneas sobre vos';
-    extra.append(formField('Género principal', formInput('genero', 'Elegí o escribí', 'genero')), formField('Localidad', formInput('localidad', 'Mar del Plata', 'localidad')),
-        formField('Provincia', formInput('provincia', 'Buenos Aires', 'provincia')), formField('País', country), formField('Sello (si tiene)', formInput('sello', 'Independiente')),
+    extra.append(formField('Género principal', formInput('genero', 'Elegí o escribí', 'genero')), formField('País de residencia', country),
+        formField('Provincia', formInput('provincia', 'Buenos Aires', 'provincia')), formField('Localidad', formInput('localidad', 'Mar del Plata', 'localidad')), formField('Sello (si tiene)', formInput('sello', 'Independiente')),
         formField('Biografía', bio, true));
     people.append(node('p', 'muted', 'Tu foto, tus datos y tus instrumentos (todos los que tocás). No se piden datos bancarios.'), list, extra);
     // 2. Plataformas: vienen cargadas si el productor o otro integrante ya las pusieron.
@@ -778,5 +792,40 @@ async function loadBudget() {
     actions.append(mk(current && answer.decision === 'aceptado' ? 'Aceptado ✓' : 'Aceptar presupuesto', 'aceptado', 'primary'), mk('Pedir un ajuste', 'ajuste', 'ghost'), mk('Rechazar', 'rechazado', 'ghost'), print);
     respond.append(comment, actions, node('p', 'fine', 'Tu respuesta queda registrada con tu correo, la fecha y la versión del presupuesto. Si tu productor manda una versión ajustada, vas a poder responder de nuevo.'));
     wrap.append(respond);
+    root.replaceChildren(wrap);
+}
+
+// ── Mi portal (portada con sesión): todo lo que el estudio compartió con esta cuenta ──
+async function loadHome() {
+    const response = await firestore('accesos/' + account.uid);
+    const doc = response.ok ? plain(await response.json()) : {};
+    let items = [];
+    try { items = JSON.parse(doc.items || '[]'); } catch { items = []; }
+    el('access').hidden = true; el('home').hidden = true; el('logout').hidden = false; el('who').textContent = account.email || '';
+    let root = el('homeRoot');
+    if (!root) { root = node('main', 'f-root'); root.id = 'homeRoot'; document.body.insertBefore(root, el('audio')); }
+    const wrap = node('section', 'f-wrap');
+    const head = node('div', 'f-head');
+    head.append(node('p', 'eyebrow', 'Mi portal'), node('h1', '', 'Hola' + (account.email ? ', ' + account.email.split('@')[0] : '')),
+        node('p', 'muted', 'Esto es lo que el estudio compartió con vos. Entrá a cada uno con este mismo usuario.'));
+    wrap.append(head);
+    const group = (title, kind, empty, action) => {
+        const card = node('div', 'f-card');
+        card.append(node('b', '', title));
+        const list = items.filter(x => x.tipo === kind).sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)));
+        if (!list.length) card.append(node('p', 'muted', empty));
+        for (const x of list) {
+            const row = node('div', 'budget-row');
+            const link = node('a', '', x.titulo || title);
+            // Solo enlaces de este mismo portal (/p/ o /b/ seguidos del identificador).
+            const path = String(x.url || '').replace(/^https:\/\/[^/]+/, '');
+            if (/^\/[pb]\/[a-f0-9]{32}$/.test(path)) link.href = path;
+            row.append(link, node('span', 'muted', action));
+            card.append(row);
+        }
+        return card;
+    };
+    wrap.append(group('Presupuestos', 'presupuesto', 'No tenés presupuestos pendientes.', 'ver, descargar y responder'),
+        group('Playlists', 'playlist', 'No tenés playlists compartidas por ahora.', 'escuchar y comentar'));
     root.replaceChildren(wrap);
 }

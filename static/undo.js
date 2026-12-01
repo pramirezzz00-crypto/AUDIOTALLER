@@ -43,3 +43,32 @@ document.addEventListener('keydown', event => {
     if (combo && combo === map.deshacer) { event.preventDefault(); atUndo.undo(); }
     else if (combo && (combo === map.rehacer || combo === map.rehacer2)) { event.preventDefault(); atUndo.redo(); }
 });
+
+// Deshacer general de borrados: el servidor guarda cómo estaba todo antes de borrar (undo_journal.py).
+const UNDO_LABELS = [[/presupuestos/, 'Presupuesto movido a la Papelera'], [/papelera-entidades\/artista/, 'Artista movido a la Papelera'],
+    [/papelera-entidades\/disco/, 'Disco movido a la Papelera'], [/papelera-entidades\/cancion/, 'Canción movida a la Papelera'],
+    [/papelera-entidades\/audiovisual/, 'Audiovisual movido a la Papelera'], [/playlists\/[^/]+\/quitar/, 'Playlist quitada'], [/campanas/, 'Campaña quitada'],
+    [/estudios/, 'Estudio borrado'], [/microfonos/, 'Micrófono quitado'], [/beats\/playlists/, 'Lista de beats eliminada'], [/beats/, 'Beat quitado'],
+    [/lyrics\/collections/, 'Colección de letras eliminada'], [/lyrics/, 'Letra quitada'], [/scores\/collections/, 'Colección de partituras eliminada'],
+    [/scores/, 'Partitura quitada'], [/creditos/, 'Crédito quitado'], [/notas/, 'Nota borrada'], [/mediateca\/perdidos/, 'Archivos perdidos limpiados de la vista']];
+function atRefresh() {
+    const page = document.body.dataset.page;
+    if (typeof media === 'object' && media) media.cache = {};   // la Mediateca vuelve a leer los archivos
+    if (page) go(page, true);
+}
+function atUndoServer(token, url, options) {
+    const label = (UNDO_LABELS.find(([re]) => re.test(url)) || [null, 'Se borró'])[1];
+    const action = {label, token,
+        undo: async () => {
+            const r = await fetch('/api/deshacer/' + action.token, {method: 'POST'});
+            if (!r.ok) throw Error((await r.json().catch(() => ({}))).error || 'No se pudo deshacer.');
+            atRefresh();
+        },
+        redo: async () => {
+            const r = await fetch(url, {headers: {'Content-Type': 'application/json'}, ...options});
+            if (!r.ok) throw Error((await r.json().catch(() => ({}))).error || 'No se pudo rehacer.');
+            action.token = r.headers.get('X-Deshacer') || action.token;
+            atRefresh();
+        }};
+    atUndo.push(action);
+}

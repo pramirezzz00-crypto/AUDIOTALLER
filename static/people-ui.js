@@ -177,10 +177,10 @@ function wizProject(d) {
           <div class="wz-f wide"><span>Tipo</span><div class="wz-chips">${PROJECT_TYPES.map(t => `<button type="button" class="wz-chip ${d.tipo_proyecto === t ? 'on' : ''}" onclick="wizSetType('${t}')">${t}</button>`).join('')}</div></div>
           ${wzField('Género principal', wzIn('genero', d.genero, 'Elegí o escribí: Pop alternativo', stdAttrs('genero')))}
           ${wzField('Relación con el estudio', `<select data-w="relacion">${RELATIONS.map(t => `<option ${d.relacion === t ? 'selected' : ''}>${t}</option>`).join('')}</select>`)}
-          <div class="wz-f wide"><span>Ciudad, provincia y país</span><div class="wz-grid three">
-            ${wzIn('localidad', d.localidad, 'Localidad: Mar del Plata', stdAttrs('localidad') + ' aria-label="Localidad"')}
+          <div class="wz-f wide"><span>País de residencia, provincia y localidad</span><div class="wz-grid three">
+            ${wzIn('pais', d.pais, 'País de residencia', stdAttrs('pais') + ' aria-label="País de residencia" data-repaint')}
             ${wzIn('provincia', d.provincia, d.pais && d.pais !== 'Argentina' ? 'Provincia o estado' : 'Provincia', (!d.pais || d.pais === 'Argentina' ? stdAttrs('provincia') : '') + ' aria-label="Provincia"')}
-            ${wzIn('pais', d.pais, 'País', stdAttrs('pais') + ' aria-label="País" data-repaint')}</div></div>
+            ${wzIn('localidad', d.localidad, 'Localidad: Mar del Plata', stdAttrs('localidad') + ' aria-label="Localidad"')}</div></div>
           ${wzField('Sello (si tiene)', wzIn('sello', d.sello, 'Independiente', stdAttrs('sello')))}
           ${wzField('Biografía corta (para la ficha y el pitch)', `<textarea data-w="bio" rows="3" maxlength="2000" placeholder="Dos o tres líneas sobre el proyecto">${esc(d.bio || '')}</textarea>`, true)}
         </div>
@@ -419,9 +419,9 @@ function afRows(form) {
     if (r.con_proyecto !== false) add('Proyecto', 'Nombre artístico', 'nombre', d.nombre, p.nombre);
     add('Proyecto', 'Tipo', 'tipo_proyecto', d.tipo_proyecto, PROJECT_TYPES.includes(p.tipo_proyecto) ? p.tipo_proyecto : '');
     add('Proyecto', 'Género', 'genero', d.genero, stdNormalize('genero', p.genero));
-    add('Proyecto', 'Localidad', 'localidad', d.localidad, stdOne('localidad', place.localidad));
+    add('Proyecto', 'País de residencia', 'pais', d.pais, stdNormalize('pais', place.pais));
     add('Proyecto', 'Provincia', 'provincia', d.provincia, stdNormalize('provincia', place.provincia));
-    add('Proyecto', 'País', 'pais', d.pais, stdNormalize('pais', place.pais));
+    add('Proyecto', 'Localidad', 'localidad', d.localidad, stdOne('localidad', place.localidad));
     add('Proyecto', 'Sello', 'sello', d.sello, p.sello);
     add('Proyecto', 'Biografía', 'bio', d.bio, p.bio);
     // Foto: el logo del proyecto o, si no mandó, la foto de la persona (un músico solo no tiene logo de proyecto).

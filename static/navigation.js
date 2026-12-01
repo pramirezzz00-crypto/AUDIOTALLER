@@ -2,7 +2,7 @@ function songRow(s){return `<div class="item"><b>♫ ${esc(s.titulo)}</b><button
 const $ = id => document.getElementById(id);
 let artist, currentAlbum, currentSong, editing, photo, selectedPhoto;
 let previewUrl;
-const pages = ['home', 'manager', 'profile', 'editor', 'artistPane', 'albumPane', 'songPane', 'arrangements', 'globalProjects', 'catalogPane', 'playlistsPane', 'trashPane', 'composition', 'beats', 'scores', 'lyrics', 'entidades', 'feedbackPane', 'creditsPane', 'exportPane', 'artistsPane', 'launchesPane', 'avPane', 'configPane', 'pluginsPane', 'budgetsPane', 'loudnessPane', 'recPlanPane', 'studiosPane'];
+const pages = ['home', 'manager', 'profile', 'editor', 'artistPane', 'albumPane', 'songPane', 'arrangements', 'globalProjects', 'catalogPane', 'playlistsPane', 'trashPane', 'composition', 'beats', 'scores', 'lyrics', 'entidades', 'feedbackPane', 'creditsPane', 'exportPane', 'artistsPane', 'launchesPane', 'avPane', 'configPane', 'pluginsPane', 'budgetsPane', 'portalPane', 'loudnessPane', 'recPlanPane', 'studiosPane'];
 const trail = ['home'];
 function display() {
     const page = trail.at(-1);
@@ -86,7 +86,11 @@ async function api(url, options = {}) {
         const error = await response.json().catch(() => ({}));
         throw Error(error.error || 'No se pudo completar la operación.');
     }
-    return response.json();
+    const data = await response.json();
+    // Todo lo que se borra o se quita se puede deshacer (undo.js): el servidor devuelve la marca del cambio.
+    const token = response.headers.get('X-Deshacer');
+    if (token && typeof atUndoServer === 'function' && !options.noUndo) atUndoServer(token, url, options);
+    return data;
 }
 const body = data => ({method: 'POST', body: JSON.stringify(data)});
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({

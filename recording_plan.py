@@ -613,9 +613,29 @@ def clean_mic(data):
     link = clip(data.get('ficha_url'), 400)
     if link and not re.match(r'https?://', link):
         raise ValueError('El enlace de la ficha tiene que empezar con http:// o https://.')
+    curves = []
+    for item in (data.get('curvas') if isinstance(data.get('curvas'), list) else [])[:8]:
+        if isinstance(item, dict):
+            points = curve_points(item.get('puntos'))
+            if points:
+                curves.append(dict(nombre=clip(item.get('nombre'), 40) or f'Curva {len(curves) + 1}', puntos=points))
+    single = curve_points(data.get('puntos'))
+    if not curves and single:
+        curves = [dict(nombre='Respuesta', puntos=single)]
     return dict(modelo=model, tipo=clip(data.get('tipo'), 30), patron=clip(data.get('patron'), 30), phantom=bool(data.get('phantom')),
                 ficha_url=link, caracteristicas=clip(data.get('caracteristicas'), 300), notas=clip(data.get('notas'), 600),
-                puntos=curve_points(data.get('puntos')))
+                puntos=curves[0]['puntos'] if curves else [], curvas=curves)
+
+
+def mic_view(mic, key):
+    """Micrófono para la interfaz: curvas con nombre (las fichas viejas tenían una sola) y si lo tenés en el estudio."""
+    mic = dict(mic, propio=True, key=key)
+    if not mic.get('curvas') and mic.get('puntos'):
+        mic['curvas'] = [dict(nombre='Respuesta', puntos=mic['puntos'], traza=mic.get('traza'), marco=mic.get('marco'), ejes=mic.get('ejes'))]
+    if 'tengo' not in mic:   # antes «guardado en tu biblioteca» se mostraba como «Tuyo»: subir una ficha no significa tenerlo
+        mic['tengo'] = not (mic.get('archivo') or mic.get('curva'))
+    mic.setdefault('vista', 'ambas')
+    return mic
 
 
 def curve_points(value):
@@ -646,7 +666,7 @@ def register_recording_plan(app, connect, data_folder=None):
 
     def own_mics():
         with connect() as db:
-            return {v['modelo']: dict(v, propio=True, key=k) for k, v in doc_list(db, MIC_KIND).items() if isinstance(v, dict) and v.get('modelo')}
+            return {v['modelo']: mic_view(v, k) for k, v in doc_list(db, MIC_KIND).items() if isinstance(v, dict) and v.get('modelo')}
 
     @app.get('/api/plan-grabacion/catalogo')
     def rp_catalog():
@@ -658,7 +678,7 @@ def register_recording_plan(app, connect, data_folder=None):
     @app.get('/api/microfonos')
     def mic_list():
         mine = own_mics()
-        builtin = [dict(modelo=k, tipo=v[0], patron=v[1], phantom=v[2], propio=False) for k, v in MICS.items() if k not in mine]
+        builtin = [dict(modelo=k, tipo=v[0], patron=v[1], phantom=v[2], propio=False, tengo=False) for k, v in MICS.items() if k not in mine]
         return jsonify(sorted(list(mine.values()) + builtin, key=lambda m: m['modelo']))
 
     @app.post('/api/microfonos')
@@ -669,11 +689,34 @@ def register_recording_plan(app, connect, data_folder=None):
             previous = doc_get(db, MIC_KIND, key) or {}
             mic['archivo'] = previous.get('archivo', '')   # la ficha y la curva subidas se conservan al editar
             mic['curva'] = previous.get('curva', '')
-            for k in ('traza', 'marco', 'tam', 'ejes', 'curva_auto'):
+            mic['foto'] = previous.get('foto', '')
+            for k in ('traza', 'marco', 'tam', 'ejes', 'curva_auto', 'vista'):
                 if k in previous:
                     mic[k] = previous[k]
+            # Las curvas leídas de la imagen conservan su lectura (traza y ejes) aunque se les cambie el nombre.
+            old_curves = mic_view(previous, key).get('curvas', []) if previous else []
+            for i, curve in enumerate(mic['curvas']):
+                if i < len(old_curves) and old_curves[i].get('traza') and old_curves[i].get('puntos') == curve['puntos']:
+                    curve.update({k: old_curves[i][k] for k in ('traza', 'marco', 'ejes') if old_curves[i].get(k)})
+            data = request.get_json() or {}
+            mic['tengo'] = bool(data['tengo']) if 'tengo' in data else previous.get('tengo', mic_view(previous, key)['tengo'] if previous else True)
             doc_put(db, MIC_KIND, key, mic)
-        return jsonify(dict(mic, propio=True, key=key))
+        return jsonify(mic_view(mic, key))
+
+    @app.post('/api/microfonos/<key>/opciones')
+    def mic_options(key):
+        """Cambios rápidos desde la ficha: si lo tenés en el estudio y cómo se ve la curva (imagen, curva o ambas)."""
+        data = request.get_json() or {}
+        with connect() as db:
+            mic = doc_get(db, MIC_KIND, key)
+            if not mic:
+                raise ValueError('Primero guardá el micrófono.')
+            if 'tengo' in data:
+                mic['tengo'] = bool(data['tengo'])
+            if data.get('vista') in ('ambas', 'imagen', 'curva'):
+                mic['vista'] = data['vista']
+            doc_put(db, MIC_KIND, key, mic)
+        return jsonify(mic_view(mic, key))
 
     def mic_folder():
         if not data_folder:
@@ -688,11 +731,11 @@ def register_recording_plan(app, connect, data_folder=None):
             mic = doc_get(db, MIC_KIND, key)
         if not mic:
             raise ValueError('Primero guardá el micrófono.')
-        field = 'curva' if request.args.get('tipo') == 'curva' else 'archivo'   # ficha técnica o imagen de la curva
+        field = {'curva': 'curva', 'foto': 'foto'}.get(request.args.get('tipo'), 'archivo')   # ficha técnica, imagen de la curva o foto
         upload = request.files.get('file')
         suffix = Path(upload.filename or '').suffix.lower() if upload else ''
-        if not upload or suffix not in MIC_FILES:
-            raise ValueError('Subí la ficha o la curva en PDF, PNG, JPG o WEBP.')
+        if not upload or suffix not in MIC_FILES or (field == 'foto' and suffix == '.pdf'):
+            raise ValueError('Subí la foto en PNG, JPG o WEBP.' if field == 'foto' else 'Subí la ficha o la curva en PDF, PNG, JPG o WEBP.')
         # Es una copia nueva dentro de AudioTaller: el archivo elegido por el productor no se toca.
         target = mic_folder() / f"{key}-{uuid.uuid4().hex[:8]}{suffix}"
         upload.save(target)
@@ -702,12 +745,27 @@ def register_recording_plan(app, connect, data_folder=None):
         replaced = [mic.get(field)]
         mic[field] = target.name
         reading = None
+        if field == 'foto':
+            with connect() as db:
+                doc_put(db, MIC_KIND, key, mic)
+            if replaced[0] and replaced[0] != target.name:
+                (mic_folder() / Path(replaced[0]).name).unlink(missing_ok=True)
+            return jsonify(dict(mic_view(mic, key), lectura=None))
+        if suffix == '.pdf' and not mic.get('foto'):
+            # La foto del micrófono suele venir en la ficha: se toma la imagen más grande que no es un gráfico.
+            from mic_curves import photo_from_pdf
+            photo = photo_from_pdf(target.read_bytes())
+            if photo:
+                image = mic_folder() / f"{key}-foto-{uuid.uuid4().hex[:8]}.png"
+                image.write_bytes(photo)
+                mic['foto'] = image.name
         # La curva se vuelca sola: de la imagen o de las imágenes del PDF del manual. Si no se entiende, queda el archivo subido.
         if field == 'curva' or not mic.get('puntos'):
             from mic_curves import read_curve
             reading, png = read_curve(target.read_bytes(), suffix == '.pdf')
             if reading['ok']:
-                mic.update(puntos=reading['puntos'], traza=reading['traza'], marco=reading['marco'], tam=reading['tam'], ejes=reading['ejes'], curva_auto=True)
+                mic.update(puntos=reading['puntos'], traza=reading['traza'], marco=reading['marco'], tam=reading['tam'], ejes=reading['ejes'], curva_auto=True,
+                           curvas=reading['curvas'], vista=mic.get('vista') or 'ambas')
                 if png:   # del PDF se guarda la imagen donde estaba la curva, para verla y comparar
                     image = mic_folder() / f"{key}-{uuid.uuid4().hex[:8]}.png"
                     image.write_bytes(png)
@@ -721,12 +779,21 @@ def register_recording_plan(app, connect, data_folder=None):
                 for k in ('traza', 'marco', 'tam', 'ejes'):
                     mic.pop(k, None)
                 mic['curva_auto'] = False
+                mic['vista'] = 'imagen'   # sin lectura confiable se conserva la imagen real
+                if png:
+                    image = mic_folder() / f"{key}-{uuid.uuid4().hex[:8]}.png"
+                    image.write_bytes(png)
+                    if not mic.get('archivo'):
+                        mic['archivo'] = target.name
+                    else:
+                        replaced.append(target.name)
+                    mic['curva'] = image.name
         with connect() as db:
             doc_put(db, MIC_KIND, key, mic)
         for old in replaced:
             if old and old not in (mic.get('archivo'), mic.get('curva')):
                 (mic_folder() / Path(old).name).unlink(missing_ok=True)   # la copia anterior era nuestra
-        return jsonify(dict(mic, propio=True, key=key, lectura=dict(ok=reading['ok'], mensaje=reading['mensaje']) if reading else None))
+        return jsonify(dict(mic_view(mic, key), lectura=dict(ok=reading['ok'], mensaje=reading['mensaje']) if reading else None))
 
     @app.post('/api/microfonos/<key>/ejes')
     def mic_axes(key):
@@ -741,18 +808,26 @@ def register_recording_plan(app, connect, data_folder=None):
                     bottom=num(data.get('bottom'), -100, 100, -20))
         if axes['f0'] >= axes['f1'] or axes['top'] <= axes['bottom']:
             raise ValueError('Revisá los ejes: la frecuencia inicial va antes que la final y el dB de arriba es mayor que el de abajo.')
-        mic.update(ejes=axes, puntos=points_from(mic['traza'], axes))
+        curves = mic_view(mic, key).get('curvas', [])
+        index = int(num(data.get('curva'), 0, 7, 0))
+        if index < len(curves) and curves[index].get('traza'):
+            curves[index].update(ejes=axes, puntos=points_from(curves[index]['traza'], axes))
+            mic['curvas'] = curves
+            if index == 0:
+                mic.update(ejes=axes, puntos=curves[0]['puntos'])
+        else:
+            mic.update(ejes=axes, puntos=points_from(mic['traza'], axes))
         with connect() as db:
             doc_put(db, MIC_KIND, key, mic)
-        return jsonify(dict(mic, propio=True, key=key))
+        return jsonify(mic_view(mic, key))
 
     @app.get('/api/microfonos/<key>/ficha')
     def mic_file(key):
         with connect() as db:
             mic = doc_get(db, MIC_KIND, key)
-        field = 'curva' if request.args.get('tipo') == 'curva' else 'archivo'
+        field = {'curva': 'curva', 'foto': 'foto'}.get(request.args.get('tipo'), 'archivo')
         if not mic or not mic.get(field):
-            raise ValueError('Ese micrófono no tiene ' + ('curva' if field == 'curva' else 'ficha') + ' subida.')
+            raise ValueError('Ese micrófono no tiene ' + {'curva': 'curva', 'foto': 'foto', 'archivo': 'ficha'}[field] + ' subida.')
         return send_file(mic_folder() / Path(mic[field]).name, conditional=True)
 
     @app.post('/api/microfonos/<key>/borrar')
@@ -761,10 +836,48 @@ def register_recording_plan(app, connect, data_folder=None):
             mic = doc_get(db, MIC_KIND, key)
             if mic:
                 db.execute('DELETE FROM rediseno_datos WHERE tipo=? AND id=?', (MIC_KIND, key))
-        for field in ('archivo', 'curva'):
-            if mic and mic.get(field) and data_folder:
-                (mic_folder() / Path(mic[field]).name).unlink(missing_ok=True)
+        # Los archivos de la ficha quedan en la carpeta de AudioTaller: así «Deshacer» devuelve el micrófono completo.
         return jsonify(ok=True)
+
+    @app.post('/api/microfonos/<key>/desde-web')
+    def mic_from_web(key):
+        """Trae la curva (y la foto) de la página del fabricante o de la tienda: se leen sus imágenes y queda la que tiene la curva."""
+        from mic_web import fetch_page_images
+        from mic_curves import read_curve
+        with connect() as db:
+            mic = doc_get(db, MIC_KIND, key)
+        if not mic:
+            raise ValueError('Primero guardá el micrófono.')
+        url = str((request.get_json() or {}).get('url', '')).strip()
+        images, photo = fetch_page_images(url)
+        best = None
+        for name, data in images:
+            reading, _ = read_curve(data)
+            if reading['ok'] and (not best or len(reading['curvas']) > len(best[1]['curvas'])):
+                best = (name, reading, data)
+        if photo and best and photo[1] == best[2]:
+            photo = None   # la imagen principal de la página era la curva, no una foto
+        if photo and not mic.get('foto'):
+            target = mic_folder() / f"{key}-foto-{uuid.uuid4().hex[:8]}{Path(photo[0]).suffix.lower() or '.jpg'}"
+            target.write_bytes(photo[1])
+            mic['foto'] = target.name
+        mic['ficha_url'] = mic.get('ficha_url') or url[:400]
+        if best:
+            name, reading, data = best
+            target = mic_folder() / f"{key}-{uuid.uuid4().hex[:8]}{Path(name).suffix.lower() or '.png'}"
+            target.write_bytes(data)
+            old = mic.get('curva')
+            mic.update(curva=target.name, puntos=reading['puntos'], traza=reading['traza'], marco=reading['marco'], tam=reading['tam'],
+                       ejes=reading['ejes'], curva_auto=True, curvas=reading['curvas'], vista='ambas')
+            if old and old != target.name:
+                (mic_folder() / Path(old).name).unlink(missing_ok=True)
+            message = 'Curva traída de la página. ' + reading['mensaje']
+        else:
+            message = (f'Revisé {len(images)} imágenes de la página y ninguna tenía una curva que se pudiera leer con seguridad. '
+                       'Guardá la imagen de la curva desde el navegador y subila, o cargá los puntos a mano.')
+        with connect() as db:
+            doc_put(db, MIC_KIND, key, mic)
+        return jsonify(dict(mic_view(mic, key), lectura=dict(ok=bool(best), mensaje=message + (' Se sumó la foto de la página.' if photo else ''))))
 
     @app.get('/api/plan-grabacion/<sid>')
     def rp_get(sid):

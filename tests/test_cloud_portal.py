@@ -83,7 +83,8 @@ class CloudPortalTest(unittest.TestCase):
             first=self.publisher.publish(self.pid,dict(email='artista@example.com',password='Prueba123',dias=7),lambda msg:None)
             self.c.post('/api/playlists/'+self.pid,json={'nombre':'Otra selección','revision':1,'archivos':[self.file]})
             second=self.publisher.publish(self.pid,dict(email='artista@example.com',dias=14),lambda msg:None)
-        self.assertEqual(first['url'],second['url']);self.assertEqual(len(accounts),1)
+        self.assertEqual(first['url'],second['url']);self.assertEqual(sum('accounts:signUp' in str(a[0]) for a in accounts),1)
+        self.assertTrue(any('/documents/accesos/artist-uid' in str(a[0]) for a in accounts))   # portada «Mi portal» del artista
         self.assertTrue(first['password']);self.assertFalse(second['password'])
         doc=decode(remote[first['id']]);self.assertEqual(doc['title'],'Otra selección')
         self.assertNotIn('Privado',str(doc));self.assertNotIn('ruta',str(doc));self.assertNotIn('password',str(doc))
